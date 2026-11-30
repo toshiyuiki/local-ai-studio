@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>ローカルAIスタジオ</title>
+    <!--
+      テーマ：画面を描く前に data-theme を付け、一瞬だけ暗いテーマが出ないようにする。
+      保存の名前と決め方は src/services/theme/themePreference.ts と同じ（変えたら両方を直す。
+      tests/indexHtmlTheme.test.ts で同じ結果になることを確かめる）
+    -->
+    <script id="theme-init">
+      (function () {
+        var preference = 'dark';
+        try {
+          var stored = window.localStorage.getItem('local-ai-studio.theme');
+          if (stored === 'system' || stored === 'dark' || stored === 'light') preference = stored;
+        } catch (e) {
+          // localStorage が使えないときは「暗い」
+        }
+        var light =
+          preference === 'light' ||
+          (preference === 'system' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.dataset.theme = light ? 'light' : 'dark';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

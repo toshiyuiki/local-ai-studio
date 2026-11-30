@@ -1,0 +1,49 @@
+[project]
+name = "local-ai-studio-image-embedder"
+version = "0.1.0"
+description = "ローカルAIスタジオの画像の特徴を作る API（CLIP・DINOv2）"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # CPU 版を、下の [tool.uv.sources] の配布元から入れる（04_backend_base.md の「13.」）
+    "torch==2.15.0",
+    # transformers の画像の前処理（速い版）が使う。試し（ComfyUI のイメージ）と同じ計算にするため入れる
+    "torchvision==0.29.2",
+    "transformers==5.22.2",
+    "pillow==13.0.0",
+    "fastapi==0.162.5",
+    "uvicorn[standard]==0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+    # テストの TestClient で使う HTTP クライアント（backend と同じ）
+    "httpx2==2.16.0",
+]
+
+[tool.uv]
+# アプリはパッケージとしてインストールせず、依存関係だけをインストールする
+package = false
+
+# PyTorch の CPU 版の配布元（GPU 版よりも大幅に小さい）
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

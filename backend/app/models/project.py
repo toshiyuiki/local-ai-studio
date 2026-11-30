@@ -1,0 +1,43 @@
+"""プロジェクトのテーブル（projects）と、メンバーのテーブル（project_members）。"""
+
+from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Identity, String, Text, false
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class Project(Base):
+    """プロジェクト。削除せず、アーカイブ（is_archived=True）で扱う。"""
+
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    description: Mapped[str] = mapped_column(Text, server_default="", default="")
+    # 有効な AI 機能。API では features（chat・image・rag・image_search）にまとめて返す
+    chat_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    image_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    rag_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    image_search_enabled: Mapped[bool] = mapped_column(
+        Boolean, server_default=false(), default=False
+    )
+    is_archived: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ProjectMember(Base):
+    """プロジェクトのメンバー。外すときは行を削除する（チャット履歴などのデータは残る）。"""
+
+    __tablename__ = "project_members"
+
+    project_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("projects.id"), primary_key=True)
+    # ユーザーから参加しているプロジェクトを引くため、user_id にもインデックスを付ける
+    # （主キーは project_id が先のため、user_id だけの検索には使えない）
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id"), primary_key=True, index=True
+    )
+    # メンバーに追加した日時
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -1,0 +1,2 @@
+# Ruff のキャッシュ（その他の Python 関連の除外はリポジトリ直下の .gitignore で指定）
+.ruff_cache/

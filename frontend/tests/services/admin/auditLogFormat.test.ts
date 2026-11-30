@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AUDIT_ACTION_CATEGORIES,
+  auditActionLabel,
+  auditTargetLabel,
+  auditUserLabel,
+  formatAuditDetail,
+} from '../../../src/services/admin/auditLogFormat';
+
+describe('admin/auditLogFormat', () => {
+  it('action を日本語にする（24_api_usage_audit.md の「4.」の「操作」の文言）', () => {
+    expect(auditActionLabel('admin.project.update')).toBe('プロジェクトの変更');
+    expect(auditActionLabel('auth.login_failed')).toBe('ログインの失敗');
+    expect(auditActionLabel('admin.member.remove')).toBe('メンバーから外す');
+    expect(auditActionLabel('rag.message.send')).toBe('RAG の送信');
+    expect(auditActionLabel('image.generation.cancel')).toBe('生成の取り消し');
+  });
+
+  it('フェーズ7の操作を日本語にする（25_api_image_search.md の「7.」の「操作」の文言）', () => {
+    expect(auditActionLabel('admin.project_image_libraries.update')).toBe(
+      '利用できる画像ライブラリの設定',
+    );
+    expect(auditActionLabel('admin.image_library.create')).toBe('画像ライブラリの作成');
+    expect(auditActionLabel('admin.image_library.update')).toBe('画像ライブラリの変更');
+    expect(auditActionLabel('admin.library_image.create')).toBe('画像の登録');
+    expect(auditActionLabel('admin.library_image.delete')).toBe('画像の削除');
+    expect(auditActionLabel('admin.library_image.retry')).toBe('特徴のやり直し');
+    expect(auditActionLabel('image_search.search')).toBe('画像検索');
+  });
+
+  it('フェーズ7の対象（画像ライブラリ・ライブラリの画像）を「画像ライブラリ #1」の形にする', () => {
+    expect(auditTargetLabel({ target_type: 'image_library', target_id: 1 })).toBe(
+      '画像ライブラリ #1',
+    );
+    expect(auditTargetLabel({ target_type: 'library_image', target_id: 7 })).toBe(
+      'ライブラリの画像 #7',
+    );
+  });
+
+  it('一覧にない action は、そのまま出す', () => {
+    expect(auditActionLabel('admin.something.new')).toBe('admin.something.new');
+  });
+
+  it('操作の種類の選択肢は、すべて・ログイン・管理・チャット・RAG・画像生成・画像検索（前方一致の値）', () => {
+    expect(AUDIT_ACTION_CATEGORIES).toEqual([
+      { value: '', label: 'すべて' },
+      { value: 'auth.', label: 'ログイン' },
+      { value: 'admin.', label: '管理' },
+      { value: 'chat.', label: 'チャット' },
+      { value: 'rag.', label: 'RAG' },
+      { value: 'image.', label: '画像生成' },
+      { value: 'image_search.', label: '画像検索' },
+    ]);
+  });
+
+  it('対象を「会話 #12」の形にする。ないときは空', () => {
+    expect(auditTargetLabel({ target_type: 'conversation', target_id: 12 })).toBe('会話 #12');
+    expect(auditTargetLabel({ target_type: 'user', target_id: 3 })).toBe('ユーザー #3');
+    expect(auditTargetLabel({ target_type: 'image_generation', target_id: 5 })).toBe('画像生成 #5');
+    expect(auditTargetLabel({ target_type: null, target_id: null })).toBe('');
+  });
+
+  it('ユーザーは「表示名（ログイン ID）」。ユーザーがいないときはログイン ID だけ', () => {
+    expect(auditUserLabel({ login_id: 'taro', display_name: '山田太郎' })).toBe('山田太郎（taro）');
+    expect(auditUserLabel({ login_id: 'unknown', display_name: null })).toBe('unknown');
+  });
+
+  it('detail を「項目: 値」の形で並べる。空のときは空', () => {
+    expect(formatAuditDetail({})).toBe('');
+    expect(formatAuditDetail({ reason: 'invalid_credentials' })).toBe(
+      'reason: invalid_credentials',
+    );
+    expect(
+      formatAuditDetail({ display_name: '山田', is_active: false, password_reset: true }),
+    ).toBe('display_name: 山田、is_active: false、password_reset: true');
+    expect(formatAuditDetail({ added: ['qwen3:4b', 'gemma3'], removed: [] })).toBe(
+      'added: [qwen3:4b, gemma3]、removed: []',
+    );
+    expect(formatAuditDetail({ features: { image: true, chat: false }, batch_size: 2 })).toBe(
+      'features: {image: true, chat: false}、batch_size: 2',
+    );
+    expect(formatAuditDetail({ description: null })).toBe('description: null');
+  });
+});

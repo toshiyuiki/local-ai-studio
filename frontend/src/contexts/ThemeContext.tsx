@@ -1,0 +1,58 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  PREFERS_LIGHT_QUERY,
+  loadThemePreference,
+  resolveTheme,
+  saveThemePreference,
+  type ThemePreference,
+} from '../services/theme/themePreference';
+
+type ThemeContextValue = {
+  /** 今の選択（OS に合わせる・暗い・明るい） */
+  preference: ThemePreference;
+  /** 選択を変える（すぐにテーマを変え、ブラウザに覚える） */
+  setPreference: (preference: ThemePreference) => void;
+};
+
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+/** OS の設定（明るいテーマか）を調べる MediaQueryList（matchMedia がない環境では null で、暗い扱いにする） */
+function getPrefersLightQuery(): MediaQueryList | null {
+  return typeof window.matchMedia === 'function' ? window.matchMedia(PREFERS_LIGHT_QUERY) : null;
+}
+
+// テーマの状態を持ち、実際のテーマを <html> の data-theme に付ける。
+// 「OS に合わせる」の間は、OS の設定の変化を聞いてすぐに切り替える
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [preference, setPreferenceState] = useState<ThemePreference>(() => loadThemePreference());
+
+  useEffect(() => {
+    const query = getPrefersLightQuery();
+    const apply = () => {
+      document.documentElement.dataset.theme = resolveTheme(preference, query?.matches ?? false);
+    };
+    apply();
+    if (preference !== 'system' || !query) return;
+    query.addEventListener('change', apply);
+    return () => query.removeEventListener('change', apply);
+  }, [preference]);
+
+  const setPreference = useCallback((next: ThemePreference) => {
+    saveThemePreference(next);
+    setPreferenceState(next);
+  }, []);
+
+  const value = useMemo(() => ({ preference, setPreference }), [preference, setPreference]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+/** テーマの選択と、選択を変える関数 */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useTheme(): ThemeContextValue {
+  const value = useContext(ThemeContext);
+  if (!value) {
+    throw new Error('useTheme は ThemeProvider の中で使う');
+  }
+  return value;
+}

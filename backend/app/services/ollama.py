@@ -1,0 +1,256 @@
+"""Ollama の呼び出し（21_api_llm_chat.md の「2.」、埋め込みは 22_api_rag.md の「2.」）。
+
+API には get_ollama_client（app/api/deps.py）で渡す。テストでは偽物に差し替える。
+"""
+
+import json
+import re
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+import httpx2
+
+# 接続は 5 秒、次のデータまでの待ち時間は 300 秒
+# （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
+OLLAMA_TIMEOUT = httpx2.Timeout(300.0, connect=5.0)
+
+# LLM として扱うモデルの機能（埋め込み専用のモデルを除くため）
+COMPLETION_CAPABILITY = "completion"
+
+# トークン数として受け取る最大の値（messages の列は integer のため）
+TOKEN_COUNT_MAX = 2**31 - 1
+
+# 秒の小数部分（Ollama はナノ秒の9桁で返すため、datetime で読める6桁までにする）
+_FRACTION_PATTERN = re.compile(r"(\.\d{6})\d+")
+
+
+@dataclass(frozen=True)
+class OllamaModel:
+    """Ollama にある LLM の情報。"""
+
+    name: str
+    parameter_size: str | None
+    size: int
+    modified_at: datetime
+
+
+class OllamaUnavailableError(Exception):
+    """Ollama に接続できない・タイムアウト（モデルの一覧では、Ollama がエラーを返したときも）。"""
+
+
+class OllamaChatError(Exception):
+    """チャットで、Ollama がエラーを返した・想定しない形の応答だった（接続できないときを除く）。"""
+
+
+class OllamaModelNotFoundError(OllamaChatError):
+    """チャットで、モデルが Ollama にない（Ollama が 404 を返した）。"""
+
+
+class OllamaEmbedError(Exception):
+    """埋め込みで、Ollama がエラーを返した・想定しない形の応答だった（接続できないときを除く）。"""
+
+
+class OllamaEmbedModelNotFoundError(OllamaEmbedError):
+    """埋め込みで、モデルが Ollama にない（Ollama が 404 を返した）。"""
+
+
+@dataclass(frozen=True)
+class OllamaChatMessage:
+    """Ollama に送る会話の1件。"""
+
+    role: str
+    content: str
+
+
+@dataclass
+class OllamaChatUsage:
+    """チャットの応答のトークン数（24_api_usage_audit.md の「7.」、34_data_usage_audit.md）。
+
+    OllamaClient.chat に渡すと、最後の行（done: true）を受け取ったときに、その行の
+    prompt_eval_count・eval_count を入れる。最後の行に数がない・正しくない値のときは None のまま。
+    """
+
+    # 応答を作るときに読んだトークン数（prompt_eval_count）
+    prompt_tokens: int | None = None
+    # 応答のトークン数（eval_count）
+    completion_tokens: int | None = None
+
+
+def create_http_client(base_url: str) -> httpx2.AsyncClient:
+    """Ollama を呼ぶ HTTP クライアントを作る（起動時に1つ作り、終了時に閉じる）。"""
+    return httpx2.AsyncClient(base_url=base_url, timeout=OLLAMA_TIMEOUT)
+
+
+def _parse_datetime(value: str) -> datetime:
+    """Ollama の日時（例：2026-11-12T14:24:15.973309866Z）を datetime にする。"""
+    return datetime.fromisoformat(_FRACTION_PATTERN.sub(r"\1", value))
+
+
+def _to_model(item: dict[str, object]) -> OllamaModel | None:
+    """/api/tags の1件を OllamaModel にする。LLM でなければ None。"""
+    capabilities = item.get("capabilities")
+    if not isinstance(capabilities, list) or COMPLETION_CAPABILITY not in capabilities:
+        return None
+    details = item.get("details")
+    parameter_size = details.get("parameter_size") if isinstance(details, dict) else None
+    return OllamaModel(
+        name=str(item["name"]),
+        parameter_size=str(parameter_size) if parameter_size else None,
+        size=int(str(item["size"])),
+        modified_at=_parse_datetime(str(item["modified_at"])),
+    )
+
+
+class OllamaClient:
+    """Ollama の API を呼ぶ。"""
+
+    def __init__(self, http: httpx2.AsyncClient) -> None:
+        self._http = http
+
+    async def list_models(self) -> list[OllamaModel]:
+        """Ollama にある LLM（埋め込み専用のモデルを除く）を、名前の順に返す。
+
+        接続できない・タイムアウト・エラーの応答・想定しない形の応答は OllamaUnavailableError。
+        """
+        try:
+            response = await self._http.get("/api/tags")
+            response.raise_for_status()
+            items = response.json()["models"]
+            models = [_to_model(item) for item in items]
+        except (httpx2.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
+            raise OllamaUnavailableError from error
+        return sorted((model for model in models if model is not None), key=lambda m: m.name)
+
+    async def chat(
+        self,
+        model: str,
+        messages: Sequence[OllamaChatMessage],
+        usage: OllamaChatUsage | None = None,
+    ) -> AsyncIterator[str]:
+        """Ollama の /api/chat を stream: true で呼び、応答の続きの文字列を届くたびに返す。
+
+        返ってくる NDJSON を1行ずつ読む。空の文字列は返さない。
+        usage を渡すと、最後の行（done: true）のトークン数を入れる（最後の行が届かなければ
+        入れない）。
+        - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
+        - モデルが Ollama にない（404）：OllamaModelNotFoundError
+        - そのほかのエラーの応答・途中のエラー・想定しない形の応答：OllamaChatError
+
+        呼び出し側が途中でやめたとき（aclose・キャンセル）は、Ollama への要求も閉じる
+        （Ollama は接続が切れると、応答の作成を止める）。
+        """
+        body = {
+            "model": model,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "stream": True,
+        }
+        try:
+            async with self._http.stream("POST", "/api/chat", json=body) as response:
+                if response.status_code == 404:
+                    raise OllamaModelNotFoundError
+                if response.status_code != 200:
+                    raise OllamaChatError
+                done = False
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    data = _parse_chat_line(line)
+                    done = data.get("done") is True
+                    if done and usage is not None:
+                        # 最後の行の文字列を返す前に入れる（返したあとに閉じられても残るよう）
+                        usage.prompt_tokens = _token_count(data.get("prompt_eval_count"))
+                        usage.completion_tokens = _token_count(data.get("eval_count"))
+                    content = _chat_content(data)
+                    if content:
+                        yield content
+                    if done:
+                        break
+                if not done:
+                    # 最後の行（done: true）が届く前に終わった
+                    raise OllamaChatError
+        # 接続の失敗・タイムアウト・通信の途切れ（途中で接続を閉じた RemoteProtocolError も含む）
+        except httpx2.TransportError as error:
+            raise OllamaUnavailableError from error
+        except httpx2.HTTPError as error:
+            raise OllamaChatError from error
+
+    async def embed(self, model: str, inputs: Sequence[str]) -> list[list[float]]:
+        """Ollama の /api/embed で、inputs のそれぞれの埋め込みを、同じ順に返す。
+
+        - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
+        - モデルが Ollama にない（404）：OllamaEmbedModelNotFoundError
+        - そのほかのエラーの応答・想定しない形の応答（件数の違いなど）：OllamaEmbedError
+
+        次元（ベクトルの長さ）の確認は呼び出し側で行う。512 トークンを超える入力は、
+        Ollama が後ろを切り捨てる（/api/embed の既定の動き。22_api_rag.md の「2.」）。
+        """
+        texts = list(inputs)
+        try:
+            response = await self._http.post("/api/embed", json={"model": model, "input": texts})
+        except httpx2.TransportError as error:
+            raise OllamaUnavailableError from error
+        except httpx2.HTTPError as error:
+            raise OllamaEmbedError from error
+        if response.status_code == 404:
+            raise OllamaEmbedModelNotFoundError
+        if response.status_code != 200:
+            raise OllamaEmbedError
+        try:
+            embeddings = response.json()["embeddings"]
+        except (ValueError, KeyError, TypeError) as error:
+            raise OllamaEmbedError from error
+        if not isinstance(embeddings, list) or len(embeddings) != len(texts):
+            raise OllamaEmbedError
+        return [_to_vector(item) for item in embeddings]
+
+
+def _to_vector(item: object) -> list[float]:
+    """/api/embed の embeddings の1件を、数の配列にする。想定しない形なら OllamaEmbedError。"""
+    if not isinstance(item, list) or not item:
+        raise OllamaEmbedError
+    # bool は int の一種のため、別に除く
+    if not all(isinstance(value, int | float) and not isinstance(value, bool) for value in item):
+        raise OllamaEmbedError
+    return [float(value) for value in item]
+
+
+def _parse_chat_line(line: str) -> dict[str, Any]:
+    """/api/chat の NDJSON の1行を読む。
+
+    例：{"message": {"role": "assistant", "content": "こん"}, "done": false}
+    最後の行：{"message": {...}, "done": true, "prompt_eval_count": 26, "eval_count": 120, ...}
+    途中でエラーになると {"error": "..."} が届く。それと、JSON のオブジェクトでない行は
+    OllamaChatError。
+    """
+    try:
+        data = json.loads(line)
+    except ValueError as error:
+        raise OllamaChatError from error
+    if not isinstance(data, dict) or "error" in data:
+        raise OllamaChatError
+    return data
+
+
+def _chat_content(data: dict[str, Any]) -> str:
+    """/api/chat の1行の、応答の続きの文字列（ない行は空）。文字列でなければ OllamaChatError。"""
+    message = data.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if content is not None and not isinstance(content, str):
+        raise OllamaChatError
+    return content or ""
+
+
+def _token_count(value: object) -> int | None:
+    """最後の行のトークン数（prompt_eval_count・eval_count）を読む。
+
+    0 以上の整数（integer の列に入る範囲）でなければ None（数が分からないものとして扱い、
+    応答そのものはエラーにしない）。
+    """
+    # bool は int の一種のため、別に除く
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    if not 0 <= value <= TOKEN_COUNT_MAX:
+        return None
+    return value

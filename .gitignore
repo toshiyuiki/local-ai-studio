@@ -1,0 +1,27 @@
+# モデル・生成物・DBなどの実データ
+data/
+
+# 環境変数（ひな形の .env.example は管理対象）
+.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node.js
+node_modules/
+dist/
+
+# エディタ・OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code のローカル設定
+.claude/settings.local.json
+# バックアップ（scripts/backup.ps1。.env とパスワードのハッシュを含む）
+backups/

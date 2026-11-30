@@ -1,0 +1,144 @@
+# ローカルAIスタジオ：Docker Compose 定義
+# db / ollama / comfyui / image-embedder / backend / frontend（CPU のみで動作）
+name: local-ai-studio
+
+services:
+  # PostgreSQL + pgvector（業務データと RAG 用ベクトルを保存）
+  db:
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # 初回起動時のみ実行される初期化 SQL（pgvector 拡張の有効化）
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Ollama（LLM と埋め込みモデルの実行。CPU で動作）
+  ollama:
+    image: ollama/ollama:0.40.16
+    restart: unless-stopped
+    environment:
+      # モデルをメモリに保持する時間（CPU 版のため短めにしてメモリを空ける）
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+      # 応答を1件ずつ作る（CPU のため。01_architecture.md の「5.」）。ほかの要求は Ollama が順に処理する
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      # Windows のフォルダをマウントすると読み込みが遅いため、名前付きボリュームを使う
+      - ollama-data:/root/.ollama
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # ComfyUI（画像生成。CPU 版 PyTorch で動作）
+  comfyui:
+    build:
+      context: ./docker/comfyui
+      args:
+        COMFYUI_VERSION: v0.45.2
+    image: local-ai-studio/comfyui:v0.45.2-cpu
+    restart: unless-stopped
+    volumes:
+      # モデルはホストから直接ファイルを置けるようにフォルダをマウントする
+      - ./data/comfyui/models/checkpoints:/app/ComfyUI/models/checkpoints
+      - ./data/comfyui/models/loras:/app/ComfyUI/models/loras
+      - ./data/comfyui/output:/app/ComfyUI/output
+      - ./data/comfyui/input:/app/ComfyUI/input
+    ports:
+      - "${COMFYUI_PORT:-8188}:8188"
+
+  # 画像の特徴を作る API（画像検索の CLIP・DINOv2 とサムネイル。CPU 版 PyTorch で動作。25_api_image_search.md の「2.」）
+  image-embedder:
+    build: ./image-embedder
+    image: local-ai-studio/image-embedder:dev
+    restart: unless-stopped
+    environment:
+      # モデルは scripts/setup-models.ps1 で取得しておき、実行中はダウンロードしない
+      HF_HOME: /models
+      HF_HUB_OFFLINE: "1"
+      # 重みの読み込みの進み具合（ログが長くなる）を出さない
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      # モデルと、取得したときのコミットの ID（04_backend_base.md の「13.」）
+      CHARACTER_MODEL: openai/clip-vit-base-patch32
+      CHARACTER_MODEL_REVISION: 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
+      SIMILAR_MODEL: facebook/dinov2-base
+      SIMILAR_MODEL_REVISION: f9e44c814b77203eaa57a6bdbbd535f21ede1415
+      TORCH_NUM_THREADS: "4"
+    volumes:
+      - ./image-embedder:/app
+      - ./data/image-embedder/hf:/models
+    ports:
+      - "${IMAGE_EMBEDDER_PORT:-8100}:8000"
+
+  # バックエンド（FastAPI）
+  backend:
+    build: ./backend
+    image: local-ai-studio/backend:dev
+    restart: unless-stopped
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}_test
+      # 最初の管理者（ユーザーが0人のときだけ、起動時に作る。未設定なら作らない）
+      INITIAL_ADMIN_LOGIN_ID: ${INITIAL_ADMIN_LOGIN_ID:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      # Ollama の接続先（21_api_llm_chat.md の「2.」）
+      OLLAMA_BASE_URL: http://ollama:11434
+      # RAG の埋め込みに使う Ollama のモデル（22_api_rag.md の「2.」。768 次元のモデルにする）
+      EMBEDDING_MODEL: granite-embedding:278m
+      # ComfyUI の接続先（23_api_image.md の「2.」）
+      COMFYUI_BASE_URL: http://comfyui:8188
+      # image-embedder の接続先（25_api_image_search.md の「2.」）
+      IMAGE_EMBEDDER_BASE_URL: http://image-embedder:8000
+      # Windows のフォルダをマウントすると変更の通知が届かないため、ポーリングで変更を検知する
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      # Ollama が動いていなくても、チャット以外の画面は使えるようにする（起動だけを待つ）
+      ollama:
+        condition: service_started
+      # ComfyUI も同じく、動いていなくても画像生成以外の画面は使えるようにする
+      comfyui:
+        condition: service_started
+      # image-embedder も同じく、動いていなくても画像検索以外の画面は使えるようにする
+      image-embedder:
+        condition: service_started
+
+  # フロントエンド（React + TypeScript + Vite の開発サーバー）
+  frontend:
+    build: ./frontend
+    image: local-ai-studio/frontend:dev
+    restart: unless-stopped
+    environment:
+      # Windows のフォルダをマウントすると変更の通知が届かないため、ポーリングで変更を検知する
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend:/app
+      # node_modules はコンテナ内のものを使う（ホストのフォルダで上書きしない）
+      - /app/node_modules
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
+  ollama-data:

@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+
+# @hey-api/openapi-ts が失敗したときのログ
+openapi-ts-error-*.log
+
+# TypeScript の差分ビルドの記録（tsc が作る）
+*.tsbuildinfo

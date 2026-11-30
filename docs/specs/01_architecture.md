@@ -1,0 +1,153 @@
+# 01. システム構成
+
+> ステータス：たたき台（2026-11-12 作成、同日更新。2026-11-25 にフェーズ7の image-embedder を追加）
+
+## 1. 前提
+
+- 位置づけは**モック（機能確認用）**。利用者は2〜3人を想定する
+- 回答や画像の品質・速度は求めない。**機能が動くことを確認できればよい**
+- 開発用の Windows PC 上で、Docker Desktop と Docker Compose を使って動かす
+- **GPU は使わず、CPU だけで動かす**（標準構成）
+
+### 動作環境
+
+| 項目 | 内容 |
+|---|---|
+| OS | Windows 11 + Docker Desktop（WSL2 バックエンド） |
+| メモリ | 32GB（そのうち Docker に約16GB を割り当て） |
+| GPU | 使わない。参考：RTX 2070 SUPER（VRAM 8GB）があり、コンテナから使えることは確認済み |
+
+## 2. コンテナ構成
+
+```
+[ブラウザ]
+    │
+    ├── frontend（React）  :5173
+    │       │
+    └── backend（FastAPI） :8000
+            ├── db（PostgreSQL + pgvector） :5432
+            ├── ollama（LLM・埋め込み）      :11434
+            ├── comfyui（画像生成）          :8188
+            └── image-embedder（画像の特徴） :8100（フェーズ7）
+```
+
+| サービス | イメージ | 役割 |
+|---|---|---|
+| frontend | 独自ビルド（Node.js） | React + TypeScript + Vite の画面 |
+| backend | 独自ビルド（Python） | FastAPI。認証、権限チェック、Ollama・ComfyUI・DB の呼び出し |
+| db | `pgvector/pgvector` | ユーザー・プロジェクト・履歴・RAG 用ベクトル |
+| ollama | `ollama/ollama` | LLM と埋め込みモデルの実行（CPU） |
+| comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
+| image-embedder | 独自ビルド（CPU 版 PyTorch + transformers + FastAPI） | 画像検索の特徴（CLIP・DINOv2）とサムネイルを作る小さな API（フェーズ7。`25_api_image_search.md` の「2.」）。コンテナの中のポートは 8000、開発中はホストの 8100 に公開する（backend の 8000 と重ならないように） |
+
+- 利用者がアクセスするのは frontend と backend だけ。ollama・comfyui・image-embedder・db は backend からのみ呼び出す
+- 開発中は、動作確認のために ollama・comfyui・db のポートもホストに公開する
+- イメージのバージョンは固定する（`latest` タグは使わない）
+
+## 3. 使用するモデル（最軽量）
+
+品質ではなく、機能の確認を目的に、できるだけ小さいモデルを使う。
+
+| 用途 | モデル | 配置先 | サイズ |
+|---|---|---|---|
+| LLM（チャット） | `qwen2.5:0.5b` | Ollama | 397MB |
+| LLM（切り替え確認用） | `gemma3:270m` | Ollama | 291MB |
+| 埋め込み（RAG） | `granite-embedding:278m`（多言語対応、768次元） | Ollama | 562MB |
+| 画像生成 | `v1-5-pruned-emaonly-fp16.safetensors`（SD1.5） | ComfyUI checkpoints | 2.1GB |
+| LoRA | `lcm-lora-sdv1-5.safetensors`（LCM-LoRA） | ComfyUI loras | 135MB |
+
+- 「プロジェクトごとに使えるモデルを切り替える」機能を確認するため、LLM は2種類を用意する
+- LCM-LoRA を使うと、CPU でも4ステップ程度で画像を生成でき、LoRA を適用する機能の確認も兼ねられる
+- 画像のサイズは 512×512 に抑える
+- モデルは `scripts/setup-models.ps1` でダウンロードする
+
+フェーズ7（画像検索）で追加するモデル（`25_api_image_search.md` の「1.」）：
+
+| 用途 | モデル | 配置先 | サイズ |
+|---|---|---|---|
+| 画像検索：同じキャラ | `openai/clip-vit-base-patch32`（画像の特徴 512 次元） | image-embedder（Hugging Face のキャッシュ） | 約 600MB |
+| 画像検索：類似画像 | `facebook/dinov2-base`（CLS の特徴 768 次元） | 同上 | 約 350MB |
+
+- `scripts/setup-models.ps1` で、image-embedder のコンテナを使って Hugging Face から取得し、`data/image-embedder/hf/` に置く。image-embedder は実行中にダウンロードしない（`HF_HUB_OFFLINE=1`。Hugging Face からのダウンロードが遅く（2026-11-24 の試しで毎秒 200KB ほど）、起動が読めなくなるため）
+- モデルの版（リビジョン）は、取得したときのコミットの ID で固定する（`04_backend_base.md` の「13.」）
+
+### 使用するイメージ・バージョン
+
+| サービス | バージョン |
+|---|---|
+| db | `pgvector/pgvector:0.8.7-pg17`（PostgreSQL 17 + pgvector 0.8.7） |
+| ollama | `ollama/ollama:0.40.16` |
+| comfyui | ComfyUI v0.45.2 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.12-slim-bookworm` |
+| image-embedder | PyTorch 2.15.0（CPU 版）+ transformers 5.22.2、ベースは `python:3.12-slim-bookworm`（フェーズ7。ComfyUI と同じ版で、試しで動いた組み合わせ。詳細は `04_backend_base.md` の「13.」） |
+
+## 4. ディレクトリ構成（案）
+
+```
+local-ai-studio/
+├── docker-compose.yml
+├── .env.example          # 環境変数のひな形（.env は Git に含めない）
+├── docs/
+├── docker/
+│   └── comfyui/
+│       └── Dockerfile
+├── backend/              # FastAPI
+├── frontend/             # React
+├── scripts/
+│   ├── setup-models.ps1  # モデルのダウンロード
+│   ├── backup.ps1        # バックアップ（07_backup.md）
+│   └── restore.ps1       # 復元（同上）
+├── backups/              # バックアップの保存先。Git に含めない（07_backup.md）
+└── data/                 # Git に含めない
+    ├── comfyui/
+    │   ├── models/
+    │   │   ├── checkpoints/  # 画像生成モデル（ホストから直接ファイルを置ける）
+    │   │   └── loras/        # LoRA（同上）
+    │   ├── input/
+    │   └── output/           # 生成した画像
+    └── image-embedder/
+        └── hf/               # 画像検索のモデル（Hugging Face のキャッシュ。フェーズ7）
+```
+
+- フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「13.」）
+
+- DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
+  - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため
+  - Ollama のモデルは `ollama pull` で管理するので、ホストから直接触る必要がない
+- ComfyUI のモデルと生成画像は `data/` 配下に置き、Git には含めない
+
+## 5. 処理の実行方針
+
+- CPU で動かすため、LLM と画像生成は時間がかかる（画像1枚に数十秒〜数分程度）
+- 重い処理（LLM・画像生成）は、backend で1件ずつ順番に実行する
+- 画像検索の特徴は 1 枚 0.3 秒ほど（CPU、2つのモデルの合計。2026-11-24 の試し）。image-embedder の中で1件ずつ順に処理する。2つのモデルを読み込むと、メモリを 2GB ほど使う（試しのコンテナで約 2GB。comfyui の約 8GB と合わせても、Docker に割り当てた約 16GB に収まる）。`feature/7-image-embedder` での実測（2026-11-25）：1 枚 0.36 秒（最大 0.46 秒）、`docker stats` のメモリは約 400MB（試しの約 2GB より少ない。数え方の違いとみられるが、詳しくは調べていない。余裕を見て 2GB として考える）。レビューでの測定では、待機中の常駐メモリ（VmRSS）が約 1.1GB、8000×5000 の画像を 1 枚処理したときの最大が約 2.2GB だった、起動から使えるまで約 30 秒
+- 画面では、処理中であることが分かる表示を出す（チャットは逐次表示、画像生成は進捗表示）
+
+## 6. 将来 GPU を使う場合
+
+- `docker-compose.gpu.yml` などの追加ファイルで、ollama と comfyui に GPU の設定を足せる構成にしておく
+- GPU を使う場合は、LLM と画像生成で VRAM（8GB）を分け合う必要があるため、メモリの解放や切り替えの方針を別途定める
+
+## 7. フェーズ1（基盤構築）の範囲
+
+1. `docker-compose.yml` に db・ollama・comfyui を定義する
+2. それぞれのコンテナを起動し、単体で動作を確認する
+   - ollama：軽量な LLM をダウンロードし、チャットの応答が返る
+   - comfyui：ブラウザで画面を開き、LoRA を適用して画像を1枚生成できる
+   - db：接続でき、pgvector の拡張機能を有効にできる
+3. 応答や生成にかかる時間を記録する
+
+frontend と backend はフェーズ2で追加する。
+
+### フェーズ1 の確認結果（2026-11-12）
+
+| 確認項目 | 結果 | 時間・リソース |
+|---|---|---|
+| db：pgvector の有効化 | ✅ pgvector 0.8.7 が有効。ベクトルの距離計算ができる | メモリ 約30MB |
+| ollama：チャット（qwen2.5:0.5b） | ✅ 日本語の質問に日本語で回答 | 約0.3秒（48 tok/s） |
+| ollama：チャット（gemma3:270m） | ✅ 日本語の質問に回答 | 約0.2秒（32 tok/s） |
+| ollama：埋め込み（granite-embedding:278m） | ✅ 768次元のベクトルを取得 | 2件で約1.6秒 |
+| comfyui：SD1.5 + LCM-LoRA で 512×512 を生成 | ✅ API 経由で生成し、画像を保存 | 初回 約76秒（モデル読み込みを含む）、2回目 約34秒 |
+
+- ollama のメモリ使用量は 約0.7GB
+- comfyui はモデルを読み込むと、メモリを **約8GB** 使う（CPU では fp16 のモデルを fp32 に展開するため）。Docker に割り当てたメモリ（約16GB）の半分を占めるので、フェーズ2 以降でコンテナを増やす際は注意する
+- ComfyUI の初回ビルドには、回線の速度によって30分以上かかる

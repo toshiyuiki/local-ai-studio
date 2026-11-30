@@ -1,0 +1,172 @@
+/*
+ * CSS 変数（色・形・フォント・余白）
+ * デザインは 03_ui_policy.md の「4.」（2026-11-27 に決定）。:root が暗いテーマ（いつもの値）、
+ * :root[data-theme='light'] が明るいテーマ（「明るいテーマ」。色・影だけ変える。feature/8-light-theme）。
+ * 変数は場所ではなく役割の名前にする
+ */
+:root {
+  color-scheme: dark;
+
+  /* 背景の段（奥から手前へ） */
+  --bg-base: #0c0d12;
+  --surface-1: rgb(255 255 255 / 3.5%);
+  --surface-2: rgb(255 255 255 / 6%);
+  --surface-3: rgb(255 255 255 / 9%);
+  /* 透けると読みにくいところ（ドロップダウンのメニュー、ダイアログの下地） */
+  --surface-solid: #16171e;
+  /* 入力欄の背景 */
+  --surface-input: rgb(0 0 0 / 25%);
+  /* コードのまとまり（pre）の背景 */
+  --surface-code: rgb(0 0 0 / 35%);
+  /* 読み取り専用の入力欄の背景（普通の入力欄と見分ける） */
+  --surface-readonly: var(--surface-1);
+  /* ダイアログの背景（--surface-solid を少し透かす） */
+  --surface-dialog: color-mix(in oklab, var(--surface-solid) 85%, transparent);
+  /* ダイアログの後ろを暗くする幕 */
+  --backdrop: rgb(0 0 0 / 55%);
+
+  /* 文字（どれも --bg-base に対して 4.5:1 以上） */
+  --text-primary: #ecedf2;
+  --text-secondary: #a2a5b4;
+  --text-tertiary: #7d8093;
+
+  /* 枠 */
+  --border-subtle: rgb(255 255 255 / 7%);
+  --border-strong: rgb(255 255 255 / 13%);
+  --border-highlight: rgb(255 255 255 / 10%);
+  /* アクセントの色の上の縁の光（ロゴの四角の縁、主ボタンの上の縁） */
+  --highlight-on-accent: rgb(255 255 255 / 18%);
+  --highlight-on-accent-strong: rgb(255 255 255 / 25%);
+
+  /* アクセント（ミント） */
+  --accent: #34d3b4;
+  --accent-2: #7be08a;
+  --on-accent: #04140f;
+  /* アクセントを透明に混ぜた薄い色（選んでいる項目の背景・枠、入力欄を選んだときの光） */
+  --accent-soft-bg: color-mix(in oklab, var(--accent) 16%, transparent);
+  --accent-soft-border: color-mix(in oklab, var(--accent) 35%, transparent);
+  --accent-focus-ring: color-mix(in oklab, var(--accent) 20%, transparent);
+  /* お知らせ（info）の背景 */
+  --accent-faint-bg: color-mix(in oklab, var(--accent) 9%, transparent);
+  /* メッセージの入力欄の箱を選んだときの縁（光は --accent-focus-ring） */
+  --accent-focus-border: color-mix(in oklab, var(--accent) 60%, transparent);
+  --accent-gradient: linear-gradient(135deg, var(--accent), var(--accent-2));
+  /* 主ボタンの縦のグラデーション（上を少し明るく） */
+  --accent-gradient-button: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--accent) 88%, white),
+    var(--accent)
+  );
+
+  /* 状態の色（アクセントとは別） */
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  /* 状態の色を透明に混ぜた薄い色（削除のボタン、「ほぼ同じ」の印） */
+  --danger-soft-bg: color-mix(in oklab, var(--danger) 8%, transparent);
+  --danger-soft-bg-hover: color-mix(in oklab, var(--danger) 16%, transparent);
+  --danger-soft-border: color-mix(in oklab, var(--danger) 35%, transparent);
+  --success-soft-bg: color-mix(in oklab, var(--success) 14%, transparent);
+
+  /* 背景の光（body の 3 つの放射状のグラデーション。左上・右上・下） */
+  --bg-glow-1: color-mix(in oklab, var(--accent) 17%, transparent);
+  --bg-glow-2: color-mix(in oklab, var(--accent-2) 12%, transparent);
+  --bg-glow-3: color-mix(in oklab, var(--accent) 8%, transparent);
+
+  /* 形 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  /* 決まった部品だけの角丸（ロゴの四角、「管理者」の印、キーの表示、丸い印） */
+  --radius-logo: 8px;
+  --radius-badge: 4px;
+  --radius-kbd: 5px;
+  --radius-pill: 999px;
+  --shadow-panel: 0 1px 0 0 var(--border-highlight) inset, 0 12px 32px -12px rgb(0 0 0 / 60%);
+  --shadow-popup: 0 16px 40px -12px rgb(0 0 0 / 70%);
+  /* ダイアログの下へ落ちる影（--shadow-panel と重ねる） */
+  --shadow-dialog: 0 24px 60px -20px rgb(0 0 0 / 80%);
+  --blur-panel: blur(22px) saturate(140%);
+  /* ダイアログの後ろの幕のぼかし */
+  --blur-backdrop: blur(4px);
+  --transition-fast: 0.15s;
+
+  /* フォント */
+  --font-sans: 'Noto Sans JP Variable', system-ui, sans-serif;
+  --font-mono: 'Noto Sans Mono Variable', ui-monospace, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  /* 区切りの見出し（h2） */
+  --text-section: 16px;
+  --text-lg: 18px;
+
+  /* 余白 */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  /* メニュー・会話の一覧の項目の左右の余白（見出しの文字の位置を項目の文字にそろえる） */
+  --menu-item-padding-x: 10px;
+
+  /* アイコンの大きさ（基本は md、ボタン・お知らせ・ヘッダーの中は sm、小さい部品の中は xs） */
+  --icon-md: 20px;
+  --icon-sm: 18px;
+  --icon-xs: 16px;
+
+  /* 重なりの順（ドロップダウンはヘッダーの中、ダイアログはいちばん上） */
+  --z-header: 10;
+  --z-dropdown: 10;
+  --z-dialog: 20;
+
+  /* レイアウト */
+  --header-height: 56px;
+  --sidebar-width: 220px;
+}
+
+/*
+ * 明るいテーマ（03_ui_policy.md の「4.」の「明るいテーマ」の表）。
+ * <html> の data-theme は ThemeContext と index.html のスクリプトが付ける。
+ * ここにない変数（薄い色・グラデーションなど）は、下の変数から color-mix() で作られる
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-base: #f3f4f7;
+  --surface-1: rgb(255 255 255 / 60%);
+  --surface-2: rgb(15 20 40 / 4%);
+  --surface-3: rgb(15 20 40 / 7%);
+  --surface-solid: #fff;
+  --surface-input: rgb(255 255 255 / 75%);
+  --surface-code: rgb(15 20 40 / 5%);
+  --surface-readonly: rgb(15 20 40 / 5%);
+  --backdrop: rgb(15 20 40 / 30%);
+
+  /* 文字（どれも --bg-base に対して 4.5:1 以上） */
+  --text-primary: #1a1c24;
+  --text-secondary: #4b5063;
+  --text-tertiary: #636879;
+
+  --border-subtle: rgb(15 20 40 / 8%);
+  --border-strong: rgb(15 20 40 / 14%);
+  --border-highlight: rgb(255 255 255 / 80%);
+
+  /* アクセント（白の上の文字に使うので、ミントを濃くする）。状態の色も含め、薄い色の背景（「管理者」の印・
+     主ボタンの上端・削除のボタンにマウスを乗せたとき・--surface-3）の上でも 4.5:1 以上になる濃さ */
+  --accent: #096b5a;
+  --accent-2: #24844c;
+  --on-accent: #fff;
+
+  --success: #116b34;
+  --warning: #a14a08;
+  --danger: #b91c1c;
+
+  --shadow-panel: 0 1px 0 0 var(--border-highlight) inset, 0 12px 32px -12px rgb(15 20 40 / 18%);
+  --shadow-popup: 0 16px 40px -12px rgb(15 20 40 / 22%);
+  --shadow-dialog: 0 24px 60px -20px rgb(15 20 40 / 28%);
+
+  /* 背景の光は、濃くしたアクセントでなく、明るいミントで淡く */
+  --bg-glow-1: color-mix(in oklab, #34d3b4 14%, transparent);
+  --bg-glow-2: color-mix(in oklab, #7be08a 12%, transparent);
+  --bg-glow-3: color-mix(in oklab, #34d3b4 8%, transparent);
+}

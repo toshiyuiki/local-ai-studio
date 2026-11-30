@@ -1,0 +1,50 @@
+[project]
+name = "local-ai-studio-backend"
+version = "0.1.0"
+description = "ローカルAIスタジオのバックエンド（FastAPI）"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi==0.162.5",
+    "uvicorn[standard]==0.54.0",
+    "pydantic-settings==2.16.3",
+    "sqlalchemy==2.1.8",
+    "psycopg[binary]==3.3.9",
+    "alembic==1.20.1",
+    "argon2-cffi==25.1.0",
+    # argon2-cffi が依存するライブラリ。最新版は公開直後のため、1つ前の版で固定する
+    "argon2-cffi-bindings==26.1.0",
+    # Ollama の呼び出しと、テストの TestClient で使う HTTP クライアント（httpx の後継）
+    "httpx2==2.16.0",
+    # pgvector の列の型（vector）と、距離の演算に使う（04_backend_base.md の「11.」）
+    "pgvector==0.5.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+]
+
+[tool.uv]
+# アプリはパッケージとしてインストールせず、依存関係だけをインストールする
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+# プロジェクト内に alembic/ フォルダがあるため、ライブラリの alembic として並べるよう指定する
+known-third-party = ["alembic"]
+
+[tool.ruff.lint.per-file-ignores]
+# テスト環境への切り替え（環境変数の設定）を import より前に行うため
+"tests/conftest.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
