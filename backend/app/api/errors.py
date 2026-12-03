@@ -6,6 +6,7 @@
 - ナレッジ・文書：22_api_rag.md の「7.」と同じ文言にする
 - 画像生成モデル・LoRA の管理・画像生成：23_api_image.md の「7.」と同じ文言にする
 - 画像ライブラリ・画像・画像検索：25_api_image_search.md の「8.」と同じ文言にする
+- 3D モデル：26_api_model3d.md の「4.」「5.」と同じ文言にする
 """
 
 USER_NOT_FOUND_DETAIL = "ユーザーが見つかりません"
@@ -95,3 +96,24 @@ INVALID_IMAGE_DETAIL = "画像として読み込めませんでした"
 IMAGE_TOO_MANY_PIXELS_DETAIL = "画像の画素数が多すぎます（4,000 万画素まで）"
 # 画像検索で、プロジェクトに割り当てた、アーカイブしていないライブラリでない（「6.」）
 IMAGE_LIBRARY_NOT_AVAILABLE_DETAIL = "この画像ライブラリは使えません"
+
+# 3D モデルの API（26_api_model3d.md の「4.」「5.」。
+# 3D モデルが無効なときは FEATURE_DISABLED_DETAIL）
+# ほかのユーザーの 3D モデル・削除した 3D モデルも、存在を知らせないため同じ文言にする
+MODEL3D_ITEM_NOT_FOUND_DETAIL = "3D モデルが見つかりません"
+FORMA_RUNNER_UNAVAILABLE_DETAIL = "3D モデルを作るサービスに接続できません"
+# 作成で forma-runner が 400 を返したとき（code ごと）。{message} は Forma のエラーの文、
+# {seconds}・{megabytes} は設定値（FORMA_TIME_LIMIT_SEC・FORMA_MAX_OUTPUT_MB）
+MODEL3D_SCRIPT_ERROR_DETAIL = "台本にエラーがあります：{message}"
+MODEL3D_LOAD_NOT_ALLOWED_DETAIL = "load・import は使えません（ファイルの読み込みはできません）"
+MODEL3D_TIMEOUT_DETAIL = (
+    "計算が {seconds} 秒以内に終わりませんでした。"
+    "くり抜き（cut）の数を減らすなど、台本を軽くしてください"
+)
+MODEL3D_TOO_LARGE_DETAIL = (
+    "できた 3D モデルが大きすぎます（{megabytes}MB まで）。"
+    "分割数（segs）や細分化（subsurf）を減らしてください"
+)
+MODEL3D_CRASHED_DETAIL = (
+    "3D モデルを作れませんでした（計算が異常終了しました。メモリの上限を超えた可能性があります）"
+)

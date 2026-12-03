@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.session import SessionLocal
-from app.services import comfyui, image_embedder
+from app.services import comfyui, forma_runner, image_embedder
 from app.services.embedding_worker import run_embedding_worker
 from app.services.image_embedding_worker import run_image_embedding_worker
 from app.services.image_worker import run_image_worker
@@ -70,6 +70,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.image_embedder_http = image_embedder.create_http_client(
         settings.image_embedder_base_url
     )
+    # forma-runner を呼ぶ HTTP クライアントも1つ作る（26_api_model3d.md の「8.」）
+    app.state.forma_runner_http = forma_runner.create_http_client(settings.forma_runner_base_url)
     workers: list[asyncio.Task[None]] = []
     # 埋め込みの作業者を1つ始める（テストでは始めない。22_api_rag.md の「4.」）
     if settings.embedding_worker_enabled:
@@ -107,6 +109,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.ollama_http.aclose()
         await app.state.comfyui_http.aclose()
         await app.state.image_embedder_http.aclose()
+        await app.state.forma_runner_http.aclose()
 
 
 async def require_json_content_type(

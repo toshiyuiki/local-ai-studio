@@ -16,13 +16,14 @@ class Project(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
     description: Mapped[str] = mapped_column(Text, server_default="", default="")
-    # 有効な AI 機能。API では features（chat・image・rag・image_search）にまとめて返す
+    # 有効な AI 機能。API では features（chat・image・rag・image_search・model3d）にまとめて返す
     chat_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     image_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     rag_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     image_search_enabled: Mapped[bool] = mapped_column(
         Boolean, server_default=false(), default=False
     )
+    model3d_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     is_archived: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

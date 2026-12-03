@@ -28,7 +28,12 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_comfyui_client, get_image_embedder_client, get_ollama_client
+from app.api.deps import (
+    get_comfyui_client,
+    get_forma_runner_client,
+    get_image_embedder_client,
+    get_ollama_client,
+)
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal, engine, get_database_url
@@ -52,6 +57,7 @@ from app.models import (
     User,
 )
 from tests.fake_comfyui import FakeComfyUIClient
+from tests.fake_forma_runner import FakeFormaRunnerClient
 from tests.fake_image_embedder import (
     CHARACTER_DIMENSIONS,
     FAKE_CHARACTER_MODEL,
@@ -179,6 +185,17 @@ def fake_image_embedder(client: TestClient) -> FakeImageEmbedderClient:
     return fake
 
 
+@pytest.fixture
+def fake_forma_runner(client: TestClient) -> FakeFormaRunnerClient:
+    """forma-runner の呼び出しを偽物に差し替える。
+
+    差し替えは client のフィクスチャが元に戻す。3D モデルの API のテストで使う。
+    """
+    fake = FakeFormaRunnerClient()
+    app.dependency_overrides[get_forma_runner_client] = lambda: fake
+    return fake
+
+
 def _truncate_tables() -> None:
     with engine.begin() as conn:
         conn.execute(
@@ -186,7 +203,7 @@ def _truncate_tables() -> None:
                 "TRUNCATE generated_images, image_generations, message_sources, document_chunks,"
                 " documents, project_knowledge_bases, knowledge_bases, messages, conversations,"
                 " project_llm_models, project_image_models, project_loras, project_members,"
-                " project_image_libraries, library_images, image_libraries,"
+                " project_image_libraries, library_images, image_libraries, model3d_items,"
                 " projects, sessions, audit_logs, users"
                 " RESTART IDENTITY CASCADE"
             )
@@ -253,6 +270,7 @@ class ProjectFactory(Protocol):
         rag: bool = ...,
         is_archived: bool = ...,
         image_search: bool = ...,
+        model3d: bool = ...,
     ) -> Project: ...
 
 
@@ -268,6 +286,7 @@ def create_project(db: Session) -> ProjectFactory:
         rag: bool = False,
         is_archived: bool = False,
         image_search: bool = False,
+        model3d: bool = False,
     ) -> Project:
         created_at = datetime.now(UTC)
         project = Project(
@@ -277,6 +296,7 @@ def create_project(db: Session) -> ProjectFactory:
             image_enabled=image,
             rag_enabled=rag,
             image_search_enabled=image_search,
+            model3d_enabled=model3d,
             is_archived=is_archived,
             created_at=created_at,
             updated_at=created_at,

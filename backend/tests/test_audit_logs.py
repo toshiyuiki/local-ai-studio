@@ -275,7 +275,10 @@ def test_admin_project_create_update_and_members(
     # features は、送った機能のうち値が変わったものだけ
     updated = client.patch(
         f"/api/admin/projects/{project_id}",
-        json={"name": "企画", "features": {"chat": True, "image": True, "image_search": True}},
+        json={
+            "name": "企画",
+            "features": {"chat": True, "image": True, "image_search": True, "model3d": True},
+        },
     )
     archived = client.patch(f"/api/admin/projects/{project_id}", json={"is_archived": True})
     unchanged = client.patch(
@@ -307,7 +310,13 @@ def test_admin_project_create_update_and_members(
             {
                 "name": "企画",
                 "description": "説明",
-                "features": {"chat": True, "image": False, "rag": False, "image_search": False},
+                "features": {
+                    "chat": True,
+                    "image": False,
+                    "rag": False,
+                    "image_search": False,
+                    "model3d": False,
+                },
             },
         ),
         (
@@ -315,7 +324,7 @@ def test_admin_project_create_update_and_members(
             project_id,
             "project",
             project_id,
-            {"features": {"image": True, "image_search": True}},
+            {"features": {"image": True, "image_search": True, "model3d": True}},
         ),
         ("admin.project.update", project_id, "project", project_id, {"is_archived": True}),
         ("admin.member.add", project_id, "user", member.id, {}),
@@ -956,8 +965,8 @@ def test_list_audit_logs_openapi_action_enum(client: TestClient) -> None:
     schema = spec["components"]["schemas"]["AuditLog"]
 
     # 24_api_usage_audit.md の「4.」の 30 種類と、25_api_image_search.md の「7.」の 6 種類
-    # （image_search.search は feature/7-image-search で足す）
-    assert len(schema["properties"]["action"]["enum"]) == 37
+    # （image_search.search は feature/7-image-search で足す）、26_api_model3d.md の「6.」の 3 種類
+    assert len(schema["properties"]["action"]["enum"]) == 40
     assert "auth.login_failed" in schema["properties"]["action"]["enum"]
 
 

@@ -38,7 +38,13 @@ def test_get_project_member(
         "id": project.id,
         "name": "企画",
         "description": "企画の説明",
-        "features": {"chat": True, "image": False, "rag": True, "image_search": False},
+        "features": {
+            "chat": True,
+            "image": False,
+            "rag": True,
+            "image_search": False,
+            "model3d": False,
+        },
         "llm_models": [],
         "knowledge_bases": [],
         "image_models": [],
@@ -165,12 +171,24 @@ def test_me_projects(
         {
             "id": project_a.id,
             "name": "A プロジェクト",
-            "features": {"chat": False, "image": True, "rag": False, "image_search": False},
+            "features": {
+                "chat": False,
+                "image": True,
+                "rag": False,
+                "image_search": False,
+                "model3d": False,
+            },
         },
         {
             "id": project_b.id,
             "name": "B プロジェクト",
-            "features": {"chat": True, "image": False, "rag": False, "image_search": True},
+            "features": {
+                "chat": True,
+                "image": False,
+                "rag": False,
+                "image_search": True,
+                "model3d": False,
+            },
         },
     ]
 

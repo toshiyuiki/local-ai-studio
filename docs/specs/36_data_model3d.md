@@ -61,7 +61,7 @@ projects ──< model3d_items >── users
 
 | 作業ブランチ | 内容 |
 |---|---|
-| `feature/9-model3d-api`（予定） | projects への `model3d_enabled` の追加、model3d_items |
+| `feature/9-model3d-api` | projects への `model3d_enabled` の追加、model3d_items |
 
 ## 4. DB の大きさの見込み
 

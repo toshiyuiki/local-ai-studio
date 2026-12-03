@@ -120,6 +120,10 @@ services:
       COMFYUI_BASE_URL: http://comfyui:8188
       # image-embedder の接続先（25_api_image_search.md の「2.」）
       IMAGE_EMBEDDER_BASE_URL: http://image-embedder:8000
+      # forma-runner の接続先と、3D モデルの上限（26_api_model3d.md の「2.」。forma-runner と同じ値）
+      FORMA_RUNNER_BASE_URL: http://forma-runner:8000
+      FORMA_TIME_LIMIT_SEC: ${FORMA_TIME_LIMIT_SEC:-10}
+      FORMA_MAX_OUTPUT_MB: ${FORMA_MAX_OUTPUT_MB:-10}
       # Windows のフォルダをマウントすると変更の通知が届かないため、ポーリングで変更を検知する
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
@@ -137,6 +141,9 @@ services:
         condition: service_started
       # image-embedder も同じく、動いていなくても画像検索以外の画面は使えるようにする
       image-embedder:
+        condition: service_started
+      # forma-runner も同じく、動いていなくても 3D モデル以外の画面は使えるようにする
+      forma-runner:
         condition: service_started
 
   # フロントエンド（React + TypeScript + Vite の開発サーバー）

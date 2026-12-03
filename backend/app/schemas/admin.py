@@ -126,10 +126,14 @@ class ProjectFeaturesCreate(BaseModel):
     image: bool
     rag: bool
     image_search: bool = False
+    # 3D モデル（フェーズ9で追加。省略したら無効。26_api_model3d.md の「3.」）
+    model3d: bool = False
 
 
 def _all_features_disabled() -> ProjectFeaturesCreate:
-    return ProjectFeaturesCreate(chat=False, image=False, rag=False, image_search=False)
+    return ProjectFeaturesCreate(
+        chat=False, image=False, rag=False, image_search=False, model3d=False
+    )
 
 
 class AdminProject(BaseModel):
@@ -160,6 +164,7 @@ class ProjectFeaturesUpdate(BaseModel):
     image: bool = _omittable()
     rag: bool = _omittable()
     image_search: bool = _omittable()
+    model3d: bool = _omittable()
 
 
 class AdminProjectUpdateRequest(BaseModel):

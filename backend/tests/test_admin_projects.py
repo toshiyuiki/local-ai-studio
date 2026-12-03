@@ -20,7 +20,13 @@ from tests.conftest import (
 
 NAME_TAKEN = {"detail": "このプロジェクト名はすでに使われています"}
 
-ALL_DISABLED = {"chat": False, "image": False, "rag": False, "image_search": False}
+ALL_DISABLED = {
+    "chat": False,
+    "image": False,
+    "rag": False,
+    "image_search": False,
+    "model3d": False,
+}
 
 
 # ---- 権限 ----
@@ -94,7 +100,13 @@ def test_list_projects(
         "id": first.id,
         "name": "B",
         "description": "説明 B",
-        "features": {"chat": True, "image": True, "rag": False, "image_search": False},
+        "features": {
+            "chat": True,
+            "image": True,
+            "rag": False,
+            "image_search": False,
+            "model3d": False,
+        },
         "is_archived": False,
         "member_count": 2,
         "created_at": body[0]["created_at"],
@@ -130,7 +142,7 @@ def test_get_project(
     assert body["id"] == project.id
     assert body["name"] == "アーカイブ済み"
     assert body["is_archived"] is True
-    assert body["features"] == {"chat": True, "image": False, "rag": True, "image_search": False}
+    assert body["features"] == {**ALL_DISABLED, "chat": True, "rag": True}
     assert body["member_count"] == 1
 
 
@@ -160,7 +172,7 @@ def test_create_project(client: TestClient, db: Session, admin: User) -> None:
     body = response.json()
     assert body["name"] == "サンプルプロジェクト"
     assert body["description"] == "説明"
-    assert body["features"] == {"chat": True, "image": False, "rag": True, "image_search": False}
+    assert body["features"] == {**ALL_DISABLED, "chat": True, "rag": True}
     assert body["is_archived"] is False
     assert body["member_count"] == 0
     assert body["created_at"] == body["updated_at"]
@@ -239,12 +251,43 @@ def test_create_project_image_search(client: TestClient, db: Session, admin: Use
     assert saved is not None
     assert saved.image_search_enabled is True
     assert omitted.status_code == 201
-    assert omitted.json()["features"] == {
+    assert omitted.json()["features"] == {**ALL_DISABLED, "chat": True}
+
+
+def test_create_project_model3d(client: TestClient, db: Session, admin: User) -> None:
+    """features の model3d を受け付ける。省略したら無効（26_api_model3d.md の「3.」）。"""
+    response = client.post(
+        "/api/admin/projects",
+        json={
+            "name": "3D モデル",
+            "features": {"chat": False, "image": False, "rag": False, "model3d": True},
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["features"] == {**ALL_DISABLED, "model3d": True}
+    saved = db.get(Project, response.json()["id"])
+    assert saved is not None
+    assert saved.model3d_enabled is True
+
+
+def test_update_project_model3d_only(
+    client: TestClient, admin: User, create_project: ProjectFactory
+) -> None:
+    """features の model3d だけを送ると、model3d だけを変える。null は 422。"""
+    project = create_project(chat=True, image_search=True)
+    url = f"/api/admin/projects/{project.id}"
+
+    response = client.patch(url, json={"features": {"model3d": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {
+        **ALL_DISABLED,
         "chat": True,
-        "image": False,
-        "rag": False,
-        "image_search": False,
+        "image_search": True,
+        "model3d": True,
     }
+    assert client.patch(url, json={"features": {"model3d": None}}).status_code == 422
 
 
 def test_update_project_image_search_only(
@@ -259,8 +302,8 @@ def test_update_project_image_search_only(
 
     assert response.status_code == 200
     assert response.json()["features"] == {
+        **ALL_DISABLED,
         "chat": True,
-        "image": False,
         "rag": True,
         "image_search": True,
     }
@@ -291,7 +334,7 @@ def test_update_project_partial(
     body = response.json()
     assert body["name"] == "元の名前"
     assert body["description"] == "元の説明"
-    assert body["features"] == {"chat": True, "image": True, "rag": False, "image_search": False}
+    assert body["features"] == {**ALL_DISABLED, "chat": True, "image": True}
     assert body["is_archived"] is False
     assert body["created_at"] == before["created_at"]
     assert parse_datetime(body["updated_at"]) > parse_datetime(before["updated_at"])
@@ -313,7 +356,13 @@ def test_update_project_all_fields(
         json={
             "name": "新しい名前",
             "description": "",
-            "features": {"chat": False, "image": True, "rag": True, "image_search": True},
+            "features": {
+                "chat": False,
+                "image": True,
+                "rag": True,
+                "image_search": True,
+                "model3d": True,
+            },
             "is_archived": True,
         },
     )
@@ -322,7 +371,13 @@ def test_update_project_all_fields(
     body = response.json()
     assert body["name"] == "新しい名前"
     assert body["description"] == ""
-    assert body["features"] == {"chat": False, "image": True, "rag": True, "image_search": True}
+    assert body["features"] == {
+        "chat": False,
+        "image": True,
+        "rag": True,
+        "image_search": True,
+        "model3d": True,
+    }
     assert body["is_archived"] is True
     assert body["member_count"] == 1
 
