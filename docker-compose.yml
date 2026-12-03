@@ -1,5 +1,5 @@
 # ローカルAIスタジオ：Docker Compose 定義
-# db / ollama / comfyui / image-embedder / backend / frontend（CPU のみで動作）
+# db / ollama / comfyui / image-embedder / forma-runner / backend / frontend（CPU のみで動作）
 name: local-ai-studio
 
 services:
@@ -82,6 +82,23 @@ services:
       - ./data/image-embedder/hf:/models
     ports:
       - "${IMAGE_EMBEDDER_PORT:-8100}:8000"
+
+  # 3D モデルの台本を計算する API（Forma の CLI + FastAPI。26_api_model3d.md の「2.」）
+  # 保存するデータを持たない。秘密の値（DB のパスワードなど）は渡さない
+  forma-runner:
+    build: ./forma-runner
+    image: local-ai-studio/forma-runner:dev
+    restart: unless-stopped
+    environment:
+      # 1 本の計算の上限（秒）と、できた GLB の上限（MB）。backend にも同じ値を渡す
+      FORMA_TIME_LIMIT_SEC: ${FORMA_TIME_LIMIT_SEC:-10}
+      FORMA_MAX_OUTPUT_MB: ${FORMA_MAX_OUTPUT_MB:-10}
+      # 1 本の計算のメモリの上限（MB）
+      FORMA_MEMORY_LIMIT_MB: "1024"
+    volumes:
+      - ./forma-runner:/app
+    ports:
+      - "${FORMA_RUNNER_PORT:-8180}:8000"
 
   # バックエンド（FastAPI）
   backend:
