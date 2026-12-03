@@ -113,6 +113,8 @@ export function mountModel3dScene(container: HTMLElement, glbUrl: string): Model
       controls.dispose();
       if (model) disposeObject(model);
       renderer.dispose();
+      // WebGL の接続を手放す（カードで次々に開くと、ブラウザの接続の上限を超えるため）
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     };
     if (disposed) {

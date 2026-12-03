@@ -305,6 +305,18 @@ describe('useModel3dPresenter', () => {
       expect(copyText).not.toHaveBeenCalled();
     });
 
+    it('「作る」を押したら、確認の理由で送らなかったときもお知らせを消す', async () => {
+      vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma');
+      const { result } = await renderLoaded();
+      act(() => form(result).onCopyGuide());
+      await waitFor(() => expect(form(result).notice).not.toBeNull());
+
+      act(() => form(result).onSubmit());
+
+      expect(form(result).notice).toBeNull();
+      expect(form(result).errors.script).toBe('台本を入力してください');
+    });
+
     it('LLM 用の説明をクリップボードに写せないときは、お知らせでエラーを出す', async () => {
       vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma');
       vi.mocked(copyText).mockRejectedValue(new ClipboardError());

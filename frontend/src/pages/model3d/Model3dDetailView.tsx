@@ -81,7 +81,7 @@ function TitleView({ props, item }: { props: Model3dDetailViewProps; item: Model
     return (
       <Form className="model3d-detail__rename" onSubmit={props.onRenameSave}>
         <TextField
-          label="名前"
+          label="3D モデルの名前"
           name="title"
           value={rename.value}
           error={rename.error}

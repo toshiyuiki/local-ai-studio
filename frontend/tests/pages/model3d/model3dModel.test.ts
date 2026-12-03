@@ -101,6 +101,21 @@ describe('model3dModel', () => {
         'a_b_c_d_e_f_g_h_i_j.glb',
       );
     });
+
+    it('ダウンロードのファイル名：制御文字も「_」にし、末尾の「.」・空白は取り除く（空になれば model3d-（ID））', () => {
+      expect(downloadFileName(model3dItem({ title: 'a\u0000b\u001fc\u007fd' }), 'glb')).toBe(
+        'a_b_c_d.glb',
+      );
+      expect(downloadFileName(model3dItem({ title: 'マグ\tカップ' }), 'glb')).toBe(
+        'マグ_カップ.glb',
+      );
+      expect(downloadFileName(model3dItem({ title: 'マグカップ. . ' }), 'stl')).toBe(
+        'マグカップ.stl',
+      );
+      expect(downloadFileName(model3dItem({ title: '...' }), 'glb')).toBe('model3d-12.glb');
+      // 途中の「.」・空白は残す
+      expect(downloadFileName(model3dItem({ title: 'v1.2 mug' }), 'glb')).toBe('v1.2 mug.glb');
+    });
   });
 
   describe('台本を入力欄に写すときの確認', () => {

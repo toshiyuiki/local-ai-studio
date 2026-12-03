@@ -225,7 +225,7 @@ describe('Model3dDetailView', () => {
     const props = detailProps({ rename: { value: 'マグ', error: '名前のエラー', saving: false } });
     render(<Model3dDetailView {...props} />);
 
-    const input = screen.getByLabelText('名前');
+    const input = screen.getByLabelText('3D モデルの名前');
     expect(input).toHaveValue('マグ');
     expect(input).toHaveAccessibleDescription('名前のエラー');
     await userEvent.type(input, 'x');

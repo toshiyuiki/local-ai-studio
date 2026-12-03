@@ -95,6 +95,20 @@ function refreshProjectOf(queryClient: QueryClient, projectId: number) {
   void queryClient.invalidateQueries({ queryKey: projectQueryKeys.detail(projectId) });
 }
 
+/** プロジェクトの 3D モデルの一覧を取り直す */
+function refreshItemsOf(queryClient: QueryClient, projectId: number) {
+  return queryClient.invalidateQueries({ queryKey: model3dQueryKeys.items(projectId) });
+}
+
+/** 「作る」の変数（送ったときのプロジェクトの ID と本文） */
+type CreateVariables = { projectId: number; request: Model3dItemCreateRequest };
+
+/** 名前の変更の変数 */
+type RenameVariables = { projectId: number; id: number; title: string };
+
+/** 削除の変数 */
+type DeleteVariables = { projectId: number; id: number };
+
 export type Model3dPresenter = {
   /** 3D モデルが無効なプロジェクトのときの表示。有効なら null */
   disabledViewProps: ProjectFeatureViewProps | null;
@@ -188,81 +202,154 @@ export function useModel3dPresenter(): Model3dPresenter {
     if (forbidden) refreshProjectOf(queryClient, projectId);
   }, [forbidden, projectId, queryClient]);
 
-  const refreshProject = () => refreshProjectOf(queryClient, projectId);
-
-  /** 一覧を取り直す */
-  function refreshItems() {
-    return queryClient.invalidateQueries({ queryKey: model3dQueryKeys.items(projectId) });
+  /** 詳細と一覧に、変わった 3D モデルを反映する（送ったプロジェクトのキャッシュに入れる） */
+  function storeItem(sentProjectId: number, updated: Model3dItem) {
+    queryClient.setQueryData(model3dQueryKeys.item(sentProjectId, updated.id), updated);
+    void refreshItemsOf(queryClient, sentProjectId);
   }
 
-  /** 詳細と一覧に、変わった 3D モデルを反映する */
-  function storeItem(updated: Model3dItem) {
-    queryClient.setQueryData(model3dQueryKeys.item(projectId, updated.id), updated);
-    void refreshItems();
-  }
-
+  // 送信の API は、送ったときのプロジェクトの ID を変数に入れて送る。
+  // useMutation に渡した設定は、送っている途中でも描き直しのたびに新しいものに置き換わるため、ここにはキャッシュの更新
+  // （送ったプロジェクトの ID を使う。画面から外れても行う）だけを置く。画面の移動・入力欄・エラーの表示は
+  // mutate の呼び出しごとの callback に置く（画面から外れていれば動かない。プロジェクトを切り替えたら下の reset で外す）
   const createMutation = useMutation({
-    mutationFn: (request: Model3dItemCreateRequest) => createModel3dItem(projectId, request),
-    onSuccess: (created) => {
-      // 入力はそのまま残す（少し直して作り直せるように）
-      storeItem(created);
-      void navigate(model3dPath(projectId, created.id));
-    },
-    onError: (error) => {
-      const action = toCreateErrorAction(error);
-      patchForm({ scriptError: action.scriptError, sendError: action.sendError });
-      if (action.refetchProject) refreshProject();
+    mutationFn: ({ projectId: sentProjectId, request }: CreateVariables) =>
+      createModel3dItem(sentProjectId, request),
+    onSuccess: (created, { projectId: sentProjectId }) => storeItem(sentProjectId, created),
+    onError: (error, { projectId: sentProjectId }) => {
+      // 403（3D モデルが無効になった）は、送ったプロジェクトの情報を取り直す
+      if (toCreateErrorAction(error).refetchProject) refreshProjectOf(queryClient, sentProjectId);
     },
   });
 
   const guideMutation = useMutation({
-    mutationFn: async () => {
-      const guide = await fetchModel3dGuide(projectId);
+    mutationFn: async (sentProjectId: number) => {
+      const guide = await fetchModel3dGuide(sentProjectId);
       await copyText(guide);
     },
-    onSuccess: () => patchForm({ notice: { kind: 'info', text: GUIDE_COPIED_MESSAGE } }),
-    onError: (error) => {
-      const text = toGuideCopyErrorMessage(error);
-      patchForm({ notice: text ? { kind: 'error', text } : null });
-      if (isForbiddenError(error)) refreshProject();
+    onError: (error, sentProjectId) => {
+      if (isForbiddenError(error)) refreshProjectOf(queryClient, sentProjectId);
     },
   });
 
   const renameMutation = useMutation({
-    mutationFn: ({ id, title }: { id: number; title: string }) =>
-      updateModel3dItemTitle(projectId, id, title),
-    onSuccess: (updated) => {
-      storeItem(updated);
-      patchDetail({ rename: null });
-    },
-    onError: (error) => patchDetail({ message: toOperationErrorMessage(error, '保存') }),
+    mutationFn: ({ projectId: sentProjectId, id, title }: RenameVariables) =>
+      updateModel3dItemTitle(sentProjectId, id, title),
+    onSuccess: (updated, { projectId: sentProjectId }) => storeItem(sentProjectId, updated),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteModel3dItem(projectId, id),
-    onSuccess: (_, id) => {
-      // 詳細を閉じてから、消した 3D モデルの情報を捨てる（取り直して 404 を出さないため）
-      void navigate(model3dPath(projectId));
-      queryClient.removeQueries({ queryKey: model3dQueryKeys.item(projectId, id) });
-      void refreshItems();
+    mutationFn: ({ projectId: sentProjectId, id }: DeleteVariables) =>
+      deleteModel3dItem(sentProjectId, id),
+    onSuccess: (_, { projectId: sentProjectId, id }) => {
+      // 画面から外れていたとき（もう見ていない）は、ここで消した 3D モデルの情報を捨てる。
+      // 見ている間は、呼び出しごとの callback で詳細を閉じてから捨てる（取り直して 404 を出さないため）
+      queryClient.removeQueries({
+        queryKey: model3dQueryKeys.item(sentProjectId, id),
+        type: 'inactive',
+      });
+      void refreshItemsOf(queryClient, sentProjectId);
     },
-    onError: (error) => patchDetail({ message: toOperationErrorMessage(error, '削除') }),
-    onSettled: () => patchDetail({ confirm: null }),
   });
+
+  // ほかのプロジェクトへ移ったら（画面は作り直されない）、前のプロジェクトで送っている途中の送信から、この画面を外す。
+  // 外した送信の呼び出しごとの callback（画面の移動・表示）は動かない。キャッシュの更新は送ったプロジェクトの ID で行う
+  const { reset: resetCreate } = createMutation;
+  const { reset: resetGuide } = guideMutation;
+  const { reset: resetRename } = renameMutation;
+  const { reset: resetDelete } = deleteMutation;
+  useEffect(() => {
+    return () => {
+      resetCreate();
+      resetGuide();
+      resetRename();
+      resetDelete();
+    };
+  }, [projectId, resetCreate, resetGuide, resetRename, resetDelete]);
+
+  // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す（切り替えた先では押せる。
+  // 切り替えてから上の reset が動くまでの 1 回の描画でも出さないため）
+  const creating = createMutation.isPending && createMutation.variables?.projectId === projectId;
+  const copyingGuide = guideMutation.isPending && guideMutation.variables === projectId;
+  const renaming = renameMutation.isPending && renameMutation.variables?.projectId === projectId;
+  const deleting = deleteMutation.isPending && deleteMutation.variables?.projectId === projectId;
 
   const { form } = formState;
   const check = checkScriptForm(form);
   const errors = formState.showErrors ? check.errors : NO_SCRIPT_FORM_ERRORS;
 
   function submit() {
-    if (createMutation.isPending) return;
+    if (creating) return;
     if (check.request === null) {
-      patchForm({ showErrors: true });
+      patchForm({ showErrors: true, notice: null });
       return;
     }
     // 前のエラーは、次に「作る」を押すまで残す（ここで消す）
     patchForm({ showErrors: true, scriptError: null, sendError: null, notice: null });
-    createMutation.mutate(check.request);
+    const sentProjectId = projectId;
+    createMutation.mutate(
+      { projectId: sentProjectId, request: check.request },
+      {
+        onSuccess: (created) => {
+          // 入力はそのまま残す（少し直して作り直せるように）
+          void navigate(model3dPath(sentProjectId, created.id));
+        },
+        onError: (error) => {
+          const action = toCreateErrorAction(error);
+          patchForm({ scriptError: action.scriptError, sendError: action.sendError });
+        },
+      },
+    );
+  }
+
+  function copyGuide() {
+    if (copyingGuide) return;
+    patchForm({ notice: null });
+    const sentProjectId = projectId;
+    guideMutation.mutate(sentProjectId, {
+      onSuccess: () => {
+        patchForm({ notice: { kind: 'info', text: GUIDE_COPIED_MESSAGE } });
+      },
+      onError: (error) => {
+        const text = toGuideCopyErrorMessage(error);
+        patchForm({ notice: text ? { kind: 'error', text } : null });
+      },
+    });
+  }
+
+  function saveRename(id: number, title: string) {
+    const sentProjectId = projectId;
+    renameMutation.mutate(
+      { projectId: sentProjectId, id, title },
+      {
+        onSuccess: () => {
+          patchDetail({ rename: null });
+        },
+        onError: (error) => {
+          patchDetail({ message: toOperationErrorMessage(error, '保存') });
+        },
+      },
+    );
+  }
+
+  function deleteItem(id: number) {
+    const sentProjectId = projectId;
+    deleteMutation.mutate(
+      { projectId: sentProjectId, id },
+      {
+        onSuccess: () => {
+          // 詳細を閉じてから、消した 3D モデルの情報を捨てる（取り直して 404 を出さないため）
+          void navigate(model3dPath(sentProjectId));
+          queryClient.removeQueries({ queryKey: model3dQueryKeys.item(sentProjectId, id) });
+        },
+        onError: (error) => {
+          patchDetail({ message: toOperationErrorMessage(error, '削除') });
+        },
+        onSettled: () => {
+          patchDetail({ confirm: null });
+        },
+      },
+    );
   }
 
   async function copyScriptError() {
@@ -313,12 +400,12 @@ export function useModel3dPresenter(): Model3dPresenter {
         message: DELETE_CONFIRM_MESSAGE,
         confirmLabel: '削除する',
         danger: true,
-        busy: deleteMutation.isPending,
+        busy: deleting,
         onConfirm: () => {
-          if (!deleteMutation.isPending) deleteMutation.mutate(item.id);
+          if (!deleting) deleteItem(item.id);
         },
         onCancel: () => {
-          if (!deleteMutation.isPending) close();
+          if (!deleting) close();
         },
       };
     }
@@ -343,27 +430,27 @@ export function useModel3dPresenter(): Model3dPresenter {
     return {
       status: detailStatus(),
       item: item ? toDetailItem(item, projectId) : null,
-      rename: rename ? { ...rename, saving: renameMutation.isPending } : null,
+      rename: rename ? { ...rename, saving: renaming } : null,
       message: detailState.message,
       confirm: confirmDialog(),
-      deleting: deleteMutation.isPending,
+      deleting,
       onReload: () => void itemQuery.refetch(),
       onRenameStart: () => {
         if (item) patchDetail({ rename: { value: item.title, error: null }, message: null });
       },
       onRenameChange: (value) => patchDetail({ rename: { value, error: null } }),
       onRenameSave: () => {
-        if (!item || !rename || renameMutation.isPending) return;
+        if (!item || !rename || renaming) return;
         const error = validateModel3dTitle(rename.value);
         if (error) {
           patchDetail({ rename: { ...rename, error } });
           return;
         }
         patchDetail({ message: null });
-        renameMutation.mutate({ id: item.id, title: rename.value });
+        saveRename(item.id, rename.value);
       },
       onRenameCancel: () => {
-        if (!renameMutation.isPending) patchDetail({ rename: null });
+        if (!renaming) patchDetail({ rename: null });
       },
       onCopyToForm: () => {
         if (!item) return;
@@ -392,8 +479,8 @@ export function useModel3dPresenter(): Model3dPresenter {
         values: form,
         errors,
         scriptLength: formatScriptLength(form.script),
-        submitting: createMutation.isPending,
-        copyingGuide: guideMutation.isPending,
+        submitting: creating,
+        copyingGuide,
         scriptError: formState.scriptError,
         sendError: formState.sendError,
         scrollRequest: formState.scrollRequest,
@@ -402,11 +489,7 @@ export function useModel3dPresenter(): Model3dPresenter {
         onScriptChange: (value) =>
           setFormState((state) => ({ ...state, form: { ...state.form, script: value } })),
         onSubmit: submit,
-        onCopyGuide: () => {
-          if (guideMutation.isPending) return;
-          patchForm({ notice: null });
-          guideMutation.mutate();
-        },
+        onCopyGuide: copyGuide,
         onCopyScriptError: () => void copyScriptError(),
       },
       detail: detail(),

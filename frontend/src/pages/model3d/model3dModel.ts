@@ -145,18 +145,28 @@ export function componentsWarning(components: number): string | null {
 }
 
 /** ファイル名に使えない文字（\ / : * ? " < > |） */
-const INVALID_FILE_NAME_CHARS = /[\\/:*?"<>|]/g;
+const INVALID_FILE_NAME_CHARS = new Set(['\\', '/', ':', '*', '?', '"', '<', '>', '|']);
+
+/** ファイル名に使えない文字か（上の記号と、制御文字 U+0000〜U+001F・U+007F） */
+function isInvalidFileNameChar(char: string): boolean {
+  const code = char.codePointAt(0) ?? 0;
+  return INVALID_FILE_NAME_CHARS.has(char) || code <= 0x1f || code === 0x7f;
+}
 
 /**
  * ダウンロードのファイル名（「マグカップ.glb」）。
- * 名前が空なら「model3d-（ID）」。ファイル名に使えない文字は「_」にする
+ * ファイル名に使えない文字（記号・制御文字）は「_」にし、末尾の「.」と空白は取り除く（Windows で保存できないため）。
+ * 名前が空（取り除いて空になったときも）なら「model3d-（ID）」
  */
 export function downloadFileName(
   item: Pick<Model3dItem, 'id' | 'title'>,
   extension: 'glb' | 'stl',
 ): string {
-  const base = item.title === '' ? `model3d-${item.id}` : item.title;
-  return `${base.replace(INVALID_FILE_NAME_CHARS, '_')}.${extension}`;
+  const replaced = Array.from(item.title, (char) => (isInvalidFileNameChar(char) ? '_' : char))
+    .join('')
+    .replace(/[.\s]+$/u, '');
+  const base = replaced === '' ? `model3d-${item.id}` : replaced;
+  return `${base}.${extension}`;
 }
 
 /**
