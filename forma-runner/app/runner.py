@@ -31,14 +31,14 @@ SCRIPT_ERROR_EXIT_CODES = (1, 3)
 # SIGKILL は外からの停止（OOM killer など）と区別できないため、時間切れに含めない
 CPU_LIMIT_SIGNALS = (signal.SIGXCPU,)
 
-# 計算の結果のファイル名（一時フォルダの中）
+# 台本と計算の結果のファイル名（一時フォルダの中）
 SCRIPT_FILE = "script.forma"
 GLB_FILE = "model.glb"
 PNG_FILE = "preview.png"
-STATS_FILE = "stats.forma"
 STL_FILE = "model.stl"
-# 書き出した GLB を読み込み直す台本（数値の取得と STL への変換に使う）
+# 書き出した GLB を読み込み直す台本と、そのファイル名（数値の取得と STL への変換に使う）
 LOAD_GLB_SCRIPT = f'model = load("{GLB_FILE}")\n'
+LOAD_GLB_SCRIPT_FILE = "load_glb.forma"
 
 
 class FormaError(Exception):
@@ -152,9 +152,9 @@ class FormaRunner:
         with tempfile.TemporaryDirectory(prefix="forma-") as tmp:
             work = Path(tmp)
             (work / GLB_FILE).write_bytes(glb)
-            (work / STATS_FILE).write_text(LOAD_GLB_SCRIPT, encoding="utf-8")
+            (work / LOAD_GLB_SCRIPT_FILE).write_text(LOAD_GLB_SCRIPT, encoding="utf-8")
             proc = self._run(
-                ["eval", "--json", "--no-strict", "--out", STL_FILE, STATS_FILE], cwd=work
+                ["eval", "--json", "--no-strict", "--out", STL_FILE, LOAD_GLB_SCRIPT_FILE], cwd=work
             )
             if proc.returncode == 1:
                 raise FormaError(
@@ -171,9 +171,9 @@ class FormaRunner:
 
     def _read_stats(self, work: Path) -> Stats:
         """一時フォルダの GLB を読み込み、外形の寸法・頂点数などを取る。"""
-        (work / STATS_FILE).write_text(LOAD_GLB_SCRIPT, encoding="utf-8")
+        (work / LOAD_GLB_SCRIPT_FILE).write_text(LOAD_GLB_SCRIPT, encoding="utf-8")
         try:
-            proc = self._run(["eval", "--json", "--no-strict", STATS_FILE], cwd=work)
+            proc = self._run(["eval", "--json", "--no-strict", LOAD_GLB_SCRIPT_FILE], cwd=work)
         except FormaError as exc:
             # 台本の計算は終わっているので、読み込み直しの時間切れは台本のせいではない
             raise FormaError("crashed", f"できた GLB を読み込めません：{exc.message}") from exc

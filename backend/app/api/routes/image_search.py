@@ -27,11 +27,11 @@ from app.api.deps import (
     feature_project,
 )
 from app.api.errors import IMAGE_LIBRARY_NOT_AVAILABLE_DETAIL, IMAGE_LIBRARY_NOT_FOUND_DETAIL
+from app.api.file_responses import binary_content
 from app.api.image_embedder import call_image_embedder_or_503
 from app.api.library_images import (
     ORIGINAL_CONTENT_TYPES,
     THUMBNAIL_CONTENT_TYPE,
-    binary_content,
     image_data_bad_request,
     library_image_not_found,
     library_image_response,

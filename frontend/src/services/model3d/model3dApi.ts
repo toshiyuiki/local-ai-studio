@@ -5,7 +5,7 @@ import type {
   Model3dItemSummary,
   Model3dItemUpdateRequest,
 } from './types';
-import { model3dItemsApiPath } from './paths';
+import { model3dGuideApiPath, model3dItemsApiPath } from './paths';
 
 // 3D モデルの API（26_api_model3d.md の「4.」）の呼び出し関数。
 // 401 はほかの API と同じく期限切れとして扱う（api/client.ts）
@@ -60,5 +60,5 @@ export async function deleteModel3dItem(projectId: number, itemId: number): Prom
  * @throws ApiError 503（forma-runner に接続できない）、403 など
  */
 export function fetchModel3dGuide(projectId: number): Promise<string> {
-  return apiFetchText(`/projects/${projectId}/model3d-guide`);
+  return apiFetchText(model3dGuideApiPath(projectId));
 }

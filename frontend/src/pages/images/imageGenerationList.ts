@@ -212,16 +212,3 @@ export function toCreateErrorAction(error: unknown): CreateErrorAction {
       return { message: `生成を始められませんでした（${error.status}）`, refetchProject: false };
   }
 }
-
-/**
- * 取り消し・削除に失敗したときの文言（API のメッセージがあればそれを使う）
- * @param action 「取り消し」「削除」（「〜できませんでした」の前の部分）
- */
-export function toOperationErrorMessage(error: unknown, action: string): string | null {
-  if (error instanceof ApiError) {
-    // 期限切れはログイン画面へ移るので、文言は出さない
-    if (error.status === 401) return null;
-    return error.detail ?? `${action}できませんでした（${error.status}）`;
-  }
-  return `${action}できませんでした（サーバーに接続できませんでした）`;
-}

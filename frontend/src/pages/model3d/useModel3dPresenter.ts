@@ -10,6 +10,7 @@ import {
   isNotFoundError,
   toLoadErrorMessage,
 } from '../../services/errors/loadErrors';
+import { toOperationErrorMessage } from '../../services/errors/operationErrors';
 import {
   createModel3dItem,
   deleteModel3dItem,
@@ -18,7 +19,7 @@ import {
   fetchModel3dItems,
   updateModel3dItemTitle,
 } from '../../services/model3d/model3dApi';
-import { model3dFileUrl, model3dPath } from '../../services/model3d/paths';
+import { model3dFileUrl, model3dPath, type Model3dFileKind } from '../../services/model3d/paths';
 import { model3dQueryKeys } from '../../services/model3d/queryKeys';
 import type { Model3dItem, Model3dItemCreateRequest } from '../../services/model3d/types';
 import { FEATURE_DISABLED_MESSAGE, featureInfo } from '../../services/projects/features';
@@ -46,10 +47,10 @@ import {
   downloadFileName,
   formatModel3dStats,
   formatScriptLength,
+  hasSeparatedComponents,
   shouldConfirmReplace,
   toCreateErrorAction,
   toGuideCopyErrorMessage,
-  toOperationErrorMessage,
   validateModel3dTitle,
   type ScriptForm,
 } from './model3dModel';
@@ -118,7 +119,7 @@ export type Model3dPresenter = {
 /** 詳細に出す形にする */
 function toDetailItem(item: Model3dItem, projectId: number): Model3dDetailItem {
   const title = displayTitle(item.title);
-  const fileUrl = (kind: 'preview' | 'glb' | 'stl') => model3dFileUrl(projectId, item.id, kind);
+  const fileUrl = (kind: Model3dFileKind) => model3dFileUrl(projectId, item.id, kind);
   return {
     title,
     glbUrl: fileUrl('glb'),
@@ -502,7 +503,7 @@ export function useModel3dPresenter(): Model3dPresenter {
           previewUrl: model3dFileUrl(projectId, summary.id, 'preview'),
           to: model3dPath(projectId, summary.id),
           selected: summary.id === itemId,
-          hasWarning: summary.components >= 2,
+          hasWarning: hasSeparatedComponents(summary.components),
         })),
         emptyMessage: EMPTY_ITEMS_MESSAGE,
         onReload: () => void itemsQuery.refetch(),

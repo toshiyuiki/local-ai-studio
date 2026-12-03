@@ -78,7 +78,7 @@ class FormaRunnerClient:
         - 台本から作れないとき（400）は FormaScriptError
         - ほかのエラーの応答・想定しない形の応答は FormaRunnerError
         """
-        response = await self._post("/eval", {"script": script})
+        response = await self._request("POST", "/eval", json={"script": script})
         if response.status_code == httpx2.codes.BAD_REQUEST:
             code, message = _read_error_detail(response)
             if code not in SCRIPT_ERROR_CODES:
@@ -90,11 +90,11 @@ class FormaRunnerClient:
         """GLB をバイナリの STL にする（POST /convert）。
 
         - 接続できない・タイムアウトは FormaRunnerUnavailableError
-        - GLB として読めない（400 の invalid_glb）・想定しない応答は FormaRunnerError
-          （保存した GLB なので、読めないことは起きないはず）
+        - 400（GLB として読めない invalid_glb、時間切れの timeout、異常終了の crashed）・
+          想定しない応答は FormaRunnerError（保存した GLB なので、どれも起きないはず）
         """
-        response = await self._post(
-            "/convert", {"glb": base64.b64encode(glb).decode("ascii"), "format": "stl"}
+        response = await self._request(
+            "POST", "/convert", json={"glb": base64.b64encode(glb).decode("ascii"), "format": "stl"}
         )
         data = _read_json(response)
         if not isinstance(data, dict):
@@ -103,32 +103,35 @@ class FormaRunnerClient:
 
     async def guide(self) -> str:
         """LLM 用の説明（GET /guide）。"""
-        try:
-            response = await self._http.get("/guide")
-        except httpx2.TransportError as error:
-            raise FormaRunnerUnavailableError from error
-        try:
-            response.raise_for_status()
-        except httpx2.HTTPError as error:
-            raise FormaRunnerError from error
+        response = await self._request("GET", "/guide")
+        _raise_for_status(response)
         text = response.text
         if not text.strip():
             raise FormaRunnerError
         return text
 
-    async def _post(self, path: str, body: dict[str, Any]) -> httpx2.Response:
+    async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
+        """forma-runner を呼ぶ。接続できない・タイムアウトは FormaRunnerUnavailableError。"""
         try:
-            return await self._http.post(path, json=body)
+            return await self._http.request(method, path, **kwargs)
         except httpx2.TransportError as error:
             raise FormaRunnerUnavailableError from error
 
 
-def _read_json(response: httpx2.Response) -> Any:
-    """成功の応答の JSON を読む。エラーの応答・JSON でないときは FormaRunnerError。"""
+def _raise_for_status(response: httpx2.Response) -> None:
+    """エラーの応答（200 番台以外）なら FormaRunnerError。"""
     try:
         response.raise_for_status()
+    except httpx2.HTTPError as error:
+        raise FormaRunnerError from error
+
+
+def _read_json(response: httpx2.Response) -> Any:
+    """成功の応答の JSON を読む。エラーの応答・JSON でないときは FormaRunnerError。"""
+    _raise_for_status(response)
+    try:
         return response.json()
-    except (httpx2.HTTPError, ValueError) as error:
+    except ValueError as error:
         raise FormaRunnerError from error
 
 

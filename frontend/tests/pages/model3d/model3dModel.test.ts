@@ -8,10 +8,10 @@ import {
   formatModel3dStats,
   formatScriptLength,
   formatSize,
+  hasSeparatedComponents,
   shouldConfirmReplace,
   toCreateErrorAction,
   toGuideCopyErrorMessage,
-  toOperationErrorMessage,
   validateModel3dTitle,
 } from '../../../src/pages/model3d/model3dModel';
 import { ClipboardError } from '../../../src/services/clipboard/clipboard';
@@ -87,6 +87,8 @@ describe('model3dModel', () => {
     });
 
     it('部品の数が 2 以上のときだけ知らせる', () => {
+      expect(hasSeparatedComponents(1)).toBe(false);
+      expect(hasSeparatedComponents(2)).toBe(true);
       expect(componentsWarning(1)).toBeNull();
       expect(componentsWarning(21)).toBe(
         '部品が 21 個に分かれています。つながっていない部品があります（離れた部品は浮いたままになります）。' +
@@ -185,22 +187,6 @@ describe('model3dModel', () => {
         'クリップボードに写せませんでした',
       );
       expect(toGuideCopyErrorMessage(new ApiError(401, 'x'))).toBeNull();
-    });
-
-    it('名前の変更・削除のエラー', () => {
-      expect(
-        toOperationErrorMessage(
-          new ApiError(404, 'x', { detail: '3D モデルが見つかりません' }),
-          '削除',
-        ),
-      ).toBe('3D モデルが見つかりません');
-      expect(toOperationErrorMessage(new ApiError(500, 'x'), '保存')).toBe(
-        '保存できませんでした（500）',
-      );
-      expect(toOperationErrorMessage(new TypeError('x'), '削除')).toBe(
-        '削除できませんでした（サーバーに接続できませんでした）',
-      );
-      expect(toOperationErrorMessage(new ApiError(401, 'x'), '削除')).toBeNull();
     });
   });
 });

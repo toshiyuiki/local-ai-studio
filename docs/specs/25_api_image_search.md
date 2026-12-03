@@ -305,7 +305,7 @@ backend の起動時（lifespan）に、裏で動く作業（asyncio のタス�
 - `image-embedder` の呼び出しは `app/services/image_embedder.py` の `ImageEmbedderClient`（`OllamaClient`・`ComfyUIClient` と同じ形）。`AsyncClient` は lifespan で1つ作る。API から呼ぶときの 503 への変換は `app/api/image_embedder.py`
 - 作業者は `app/services/image_embedding_worker.py`、ライブラリの管理は `app/services/image_libraries.py`、検索は `app/services/image_search.py`
 - base64 と形式の確かめ方は、登録と検索で共通の関数にする。base64 は `app/schemas/validators.py` の `StrictBase64Bytes`（正しくなければ 422）、大きさと形式（中身の先頭のバイト列）は `app/services/image_files.py` の `check_image_data`、その例外の 400 への変換は `app/api/library_images.py` の `image_data_bad_request`（`refactor/7`）
-- サムネイル・元の画像の返し方（`Cache-Control`、OpenAPI の content）と、画像がないときの 404 は、管理者の API と画像検索の API で共通にする（`app/api/library_images.py`）
+- サムネイル・元の画像の返し方（`Cache-Control`）と、画像がないときの 404 は、管理者の API と画像検索の API で共通にする（`app/api/library_images.py`）。OpenAPI の content の `binary_content` は、`refactor/9` で生成画像・3D モデルと共通の `app/api/file_responses.py` へ移した
 - 検索の種類の型（`SearchMode`）は `app/models/image_library.py` に置き、リクエスト・応答の型とサービスで共通に使う（`refactor/7`）。API の置き場所は `app/api/routes/admin_image_libraries.py`（管理者）・`admin_projects.py`（割り当て）・`image_search.py`（検索・ライブラリの画像）
 - テストでは `image-embedder` を偽物に差し替える（`tests/fake_image_embedder.py`。Ollama・ComfyUI と同じ考え方）。偽物は、決まった特徴（テストで距離を決められる値）を返す。本物は手動の動作確認だけで使う
 - 検索の並び順・スコア・しきい値の印は、テスト用 DB に特徴を入れて確かめる（pgvector の距離の計算を含めて確かめるため）

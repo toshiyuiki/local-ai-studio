@@ -15,8 +15,16 @@ export function model3dItemsApiPath(projectId: number, itemId?: number): string 
   return itemId === undefined ? base : `${base}/${itemId}`;
 }
 
+/** LLM 用の説明の API のパス（/api より後ろ） */
+export function model3dGuideApiPath(projectId: number): string {
+  return `/projects/${projectId}/model3d-guide`;
+}
+
 /** 3D モデルのファイルの種類（プレビューの PNG・GLB・STL） */
 export type Model3dFileKind = 'preview' | 'glb' | 'stl';
+
+/** ダウンロードできるファイルの種類（GLB・STL。拡張子にも使う） */
+export type Model3dDownloadKind = Exclude<Model3dFileKind, 'preview'>;
 
 /** 3D モデルのファイルのアドレス（/api/projects/{id}/model3d-items/{item_id}/preview など。<img>・<a>・GLB の読み込みで使う） */
 export function model3dFileUrl(projectId: number, itemId: number, kind: Model3dFileKind): string {
