@@ -393,7 +393,10 @@ export type AuditLog = {
     | 'image.generation.create'
     | 'image.generation.cancel'
     | 'image.generation.delete'
-    | 'image_search.search';
+    | 'image_search.search'
+    | 'model3d.item.create'
+    | 'model3d.item.update'
+    | 'model3d.item.delete';
   /**
    * Project Id
    */
@@ -1246,6 +1249,150 @@ export type MessageSource = {
 };
 
 /**
+ * Model3dItem
+ *
+ * 3D モデルの情報（台本を含む）。
+ */
+export type Model3dItem = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Size
+   */
+  size: Array<number>;
+  /**
+   * Vertex Count
+   */
+  vertex_count: number;
+  /**
+   * Face Count
+   */
+  face_count: number;
+  /**
+   * Components
+   */
+  components: number;
+  /**
+   * Watertight
+   */
+  watertight: boolean;
+  /**
+   * Warnings
+   */
+  warnings: Array<string>;
+  /**
+   * Glb Size
+   */
+  glb_size: number;
+  /**
+   * Elapsed Ms
+   */
+  elapsed_ms: number;
+  /**
+   * Forma Version
+   */
+  forma_version: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Script
+   */
+  script: string;
+};
+
+/**
+ * Model3dItemCreateRequest
+ *
+ * 3D モデルの作成のリクエスト。
+ */
+export type Model3dItemCreateRequest = {
+  /**
+   * Title
+   */
+  title?: string;
+  /**
+   * Script
+   */
+  script: string;
+};
+
+/**
+ * Model3dItemSummary
+ *
+ * 3D モデルの情報（一覧。台本を含めない）。
+ */
+export type Model3dItemSummary = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Title
+   */
+  title: string;
+  /**
+   * Size
+   */
+  size: Array<number>;
+  /**
+   * Vertex Count
+   */
+  vertex_count: number;
+  /**
+   * Face Count
+   */
+  face_count: number;
+  /**
+   * Components
+   */
+  components: number;
+  /**
+   * Watertight
+   */
+  watertight: boolean;
+  /**
+   * Warnings
+   */
+  warnings: Array<string>;
+  /**
+   * Glb Size
+   */
+  glb_size: number;
+  /**
+   * Elapsed Ms
+   */
+  elapsed_ms: number;
+  /**
+   * Forma Version
+   */
+  forma_version: string;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
+ * Model3dItemUpdateRequest
+ *
+ * 3D モデルの名前の変更のリクエスト（台本は変えられない）。
+ */
+export type Model3dItemUpdateRequest = {
+  /**
+   * Title
+   */
+  title: string;
+};
+
+/**
  * PasswordChangeRequest
  *
  * 自分のパスワードの変更のリクエスト。
@@ -1283,6 +1430,10 @@ export type ProjectFeatures = {
    * Image Search
    */
   image_search: boolean;
+  /**
+   * Model3D
+   */
+  model3d: boolean;
 };
 
 /**
@@ -1310,6 +1461,10 @@ export type ProjectFeaturesCreate = {
    * Image Search
    */
   image_search?: boolean;
+  /**
+   * Model3D
+   */
+  model3d?: boolean;
 };
 
 /**
@@ -1334,6 +1489,10 @@ export type ProjectFeaturesUpdate = {
    * Image Search
    */
   image_search?: boolean;
+  /**
+   * Model3D
+   */
+  model3d?: boolean;
 };
 
 /**
@@ -3276,6 +3435,444 @@ export type ListLibraryImagesApiProjectsProjectIdImageLibrariesLibraryIdImagesGe
 
 export type ListLibraryImagesApiProjectsProjectIdImageLibrariesLibraryIdImagesGetResponse =
   ListLibraryImagesApiProjectsProjectIdImageLibrariesLibraryIdImagesGetResponses[keyof ListLibraryImagesApiProjectsProjectIdImageLibrariesLibraryIdImagesGetResponses];
+
+export type ListModel3dItemsApiProjectsProjectIdModel3dItemsGetData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items';
+};
+
+export type ListModel3dItemsApiProjectsProjectIdModel3dItemsGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトがない・参加していない・アーカイブされている
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListModel3dItemsApiProjectsProjectIdModel3dItemsGetError =
+  ListModel3dItemsApiProjectsProjectIdModel3dItemsGetErrors[keyof ListModel3dItemsApiProjectsProjectIdModel3dItemsGetErrors];
+
+export type ListModel3dItemsApiProjectsProjectIdModel3dItemsGetResponses = {
+  /**
+   * Response List Model3D Items Api Projects  Project Id  Model3D Items Get
+   *
+   * Successful Response
+   */
+  200: Array<Model3dItemSummary>;
+};
+
+export type ListModel3dItemsApiProjectsProjectIdModel3dItemsGetResponse =
+  ListModel3dItemsApiProjectsProjectIdModel3dItemsGetResponses[keyof ListModel3dItemsApiProjectsProjectIdModel3dItemsGetResponses];
+
+export type CreateModel3dItemApiProjectsProjectIdModel3dItemsPostData = {
+  body: Model3dItemCreateRequest;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items';
+};
+
+export type CreateModel3dItemApiProjectsProjectIdModel3dItemsPostErrors = {
+  /**
+   * 台本から 3D モデルを作れない（エラー・時間切れ・大きすぎるなど）
+   */
+  400: unknown;
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトがない・参加していない・アーカイブされている
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+  /**
+   * forma-runner に接続できない・想定しない応答
+   */
+  503: unknown;
+};
+
+export type CreateModel3dItemApiProjectsProjectIdModel3dItemsPostError =
+  CreateModel3dItemApiProjectsProjectIdModel3dItemsPostErrors[keyof CreateModel3dItemApiProjectsProjectIdModel3dItemsPostErrors];
+
+export type CreateModel3dItemApiProjectsProjectIdModel3dItemsPostResponses = {
+  /**
+   * Successful Response
+   */
+  201: Model3dItem;
+};
+
+export type CreateModel3dItemApiProjectsProjectIdModel3dItemsPostResponse =
+  CreateModel3dItemApiProjectsProjectIdModel3dItemsPostResponses[keyof CreateModel3dItemApiProjectsProjectIdModel3dItemsPostResponses];
+
+export type DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items/{item_id}';
+};
+
+export type DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは 3D モデルがない（ほかのユーザーのもの・削除したものも）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteError =
+  DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteErrors[keyof DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteErrors];
+
+export type DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteResponse =
+  DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteResponses[keyof DeleteModel3dItemApiProjectsProjectIdModel3dItemsItemIdDeleteResponses];
+
+export type GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items/{item_id}';
+};
+
+export type GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは 3D モデルがない（ほかのユーザーのもの・削除したものも）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetError =
+  GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetErrors[keyof GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetErrors];
+
+export type GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: Model3dItem;
+};
+
+export type GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetResponse =
+  GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetResponses[keyof GetModel3dItemApiProjectsProjectIdModel3dItemsItemIdGetResponses];
+
+export type UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchData = {
+  body: Model3dItemUpdateRequest;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items/{item_id}';
+};
+
+export type UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは 3D モデルがない（ほかのユーザーのもの・削除したものも）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchError =
+  UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchErrors[keyof UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchErrors];
+
+export type UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchResponses = {
+  /**
+   * Successful Response
+   */
+  200: Model3dItem;
+};
+
+export type UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchResponse =
+  UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchResponses[keyof UpdateModel3dItemApiProjectsProjectIdModel3dItemsItemIdPatchResponses];
+
+export type GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items/{item_id}/preview';
+};
+
+export type GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは 3D モデルがない（ほかのユーザーのもの・削除したものも）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetError =
+  GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetErrors[keyof GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetErrors];
+
+export type GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetResponses = {
+  /**
+   * プレビューの画像（PNG。4 方向を 1 枚に並べたもの）
+   */
+  200: Blob | File;
+};
+
+export type GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetResponse =
+  GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetResponses[keyof GetModel3dPreviewApiProjectsProjectIdModel3dItemsItemIdPreviewGetResponses];
+
+export type GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items/{item_id}/glb';
+};
+
+export type GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは 3D モデルがない（ほかのユーザーのもの・削除したものも）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetError =
+  GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetErrors[keyof GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetErrors];
+
+export type GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetResponses = {
+  /**
+   * GLB のバイト列
+   */
+  200: Blob | File;
+};
+
+export type GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetResponse =
+  GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetResponses[keyof GetModel3dGlbApiProjectsProjectIdModel3dItemsItemIdGlbGetResponses];
+
+export type GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetData = {
+  body?: never;
+  path: {
+    /**
+     * Item Id
+     */
+    item_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-items/{item_id}/stl';
+};
+
+export type GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは 3D モデルがない（ほかのユーザーのもの・削除したものも）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+  /**
+   * forma-runner に接続できない・想定しない応答
+   */
+  503: unknown;
+};
+
+export type GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetError =
+  GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetErrors[keyof GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetErrors];
+
+export type GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetResponses = {
+  /**
+   * STL のバイト列（バイナリ。GLB から作る）
+   */
+  200: Blob | File;
+};
+
+export type GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetResponse =
+  GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetResponses[keyof GetModel3dStlApiProjectsProjectIdModel3dItemsItemIdStlGetResponses];
+
+export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/model3d-guide';
+};
+
+export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで 3D モデルが無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトがない・参加していない・アーカイブされている
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+  /**
+   * forma-runner に接続できない・想定しない応答
+   */
+  503: unknown;
+};
+
+export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetError =
+  GetModel3dGuideApiProjectsProjectIdModel3dGuideGetErrors[keyof GetModel3dGuideApiProjectsProjectIdModel3dGuideGetErrors];
+
+export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponses = {
+  /**
+   * LLM 用の説明（Forma の言語の説明と注意）
+   */
+  200: string;
+};
+
+export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponse =
+  GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponses[keyof GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponses];
 
 export type ListUsersApiAdminUsersGetData = {
   body?: never;

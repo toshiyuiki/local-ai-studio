@@ -119,6 +119,25 @@ export async function apiFetch<T>(
 }
 
 /**
+ * /api 配下のパスを呼び、本文を文字列のまま返す（text/plain の API。3D モデルの LLM 用の説明など）。
+ * @throws ApiError HTTP ステータスがエラー（200 番台以外）のとき（本文は JSON として読めれば body に入れる）
+ */
+export async function apiFetchText(
+  path: string,
+  init?: RequestInit,
+  options?: ApiFetchOptions,
+): Promise<string> {
+  const response = await sendRequest(path, init, 'text/plain');
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw toApiError(response, parseJson(text), options);
+  }
+
+  return text;
+}
+
+/**
  * /api 配下のパスを呼び、ストリーミングのレスポンスの本文（ReadableStream）を返す
  * （チャットの応答の NDJSON。21_api_llm_chat.md の「5.」）。
  * 状態を変えるメソッドには、apiFetch と同じく Content-Type: application/json を付ける。

@@ -27,6 +27,7 @@ import PasswordChangePage from './pages/password-change/PasswordChangePage';
 import ImageLibrariesPage from './pages/image-libraries/ImageLibrariesPage';
 import ImageSearchPage from './pages/image-search/ImageSearchPage';
 import ImagesPage from './pages/images/ImagesPage';
+import Model3dPage from './pages/model3d/Model3dPage';
 import ProjectIndexPage from './pages/project-feature/ProjectIndexPage';
 import ProjectSelectPage from './pages/project-select/ProjectSelectPage';
 import RagPage from './pages/rag/RagPage';
@@ -80,6 +81,8 @@ function AppRoutes() {
           <Route path="image-search" element={<ImageSearchPage />} />
           {/* 画像ライブラリの閲覧（16_screen_image_search.md の「8.」。アドレスは features.ts の IMAGE_LIBRARIES_PATH と同じ） */}
           <Route path="image-libraries" element={<ImageLibrariesPage />} />
+          {/* 3D モデルも一覧と詳細（model3d/:itemId）を1つのルートにし、詳細を開いても入力を残す（18_screen_model3d.md の「1.」） */}
+          <Route path="model3d/:itemId?" element={<Model3dPage />} />
         </Route>
         {/* 管理画面（管理のメニュー） */}
         <Route path="admin" element={<AdminLayout />}>

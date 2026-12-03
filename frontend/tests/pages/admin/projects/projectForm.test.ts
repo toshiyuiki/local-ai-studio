@@ -8,14 +8,21 @@ import {
 import { ADMIN_PROJECT } from '../../../helpers/adminFixtures';
 
 describe('projectForm', () => {
-  it('機能のチェックボックスを、チャット → 画像生成 → RAG → 画像検索の順に作る', () => {
+  it('機能のチェックボックスを、チャット → 画像生成 → RAG → 画像検索 → 3D モデルの順に作る', () => {
     expect(
-      toFeatureCheckboxes({ chat: true, image: false, rag: true, image_search: true }),
+      toFeatureCheckboxes({
+        chat: true,
+        image: false,
+        rag: true,
+        image_search: true,
+        model3d: false,
+      }),
     ).toEqual([
       { key: 'chat', label: 'チャット', checked: true },
       { key: 'image', label: '画像生成', checked: false },
       { key: 'rag', label: 'RAG', checked: true },
       { key: 'image_search', label: '画像検索', checked: true },
+      { key: 'model3d', label: '3D モデル', checked: false },
     ]);
   });
 

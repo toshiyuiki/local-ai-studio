@@ -52,6 +52,16 @@
 - フォント名（`Noto Sans JP Variable` など）は、入れたパッケージの CSS で確かめ、違っていたらこの表と 03 を直す（確かめた。表のとおり）
 - `@material-symbols/svg-400` には、Google の公式のアイコン集にあるのに入っていないアイコンがある（`auto_awesome`・`expand_more`・`expand_less` など）。アイコンを足すときは、パッケージの `rounded/` にあるかを先に確かめる
 
+### フェーズ9で追加するもの（3D モデル。`feature/9-model3d-screen`）
+
+| 項目 | 採用 | バージョン | 補足 |
+|---|---|---|---|
+| 3D 表示 | three | 0.187.0 | GLB の読み込み（`GLTFLoader`）と、マウス・タッチの操作（`OrbitControls`）。`three/addons/...` から import する（`18_screen_model3d.md` の「4.」） |
+| three の型定義 | @types/three | 0.187.0 | `devDependencies` |
+
+- 版は 2026-12-03 に npm の最新の安定版（`latest`）を確かめて固定した（`@types/three` の `ts6.0` の版も 0.187.0）
+- three は 3D モデルの画面を開いたときだけ読み込む（`React.lazy` と動的な `import`）。ビルドでは別のファイル（`Model3dViewerCanvas-*.js`、約 640kB、gzip で約 160kB）に分かれ、ほかの画面の読み込みは重くならない（ビルドで確かめた）
+
 ## 3. ディレクトリ構成
 
 > 今のディレクトリ構成は `06_frontend_architecture.md` の「3.」を参照（`feature/2-frontend-mvp` で MVP の形に移し、`feature/2-user-project` でプロジェクト・管理画面を加えた）。下は土台を作った時点の構成で、`api/health.ts`・`HomePage.tsx`・`ComingSoonPage.tsx` は今はない
