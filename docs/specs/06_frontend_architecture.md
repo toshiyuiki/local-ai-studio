@@ -48,7 +48,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 
 ## 3. ディレクトリ構成
 
-> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した
+> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した。`feature/9-model3d-screen` で作ったファイル（2026-12-03）も反映した
 
 ```
 frontend/src/
@@ -56,7 +56,8 @@ frontend/src/
 ├── App.tsx                         # ルーティングの定義（11_screen_user_project.md の「1.」）
 ├── queryClient.ts                  # TanStack Query の既定の設定（再試行・ウィンドウに戻ったときの取り直し）
 ├── api/
-│   ├── client.ts                   # HTTP の共通処理（fetch、エラー、401 の扱い、ストリーミングの apiFetchStream、`/api` のアドレスを作る apiUrl）。どの機能にも属さない
+│   ├── client.ts                   # HTTP の共通処理（fetch、エラー、401 の扱い、ストリーミングの apiFetchStream、本文を文字列のまま返す apiFetchText（feature/9-model3d-screen）、
+│   │                               #   `/api` のアドレスを作る apiUrl）。どの機能にも属さない
 │   └── generated/
 │       └── types.gen.ts            # backend の OpenAPI から作った型（手で直さない。「8.」）
 ├── services/                       # Model：複数の画面で使う、React に依存しない処理と型
@@ -78,6 +79,10 @@ frontend/src/
 │   ├── imageSearch/                # 画像検索：imageSearchApi.ts（検索、ライブラリの画像の一覧、サムネイル・元の画像のアドレス）、types.ts、queryKeys.ts、
 │   │                               #   librarySelection.ts（ライブラリの選び方・選択肢・選択欄の値の変換、ライブラリがないときの文言。画像検索と画像ライブラリの画面で共通。
 │   │                               #   refactor/8 で両方の画面の Model から移した）（16_screen_image_search.md）
+│   ├── model3d/                    # 3D モデル：model3dApi.ts（一覧・1 件・作成・名前の変更・削除・LLM 用の説明）、types.ts、queryKeys.ts、
+│   │                               #   paths.ts（画面のアドレス、API のパス、プレビュー・GLB・STL のアドレス）（18_screen_model3d.md。feature/9-model3d-screen）
+│   ├── clipboard/
+│   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
 │   │   ├── types.ts                # 共通の会話・メッセージ・ストリーミングの行の型、会話の種類（chat・rag）
 │   │   ├── conversationKinds.ts    # 種類ごとの API・問い合わせのキー・画面のアドレス・根拠を出すか・一覧の名前の下の文言
@@ -194,11 +199,16 @@ frontend/src/
 │   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える）
 │   │   ├── ConversationView.tsx・ConversationMessageListView.tsx・ConversationComposerView.tsx  # 画面・メッセージの一覧・入力欄
 │   │   └── ConversationRenameDialog.tsx・useConversationRenameDialogPresenter.ts・ConversationRenameDialogView.tsx
-│   └── conversation-list/          # チャット・RAG の画面の会話の一覧（ProjectLayout が種類を渡し、右のカラム「会話の履歴」に出す。
-│                                   #   feature/8-layout で、出す場所を左のサイドバーから右のカラムへ変えた）
-│       ├── ConversationList.tsx
-│       ├── useConversationListPresenter.ts
-│       └── ConversationListView.tsx
+│   ├── conversation-list/          # チャット・RAG の画面の会話の一覧（ProjectLayout が種類を渡し、右のカラム「会話の履歴」に出す。
+│   │                               #   feature/8-layout で、出す場所を左のサイドバーから右のカラムへ変えた）
+│   │   ├── ConversationList.tsx
+│   │   ├── useConversationListPresenter.ts
+│   │   └── ConversationListView.tsx
+│   └── model3d-viewer/             # 3D 表示（18_screen_model3d.md の「3.」「4.」。feature/9-model3d-screen）。表示だけの部品（View と同じ扱い。services・contexts・api を使わない）
+│       ├── Model3dViewer.tsx       # 入口。本体を React.lazy で読み込み、読み込み中・本体を読み込めないとき（エラーの境界）の表示を持つ
+│       ├── Model3dViewerCanvas.tsx # 本体（React.lazy で読み込む）。three.js の部分を container に作り、読み込み中・失敗・「向きを戻す」を出す
+│       ├── model3dScene.ts         # three.js の部分（WebGLRenderer・GLTFLoader・OrbitControls。React に依存しない。テストではこれを差し替える）
+│       └── model3dViewerProps.ts   # 2 つの部品で共通の props の型と、失敗の文言
 ├── pages/
 │   ├── login/
 │   │   ├── LoginPage.tsx
@@ -238,6 +248,13 @@ frontend/src/
 │   ├── image-libraries/            # /projects/:projectId/image-libraries（一般ユーザーの画像ライブラリの閲覧。16_screen_image_search.md の「8.」）
 │   │   ├── ImageLibrariesPage.tsx・useImageLibrariesPresenter.ts・ImageLibrariesView.tsx  # View はグリッドと元の画像のダイアログを含む
 │   │   └── imageLibrariesModel.ts        # この画面の Model（ライブラリの説明、件数・大きさの文言、エラーの文言）
+│   ├── model3d/                    # /projects/:projectId/model3d/:itemId?（18_screen_model3d.md。feature/9-model3d-screen）
+│   │   ├── Model3dPage.tsx・useModel3dPresenter.ts・Model3dView.tsx
+│   │   ├── Model3dScriptFormView.tsx     # 台本の区画（LLM 用の説明のコピー、お知らせ、台本のエラーとコピー）
+│   │   ├── Model3dDetailView.tsx         # 詳細（3D 表示・プレビュー・名前の変更・数値・知らせ・ダウンロード・台本。確認のダイアログを含む）
+│   │   ├── Model3dListView.tsx           # 自分の 3D モデルの一覧（カード）
+│   │   └── model3dModel.ts               # この画面の Model（入力の確認、文字数・寸法・数値の表示、ダウンロードのファイル名、部品の数の知らせ、
+│   │                                     #   置き換えの確認をするか、エラーの文言）
 │   ├── project-feature/            # /projects/:projectId（最初の機能へ移る。feature/5-image-gen で「準備中」の画面を消した。
 │   │                               #   feature/7-image-libraries で画像検索の仮の「準備中」の画面を置き、feature/7-image-search で消した）
 │   │   └── ProjectIndexPage.tsx・useProjectIndexPresenter.ts
@@ -342,7 +359,7 @@ frontend/src/
 
 | 対象のファイル | 禁止する import |
 |---|---|
-| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx` | `services/`・`contexts/`・`api/` |
+| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx`、`components/model3d-viewer/**`（3D 表示。`feature/9-model3d-screen` で追加。three.js を使う `model3dScene.ts` も含む。three は禁止の対象ではない） | `services/`・`contexts/`・`api/` |
 | `services/**` | `react`・`react-router`・`contexts/` |
 | `layouts/**` | `pages/`（`refactor/3` で追加） |
 

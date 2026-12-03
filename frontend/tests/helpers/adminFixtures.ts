@@ -53,7 +53,7 @@ export const ADMIN_PROJECT: AdminProject = {
   id: 1,
   name: 'サンプルプロジェクト',
   description: '説明',
-  features: { chat: true, image: false, rag: false, image_search: false },
+  features: { chat: true, image: false, rag: false, image_search: false, model3d: false },
   is_archived: false,
   member_count: 1,
   created_at: CREATED_AT,
@@ -65,7 +65,7 @@ export const ARCHIVED_PROJECT: AdminProject = {
   ...ADMIN_PROJECT,
   id: 3,
   name: '古いプロジェクト',
-  features: { chat: false, image: false, rag: false, image_search: false },
+  features: { chat: false, image: false, rag: false, image_search: false, model3d: false },
   is_archived: true,
   member_count: 0,
 };

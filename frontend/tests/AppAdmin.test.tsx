@@ -177,7 +177,7 @@ describe('プロジェクトの作成からメンバーの追加まで', () => {
     expect(JSON.parse(String(createInit?.body))).toEqual({
       name: '新しいプロジェクト',
       description: '',
-      features: { chat: true, image: false, rag: false, image_search: false },
+      features: { chat: true, image: false, rag: false, image_search: false, model3d: false },
     });
 
     // 自分をメンバーに追加する

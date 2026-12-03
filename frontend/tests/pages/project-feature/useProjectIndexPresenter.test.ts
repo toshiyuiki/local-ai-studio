@@ -30,7 +30,7 @@ describe('useProjectIndexPresenter', () => {
   it('有効な機能がなければ、移らずにその旨を渡す', () => {
     withProject({
       ...projectResponse(PROJECT_A),
-      features: { chat: false, image: false, rag: false, image_search: false },
+      features: { chat: false, image: false, rag: false, image_search: false, model3d: false },
     });
 
     const { result } = renderHook(() => useProjectIndexPresenter());

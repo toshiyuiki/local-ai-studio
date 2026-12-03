@@ -27,7 +27,7 @@ const PROJECT: ProjectResponse = {
   id: 3,
   name: 'Aプロジェクト',
   description: '',
-  features: { chat: false, image: false, rag: false, image_search: true },
+  features: { chat: false, image: false, rag: false, image_search: true, model3d: false },
   llm_models: [],
   knowledge_bases: [],
   image_models: [],
