@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import LoadingText from '../ui/LoadingText';
-import Message from '../ui/Message';
+import Model3dViewerFailed from './Model3dViewerFailed';
 import { mountModel3dScene, type Model3dScene } from './model3dScene';
-import { VIEWER_FAILED_MESSAGE, type Model3dViewerProps } from './model3dViewerProps';
+import type { Model3dViewerProps } from './model3dViewerProps';
 
 /** 読み込みの結果（どの GLB の結果か） */
 type LoadResult = { url: string; status: 'ready' | 'failed' };
@@ -48,11 +48,7 @@ export default function Model3dViewerCanvas({ glbUrl, label }: Model3dViewerProp
         hidden={status === 'failed'}
       />
       {status === 'loading' && <LoadingText className="model3d-viewer__status" />}
-      {status === 'failed' && (
-        <Message kind="error" className="model3d-viewer__status">
-          {VIEWER_FAILED_MESSAGE}
-        </Message>
-      )}
+      {status === 'failed' && <Model3dViewerFailed />}
       <div className="model3d-viewer__actions">
         <Button
           variant="ghost"

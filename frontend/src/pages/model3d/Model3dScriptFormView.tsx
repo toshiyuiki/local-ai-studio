@@ -5,6 +5,7 @@ import Icon from '../../components/ui/Icon';
 import Message from '../../components/ui/Message';
 import TextAreaField from '../../components/ui/TextAreaField';
 import TextField from '../../components/ui/TextField';
+import type { ScriptForm, ScriptFormErrors } from './model3dModel';
 
 /** 台本の区画の上に出すお知らせ（コピーの結果） */
 export type Model3dNotice = { kind: 'info' | 'error'; text: string };
@@ -14,9 +15,9 @@ export type Model3dScriptFormViewProps = {
   help: string;
   /** コピーの結果のお知らせ（なければ null） */
   notice: Model3dNotice | null;
-  values: { title: string; script: string };
+  values: ScriptForm;
   /** 項目の近くに出す確認の理由 */
-  errors: { title: string | null; script: string | null };
+  errors: ScriptFormErrors;
   /** 台本の文字数（「1,234 / 20,000 文字」） */
   scriptLength: string;
   /** 送っている間か（「作る」を「作っています…」にして押せなくする） */

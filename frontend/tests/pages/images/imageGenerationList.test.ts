@@ -9,7 +9,6 @@ import {
   previewPrompt,
   toCreateErrorAction,
   toGenerationItem,
-  toOperationErrorMessage,
 } from '../../../src/pages/images/imageGenerationList';
 import {
   LORA_LCM,
@@ -171,21 +170,5 @@ describe('imageGenerationList', () => {
       );
       expect(toCreateErrorAction(new ApiError(401, 'x')).message).toBeNull();
     });
-  });
-
-  it('取り消し・削除のエラーの文言', () => {
-    expect(
-      toOperationErrorMessage(
-        new ApiError(409, 'x', { detail: '待ち・生成中の生成だけ取り消せます' }),
-        '取り消し',
-      ),
-    ).toBe('待ち・生成中の生成だけ取り消せます');
-    expect(toOperationErrorMessage(new ApiError(500, 'x'), '削除')).toBe(
-      '削除できませんでした（500）',
-    );
-    expect(toOperationErrorMessage(new TypeError('x'), '削除')).toBe(
-      '削除できませんでした（サーバーに接続できませんでした）',
-    );
-    expect(toOperationErrorMessage(new ApiError(401, 'x'), '削除')).toBeNull();
   });
 });

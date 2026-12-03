@@ -3,8 +3,6 @@
 25_api_image_search.md の「3.」「6.」。
 """
 
-from typing import Any
-
 from fastapi import HTTPException, Response, status
 
 from app.api.errors import (
@@ -28,14 +26,6 @@ THUMBNAIL_CONTENT_TYPE = "image/webp"
 
 # 元の画像の形式（登録できる形式。OpenAPI の content に使う）
 ORIGINAL_CONTENT_TYPES = (CONTENT_TYPE_JPEG, CONTENT_TYPE_PNG, CONTENT_TYPE_WEBP)
-
-
-def binary_content(*content_types: str) -> dict[str, Any]:
-    """画像のバイト列を返す応答の、OpenAPI の content。"""
-    return {
-        content_type: {"schema": {"type": "string", "format": "binary"}}
-        for content_type in content_types
-    }
 
 
 def library_image_not_found() -> HTTPException:

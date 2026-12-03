@@ -11,6 +11,7 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, TypeVar
 
@@ -141,13 +142,8 @@ def create_app(settings_factory: Callable[[], Settings] = get_settings) -> FastA
         return EvalResponse(
             glb=to_base64(result.glb),
             preview_png=to_base64(result.preview_png),
-            stats=EvalStats(
-                size=result.stats.size,
-                vertex_count=result.stats.vertex_count,
-                face_count=result.stats.face_count,
-                components=result.stats.components,
-                watertight=result.stats.watertight,
-            ),
+            # 項目は runner.Stats と同じ（API の型として書き出すため、別に定義している）
+            stats=EvalStats(**asdict(result.stats)),
             warnings=result.warnings,
             elapsed_ms=result.elapsed_ms,
             forma_version=state.forma_version,

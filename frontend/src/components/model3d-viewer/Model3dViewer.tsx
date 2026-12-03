@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 import LoadingText from '../ui/LoadingText';
-import Message from '../ui/Message';
-import { VIEWER_FAILED_MESSAGE, type Model3dViewerProps } from './model3dViewerProps';
+import Model3dViewerFailed from './Model3dViewerFailed';
+import type { Model3dViewerProps } from './model3dViewerProps';
 
 // three.js を使う本体は、画面を開いたときだけ読み込む（ほかの画面の読み込みを重くしないため。18_screen_model3d.md の「4.」）
 const Model3dViewerCanvas = lazy(() => import('./Model3dViewerCanvas'));
@@ -20,9 +20,7 @@ class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundarySta
     if (this.state.failed) {
       return (
         <div className="model3d-viewer">
-          <Message kind="error" className="model3d-viewer__status">
-            {VIEWER_FAILED_MESSAGE}
-          </Message>
+          <Model3dViewerFailed />
         </div>
       );
     }

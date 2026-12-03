@@ -1,5 +1,6 @@
 import { ApiError } from '../../api/client';
 import { ClipboardError } from '../../services/clipboard/clipboard';
+import type { Model3dDownloadKind } from '../../services/model3d/paths';
 import type { Model3dItem, Model3dItemCreateRequest } from '../../services/model3d/types';
 import { countChars } from '../../services/text/charCount';
 import { formatCount } from '../../services/text/countFormat';
@@ -134,9 +135,14 @@ export function formatModel3dStats(
   ].join(' / ');
 }
 
+/** 部品が分かれているか（つながっていない部品が 2 以上。一覧の警告の印と詳細の知らせで共通） */
+export function hasSeparatedComponents(components: number): boolean {
+  return components >= 2;
+}
+
 /** 部品の数の知らせ（2 以上のときだけ。1 以下は null） */
 export function componentsWarning(components: number): string | null {
-  if (components < 2) return null;
+  if (!hasSeparatedComponents(components)) return null;
   return (
     `部品が ${formatCount(components)} 個に分かれています。` +
     'つながっていない部品があります（離れた部品は浮いたままになります）。' +
@@ -160,7 +166,7 @@ function isInvalidFileNameChar(char: string): boolean {
  */
 export function downloadFileName(
   item: Pick<Model3dItem, 'id' | 'title'>,
-  extension: 'glb' | 'stl',
+  extension: Model3dDownloadKind,
 ): string {
   const replaced = Array.from(item.title, (char) => (isInvalidFileNameChar(char) ? '_' : char))
     .join('')
@@ -223,16 +229,4 @@ export function toGuideCopyErrorMessage(error: unknown): string | null {
     return `LLM 用の説明を取れませんでした（${error.status}）`;
   }
   return 'LLM 用の説明を取れませんでした（サーバーに接続できませんでした）';
-}
-
-/**
- * 名前の変更・削除に失敗したときの文言（API のメッセージがあればそれを使う。期限切れは null）
- * @param action 「保存」「削除」（「〜できませんでした」の前の部分）
- */
-export function toOperationErrorMessage(error: unknown, action: string): string | null {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return null;
-    return error.detail ?? `${action}できませんでした（${error.status}）`;
-  }
-  return `${action}できませんでした（サーバーに接続できませんでした）`;
 }

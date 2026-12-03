@@ -102,7 +102,7 @@
 - リクエスト：`{"glb": "<base64>", "format": "stl"}`（`format` は今は `stl` だけ）
 - 一時フォルダに GLB を書き、`model = load("model.glb")` の台本で `forma eval --out model.stl` を動かす（時間・メモリの上限は `/eval` と同じ）
 - 応答（200）：`{"data": "<base64>"}`（バイナリの STL）
-- GLB として読めないときは 400（`{"detail": {"code": "invalid_glb", "message": "..."}}`）
+- GLB として読めないときは 400（`{"detail": {"code": "invalid_glb", "message": "..."}}`）。時間切れ・異常終了も `/eval` と同じく 400（`code` は `timeout`・`crashed`）。backend は、どの 400 も想定しない応答として 503 にする（「4.」のファイルの取得）
 
 #### LLM 用の説明（`GET /guide`）
 
@@ -241,6 +241,12 @@ forma-runner の起動時に `forma spec` の出力を読み、下の注意（fo
 - 共通の確認の 1〜3 のあと、forma-runner の `GET /guide` を返す。接続できないときは 503（上と同じ文）
 - backend は中身を覚えておかない（forma-runner が起動時に作っているため、毎回取っても軽い）
 
+### 既知の制限（`refactor/9` で記録。直さない）
+
+- 作成で forma-runner を待つ間（最大 60 秒）に、プロジェクトのアーカイブ・3D モデルの無効化・メンバーからの除外があっても、待ったあとに確かめ直さず保存する（201 と操作ログ）。保存したものは、そのあと共通の確認でどの API からも見えない（画像検索が待ったあとに確かめ直すのも、ライブラリが使えるかだけ）
+- 名前の変更と削除が同時に来ると、削除済みになった行の名前を変えて 200 と操作ログ（`model3d.item.update`）を残すことがある（チャットの会話の名前の変更と同じ作り）。名前を変えた 3D モデルは削除済みなので、利用者からは見えない
+- forma-runner が返す数値（頂点・面・部品の数、時間、GLB の大きさ）は、DB の int の上限（2^31-1）を確かめていない。GLB は 10MB まで、計算は 10 秒で打ち切るため、実際には超えない
+
 ## 5. エラーのメッセージ（追加）
 
 | 場面 | ステータス | メッセージ |
@@ -281,7 +287,8 @@ forma-runner の起動時に `forma spec` の出力を読み、下の注意（fo
 
 - forma-runner の呼び出しは `app/services/forma_runner.py` の `FormaRunnerClient`（`ImageEmbedderClient` と同じ形）。`AsyncClient` は lifespan で 1 つ作る。API から呼ぶときの 503 への変換は `app/api/forma_runner.py`
 - 3D モデルの保存・一覧は `app/services/model3d_items.py`、API は `app/api/routes/model3d.py`
-- ファイルの返し方（`Cache-Control`、OpenAPI の content）：OpenAPI の content は、ライブラリの画像の `binary_content`（`app/api/library_images.py`）を使う。`Cache-Control` は生成画像と同じ値（`private, max-age=86400`）を `app/api/routes/model3d.py` に置く（`feature/9-model3d-api` で決めた。生成画像の値と 1 つにまとめるかは、`refactor/9` で考える）
+- ファイルの返し方（`Cache-Control`、OpenAPI の content）：`app/api/file_responses.py` に置き、生成画像・ライブラリの画像の API と共通に使う（`refactor/9` で決めた）。`Cache-Control` の値（`private, max-age=86400`）は `IMMUTABLE_FILE_CACHE_CONTROL` として生成画像と 1 つにまとめた。OpenAPI の content は `binary_content`（ライブラリの画像の `app/api/library_images.py` から移した）を使う。ライブラリの画像の `Cache-Control`（`max-age=3600`）は値が違うため、`library_images.py` に残す
+- 削除の API は、台本を読まない依存関係（`get_my_item_without_script`）で 3D モデルを確かめる（台本を使わないため。`refactor/9`）
 - frontend の API の型（`types.gen.ts`）は、画面のブランチ（`feature/9-model3d-screen`）で作り直す。`features` に `model3d` が必須で加わり、左のメニューのアイコン・操作ログの表示名など画面の決めごとが要るため（`feature/9-model3d-api` で決めた）
 - テストでは forma-runner を偽物に差し替える（`tests/fake_forma_runner.py`）。偽物は、決まったバイト列を GLB・PNG として返す・各 `code` の 400・接続できない・想定しない応答、を選べるようにする
 - `FormaRunnerClient` 自体のテストは、httpx2 の `MockTransport` で確かめる

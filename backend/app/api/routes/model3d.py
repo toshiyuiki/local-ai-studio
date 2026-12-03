@@ -16,13 +16,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbSession, FormaRunner, Model3dItemId, feature_project
 from app.api.errors import MODEL3D_ITEM_NOT_FOUND_DETAIL
+from app.api.file_responses import IMMUTABLE_FILE_CACHE_CONTROL, binary_content
 from app.api.forma_runner import call_forma_runner_or_503
-from app.api.library_images import binary_content
 from app.models import Model3dItem as Model3dItemRow
-from app.models import Project
+from app.models import Project, User
 from app.schemas.model3d import (
     Model3dItem,
     Model3dItemCreateRequest,
@@ -32,9 +33,6 @@ from app.schemas.model3d import (
 from app.services import model3d_items as model3d_service
 from app.services.audit import AuditActor
 
-# ファイルの取得の応答に付ける Cache-Control
-# （変わらないため、ブラウザに1日持たせる。生成画像と同じ）
-MODEL3D_FILE_CACHE_CONTROL = "private, max-age=86400"
 # ファイルの形式（26_api_model3d.md の「4.」）
 PREVIEW_CONTENT_TYPE = "image/png"
 GLB_CONTENT_TYPE = "model/gltf-binary"
@@ -64,17 +62,32 @@ def _item_not_found() -> HTTPException:
     )
 
 
-def get_my_item(
-    item_id: Model3dItemId, project: Model3dProject, user: CurrentUser, db: DbSession
+def _find_my_item(
+    db: Session, project: Project, user: User, item_id: int, *, with_script: bool
 ) -> Model3dItemRow:
     """このプロジェクトの自分の 3D モデルで、削除していないものを返す。なければ 404。"""
-    item = model3d_service.get_item(db, project.id, user.id, item_id)
+    item = model3d_service.get_item(db, project.id, user.id, item_id, with_script=with_script)
     if item is None:
         raise _item_not_found()
     return item
 
 
+def get_my_item(
+    item_id: Model3dItemId, project: Model3dProject, user: CurrentUser, db: DbSession
+) -> Model3dItemRow:
+    """このプロジェクトの自分の 3D モデル（台本を含む）。なければ 404。"""
+    return _find_my_item(db, project, user, item_id, with_script=True)
+
+
+def get_my_item_without_script(
+    item_id: Model3dItemId, project: Model3dProject, user: CurrentUser, db: DbSession
+) -> Model3dItemRow:
+    """get_my_item と同じだが、台本を読まない（削除のように台本を使わないとき）。なければ 404。"""
+    return _find_my_item(db, project, user, item_id, with_script=False)
+
+
 MyItem = Annotated[Model3dItemRow, Depends(get_my_item)]
+MyItemWithoutScript = Annotated[Model3dItemRow, Depends(get_my_item_without_script)]
 
 
 def _file_response(data: bytes | None, content_type: str) -> Response:
@@ -84,7 +97,7 @@ def _file_response(data: bytes | None, content_type: str) -> Response:
     return Response(
         content=data,
         media_type=content_type,
-        headers={"Cache-Control": MODEL3D_FILE_CACHE_CONTROL},
+        headers={"Cache-Control": IMMUTABLE_FILE_CACHE_CONTROL},
     )
 
 
@@ -158,7 +171,7 @@ def update_model3d_item(
     response_class=Response,
     responses={404: {"description": _ITEM_NOT_FOUND_DESCRIPTION}},
 )
-def delete_model3d_item(user: CurrentUser, item: MyItem, db: DbSession) -> Response:
+def delete_model3d_item(user: CurrentUser, item: MyItemWithoutScript, db: DbSession) -> Response:
     """削除する（削除した日時を入れるだけで、データは残す）。"""
     model3d_service.delete_item(db, user, item)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

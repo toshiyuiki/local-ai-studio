@@ -7,7 +7,7 @@
 from collections.abc import Sequence
 
 from sqlalchemy import ColumnElement, select, update
-from sqlalchemy.orm import Session, undefer
+from sqlalchemy.orm import InstrumentedAttribute, Session, undefer
 
 from app.models import Model3dItem
 from app.services.audit import Actor, actor_user_id, record_audit
@@ -15,16 +15,20 @@ from app.services.auth import now
 from app.services.forma_runner import FormaEvalResult
 
 
-def _my_item_conditions(
-    project_id: int, user_id: int, item_id: int
-) -> tuple[ColumnElement[bool], ...]:
+def _my_items_conditions(project_id: int, user_id: int) -> tuple[ColumnElement[bool], ...]:
     """このプロジェクトの自分の 3D モデルで、削除していないものの条件。"""
     return (
-        Model3dItem.id == item_id,
         Model3dItem.project_id == project_id,
         Model3dItem.user_id == user_id,
         Model3dItem.deleted_at.is_(None),
     )
+
+
+def _my_item_conditions(
+    project_id: int, user_id: int, item_id: int
+) -> tuple[ColumnElement[bool], ...]:
+    """このプロジェクトの自分の 3D モデル（item_id のもの）で、削除していないものの条件。"""
+    return (Model3dItem.id == item_id, *_my_items_conditions(project_id, user_id))
 
 
 def list_items(db: Session, project_id: int, user_id: int) -> Sequence[Model3dItem]:
@@ -34,39 +38,46 @@ def list_items(db: Session, project_id: int, user_id: int) -> Sequence[Model3dIt
     """
     return db.scalars(
         select(Model3dItem)
-        .where(
-            Model3dItem.project_id == project_id,
-            Model3dItem.user_id == user_id,
-            Model3dItem.deleted_at.is_(None),
-        )
+        .where(*_my_items_conditions(project_id, user_id))
         .order_by(Model3dItem.id.desc())
     ).all()
 
 
-def get_item(db: Session, project_id: int, user_id: int, item_id: int) -> Model3dItem | None:
-    """このプロジェクトの自分の 3D モデルで、削除していないものを返す（台本を含む）。
+def get_item(
+    db: Session, project_id: int, user_id: int, item_id: int, *, with_script: bool = True
+) -> Model3dItem | None:
+    """このプロジェクトの自分の 3D モデルで、削除していないものを返す。なければ None。
 
-    なければ None。GLB・プレビューは読まない。
+    with_script が True なら台本も読む（False なら読まない。削除のように台本を使わないとき）。
+    GLB・プレビューは読まない。
     """
+    query = select(Model3dItem).where(*_my_item_conditions(project_id, user_id, item_id))
+    if with_script:
+        query = query.options(undefer(Model3dItem.script))
+    return db.scalars(query).one_or_none()
+
+
+def _get_file(
+    db: Session,
+    column: InstrumentedAttribute[bytes],
+    project_id: int,
+    user_id: int,
+    item_id: int,
+) -> bytes | None:
+    """自分の削除していない 3D モデルのファイル（GLB・プレビュー）のバイト列。なければ None。"""
     return db.scalars(
-        select(Model3dItem)
-        .where(*_my_item_conditions(project_id, user_id, item_id))
-        .options(undefer(Model3dItem.script))
+        select(column).where(*_my_item_conditions(project_id, user_id, item_id))
     ).one_or_none()
 
 
 def get_glb(db: Session, project_id: int, user_id: int, item_id: int) -> bytes | None:
     """自分の削除していない 3D モデルの GLB のバイト列。なければ None。"""
-    return db.scalars(
-        select(Model3dItem.glb).where(*_my_item_conditions(project_id, user_id, item_id))
-    ).one_or_none()
+    return _get_file(db, Model3dItem.glb, project_id, user_id, item_id)
 
 
 def get_preview(db: Session, project_id: int, user_id: int, item_id: int) -> bytes | None:
     """自分の削除していない 3D モデルのプレビューの PNG のバイト列。なければ None。"""
-    return db.scalars(
-        select(Model3dItem.preview_png).where(*_my_item_conditions(project_id, user_id, item_id))
-    ).one_or_none()
+    return _get_file(db, Model3dItem.preview_png, project_id, user_id, item_id)
 
 
 def create_item(

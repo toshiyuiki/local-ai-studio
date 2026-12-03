@@ -16,10 +16,10 @@ from app.api.errors import (
     LIBRARY_IMAGE_NOT_RETRYABLE_DETAIL,
     LIBRARY_IMAGES_LIMIT_DETAIL,
 )
+from app.api.file_responses import binary_content
 from app.api.library_images import (
     ORIGINAL_CONTENT_TYPES,
     THUMBNAIL_CONTENT_TYPE,
-    binary_content,
     image_data_bad_request,
     library_image_not_found,
     library_image_response,
