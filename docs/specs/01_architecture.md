@@ -1,6 +1,6 @@
 # 01. システム構成
 
-> ステータス：たたき台（2026-11-12 作成、同日更新。2026-11-25 にフェーズ7の image-embedder を追加）
+> ステータス：たたき台（2026-11-12 作成、同日更新。2026-11-25 にフェーズ7の image-embedder を追加。2026-12-03 にフェーズ9の forma-runner を追加）
 
 ## 1. 前提
 
@@ -28,7 +28,8 @@
             ├── db（PostgreSQL + pgvector） :5432
             ├── ollama（LLM・埋め込み）      :11434
             ├── comfyui（画像生成）          :8188
-            └── image-embedder（画像の特徴） :8100（フェーズ7）
+            ├── image-embedder（画像の特徴） :8100（フェーズ7）
+            └── forma-runner（3D モデル）    :8180（フェーズ9）
 ```
 
 | サービス | イメージ | 役割 |
@@ -39,8 +40,9 @@
 | ollama | `ollama/ollama` | LLM と埋め込みモデルの実行（CPU） |
 | comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
 | image-embedder | 独自ビルド（CPU 版 PyTorch + transformers + FastAPI） | 画像検索の特徴（CLIP・DINOv2）とサムネイルを作る小さな API（フェーズ7。`25_api_image_search.md` の「2.」）。コンテナの中のポートは 8000、開発中はホストの 8100 に公開する（backend の 8000 と重ならないように） |
+| forma-runner | 独自ビルド（Forma の CLI + Python + FastAPI） | 3D モデルの台本を Forma で計算し、GLB・プレビューの画像を作る小さな API（フェーズ9。`26_api_model3d.md` の「2.」）。台本 1 本ごとに Forma のコマンドを別のプロセスで動かし、時間・メモリに上限を付ける。コンテナの中のポートは 8000、開発中はホストの 8180 に公開する |
 
-- 利用者がアクセスするのは frontend と backend だけ。ollama・comfyui・image-embedder・db は backend からのみ呼び出す
+- 利用者がアクセスするのは frontend と backend だけ。ollama・comfyui・image-embedder・forma-runner・db は backend からのみ呼び出す
 - 開発中は、動作確認のために ollama・comfyui・db のポートもホストに公開する
 - イメージのバージョンは固定する（`latest` タグは使わない）
 
@@ -79,6 +81,7 @@
 | ollama | `ollama/ollama:0.40.16` |
 | comfyui | ComfyUI v0.45.2 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.12-slim-bookworm` |
 | image-embedder | PyTorch 2.15.0（CPU 版）+ transformers 5.22.2、ベースは `python:3.12-slim-bookworm`（フェーズ7。ComfyUI と同じ版で、試しで動いた組み合わせ。詳細は `04_backend_base.md` の「13.」） |
+| forma-runner | Forma `v0.4.2`（コミット `2d6fa78`。ソースからビルド。ビルドは `rust:1.83-alpine`）+ image-embedder と同じ Python・FastAPI、ベースは `python:3.12-slim-bookworm`（フェーズ9。詳細は `04_backend_base.md` の「14.」） |
 
 ## 4. ディレクトリ構成（案）
 
@@ -109,6 +112,7 @@ local-ai-studio/
 ```
 
 - フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「13.」）
+- フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「14.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
 
 - DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
   - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため
@@ -120,6 +124,7 @@ local-ai-studio/
 - CPU で動かすため、LLM と画像生成は時間がかかる（画像1枚に数十秒〜数分程度）
 - 重い処理（LLM・画像生成）は、backend で1件ずつ順番に実行する
 - 画像検索の特徴は 1 枚 0.3 秒ほど（CPU、2つのモデルの合計。2026-11-24 の試し）。image-embedder の中で1件ずつ順に処理する。2つのモデルを読み込むと、メモリを 2GB ほど使う（試しのコンテナで約 2GB。comfyui の約 8GB と合わせても、Docker に割り当てた約 16GB に収まる）。`feature/7-image-embedder` での実測（2026-11-25）：1 枚 0.36 秒（最大 0.46 秒）、`docker stats` のメモリは約 400MB（試しの約 2GB より少ない。数え方の違いとみられるが、詳しくは調べていない。余裕を見て 2GB として考える）。レビューでの測定では、待機中の常駐メモリ（VmRSS）が約 1.1GB、8000×5000 の画像を 1 枚処理したときの最大が約 2.2GB だった、起動から使えるまで約 30 秒
+- 3D モデルの計算は、ほとんど 1〜20ms（2026-12-03 の試し。`26_api_model3d.md` の「1.」）。forma-runner の中で 1 本ずつ順に処理し、1 本は 10 秒・メモリ 1GB までで止める。待機中のメモリは 1MB 未満（Forma の HTTP サーバーでの測定。forma-runner は Python の分が足される）
 - 画面では、処理中であることが分かる表示を出す（チャットは逐次表示、画像生成は進捗表示）
 
 ## 6. 将来 GPU を使う場合

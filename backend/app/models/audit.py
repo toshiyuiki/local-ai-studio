@@ -90,10 +90,14 @@ AuditAction = Literal[
     "image.generation.delete",
     # 記録するのは feature/7-image-search の検索の API（25_api_image_search.md の「7.」）
     "image_search.search",
+    # 3D モデル（26_api_model3d.md の「6.」）
+    "model3d.item.create",
+    "model3d.item.update",
+    "model3d.item.delete",
 ]
 
 # 操作の対象の種類（34_data_usage_audit.md の audit_logs の target_type と、
-# 25_api_image_search.md の「7.」）
+# 25_api_image_search.md の「7.」、26_api_model3d.md の「6.」）
 AuditTargetType = Literal[
     "user",
     "project",
@@ -103,4 +107,5 @@ AuditTargetType = Literal[
     "image_generation",
     "image_library",
     "library_image",
+    "model3d_item",
 ]

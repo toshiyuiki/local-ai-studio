@@ -41,7 +41,7 @@ const PROJECT: ProjectResponse = {
   id: 1,
   name: 'Aプロジェクト',
   description: '',
-  features: { chat: false, image: true, rag: false, image_search: false },
+  features: { chat: false, image: true, rag: false, image_search: false, model3d: false },
   llm_models: [],
   knowledge_bases: [],
   image_models: [MODEL_V15, MODEL_XL],
@@ -100,7 +100,9 @@ describe('useImagesPresenter', () => {
   });
 
   it('画像生成が無効なプロジェクトでは「この機能はこのプロジェクトでは使えません」を出し、一覧を取得しない', () => {
-    withProject({ features: { chat: true, image: false, rag: false, image_search: false } });
+    withProject({
+      features: { chat: true, image: false, rag: false, image_search: false, model3d: false },
+    });
     const { result } = renderPresenter();
 
     expect(result.current.disabledViewProps).toEqual({

@@ -141,6 +141,7 @@ def create_project(
             image=body.features.image,
             rag=body.features.rag,
             image_search=body.features.image_search,
+            model3d=body.features.model3d,
         )
     except admin_projects_service.ProjectNameTakenError:
         raise _name_taken() from None
@@ -184,6 +185,7 @@ def update_project(
             image=features.image if features is not None else None,
             rag=features.rag if features is not None else None,
             image_search=features.image_search if features is not None else None,
+            model3d=features.model3d if features is not None else None,
             is_archived=body.is_archived,
         )
     except admin_projects_service.ProjectNameTakenError:

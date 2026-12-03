@@ -37,11 +37,18 @@ describe('admin/auditLogFormat', () => {
     );
   });
 
+  it('フェーズ9の操作（3D モデル）の日本語と、対象を「3D モデル #12」の形にする', () => {
+    expect(auditActionLabel('model3d.item.create')).toBe('3D モデルの作成');
+    expect(auditActionLabel('model3d.item.update')).toBe('3D モデルの名前の変更');
+    expect(auditActionLabel('model3d.item.delete')).toBe('3D モデルの削除');
+    expect(auditTargetLabel({ target_type: 'model3d_item', target_id: 12 })).toBe('3D モデル #12');
+  });
+
   it('一覧にない action は、そのまま出す', () => {
     expect(auditActionLabel('admin.something.new')).toBe('admin.something.new');
   });
 
-  it('操作の種類の選択肢は、すべて・ログイン・管理・チャット・RAG・画像生成・画像検索（前方一致の値）', () => {
+  it('操作の種類の選択肢は、すべて・ログイン・管理・チャット・RAG・画像生成・画像検索・3D モデル（前方一致の値）', () => {
     expect(AUDIT_ACTION_CATEGORIES).toEqual([
       { value: '', label: 'すべて' },
       { value: 'auth.', label: 'ログイン' },
@@ -50,6 +57,7 @@ describe('admin/auditLogFormat', () => {
       { value: 'rag.', label: 'RAG' },
       { value: 'image.', label: '画像生成' },
       { value: 'image_search.', label: '画像検索' },
+      { value: 'model3d.', label: '3D モデル' },
     ]);
   });
 

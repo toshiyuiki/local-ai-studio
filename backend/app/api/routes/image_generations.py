@@ -33,6 +33,7 @@ from app.api.errors import (
     IMAGE_MODEL_NOT_ALLOWED_DETAIL,
     LORA_NOT_ALLOWED_DETAIL,
 )
+from app.api.file_responses import IMMUTABLE_FILE_CACHE_CONTROL
 from app.db.session import SessionLocal
 from app.models import ImageGeneration as ImageGenerationRow
 from app.models import Project, ProjectImageModel, ProjectLora
@@ -48,9 +49,6 @@ from app.services import image_generations as generations_service
 from app.services import image_models as image_models_service
 from app.services.audit import AuditActor
 from app.services.image_worker import cancel_in_comfyui
-
-# 画像の取得の応答に付ける Cache-Control（画像は変わらないため、ブラウザに1日持たせる）
-GENERATED_IMAGE_CACHE_CONTROL = "private, max-age=86400"
 
 _COMMON_RESPONSES: dict[int | str, dict[str, str]] = {
     401: {"description": "ログインしていない"},
@@ -313,5 +311,5 @@ def get_generated_image(
     return Response(
         content=data,
         media_type="image/png",
-        headers={"Cache-Control": GENERATED_IMAGE_CACHE_CONTROL},
+        headers={"Cache-Control": IMMUTABLE_FILE_CACHE_CONTROL},
     )

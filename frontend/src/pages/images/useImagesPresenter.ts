@@ -7,6 +7,7 @@ import {
   isLoadingQuery,
   toLoadErrorMessage,
 } from '../../services/errors/loadErrors';
+import { toOperationErrorMessage } from '../../services/errors/operationErrors';
 import {
   cancelImageGeneration,
   createImageGeneration,
@@ -47,7 +48,6 @@ import {
   hasRunningGenerations,
   toCreateErrorAction,
   toGenerationItem,
-  toOperationErrorMessage,
 } from './imageGenerationList';
 import type { GenerationListStatus } from './ImageGenerationListView';
 import type { ImagesViewProps } from './ImagesView';

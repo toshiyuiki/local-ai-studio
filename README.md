@@ -1,6 +1,6 @@
 # ローカルAIスタジオ
 
-社内向けのローカル生成AI環境（モック）。チャット、画像生成、RAG、画像検索、モデル管理を、プロジェクト単位・ユーザー単位で利用する。
+社内向けのローカル生成AI環境（モック）。チャット、画像生成、RAG、画像検索、3D モデル、モデル管理を、プロジェクト単位・ユーザー単位で利用する。
 
 仕様は [docs/AGENTS.md](docs/AGENTS.md) と [docs/specs/](docs/specs/) を参照。運用（起動・停止、ユーザーの管理、モデルの追加、バックアップ、障害時の対応、運用ルール）は [docs/operations.md](docs/operations.md) を参照。
 
@@ -12,6 +12,7 @@
 | RAG チャット | 管理者が登録した文書（txt・md）を検索し、根拠の文書を添えて回答する |
 | 画像生成 | ComfyUI（Stable Diffusion 1.5・LoRA）で画像を作る。生成は裏で順に進み、一覧に状態と経過時間を出す |
 | 画像検索 | 1 枚の画像から、画像ライブラリの中の同じキャラクター・似た画像を探す（CLIP・DINOv2）。画像ライブラリの中身も一覧で見られる |
+| 3D モデル | 外部の LLM に書いてもらった台本（Forma）から 3D モデルを作る。画面で回して確かめ、GLB・STL でダウンロードできる |
 | プロジェクト | ユーザーはプロジェクトを選んで作業し、プロジェクトで許可された機能・モデル・ナレッジ・LoRA・画像ライブラリだけを使える |
 | 管理 | ユーザー・プロジェクト・モデル・ナレッジ・画像ライブラリの管理、利用状況（トークン数）、操作ログ |
 | 画面 | 暗いテーマと明るいテーマ（ユーザーメニューで「OS に合わせる・暗い・明るい」を選ぶ） |
@@ -29,6 +30,12 @@
 プロンプトと LoRA を選んで生成し、一覧に画像が出るまで（生成を待つ間は 10 倍の早送り。CPU だけで 1 枚 1 分ほど）。
 
 ![画像生成で、生成中から完了して画像が表示される様子](docs/images/image-generation.gif)
+
+### 3D モデル
+
+外部の LLM に書いてもらった台本を貼り付けて「作る」を押すと、3D 表示とプレビューが出る。マウスで回して確かめ、GLB・STL でダウンロードできる（早送りなし。この形は 1 秒ほどでできる）。
+
+![3D モデルで、台本を貼り付けて作り、3D 表示を回す様子](docs/images/model3d.gif)
 
 ## 必要なもの
 
@@ -59,6 +66,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-models.ps1
 | frontend | ブラウザで http://localhost:5173 を開き、`.env` の `INITIAL_ADMIN_LOGIN_ID` と `INITIAL_ADMIN_PASSWORD` でログインする（最初の管理者は、ユーザーが0人のときに backend の起動時に作られる） |
 | ComfyUI | ブラウザで http://localhost:8188 を開く |
 | image-embedder | ブラウザで http://localhost:8100/health を開く（起動のあと、モデルの読み込みに 30 秒ほどかかる） |
+| forma-runner | ブラウザで http://localhost:8180/health を開く（3D モデルの台本を計算する。Forma の版が表示される） |
 | Ollama | `docker compose exec ollama ollama run qwen2.5:0.5b "こんにちは"` |
 | DB | `docker compose exec db psql -U studio -d studio -c "SELECT extversion FROM pg_extension WHERE extname='vector';"` |
 
@@ -88,6 +96,11 @@ docker compose exec image-embedder pytest
 docker compose exec image-embedder ruff check .
 docker compose exec image-embedder ruff format --check .
 
+# forma-runner（本物の Forma のコマンドを動かす）
+docker compose exec forma-runner pytest
+docker compose exec forma-runner ruff check .
+docker compose exec forma-runner ruff format --check .
+
 # frontend
 docker compose exec frontend npm test
 docker compose exec frontend npm run lint
@@ -105,6 +118,9 @@ docker compose down -v     # 停止して DB と Ollama のデータも削除す
 
 # image-embedder のコードを変えたとき：起動し直す（自動の再読み込みはしない）
 docker compose restart image-embedder
+
+# forma-runner のコードを変えたとき：起動し直す（自動の再読み込みはしない）
+docker compose restart forma-runner
 
 # frontend の依存関係（package.json）を変えたとき：node_modules を作り直して起動する
 docker compose up -d --build -V frontend
@@ -149,6 +165,7 @@ docker compose exec frontend npm run generate:api
 ├── backend/               # バックエンド（FastAPI）
 ├── frontend/              # フロントエンド（React）
 ├── image-embedder/        # 画像検索の特徴を作る API（FastAPI + CLIP・DINOv2）
+├── forma-runner/          # 3D モデルの台本を計算する API（FastAPI + Forma の CLI）
 ├── docker/
 │   ├── comfyui/           # ComfyUI の Dockerfile とテスト用ワークフロー
 │   └── db/init/           # DB の初期化 SQL

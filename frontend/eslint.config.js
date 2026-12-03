@@ -26,6 +26,8 @@ const VIEW_FILES = [
   'src/components/ui/**/*.{ts,tsx}',
   'src/components/Header.tsx',
   'src/components/Sidebar.tsx',
+  // 3D 表示の部品も表示だけの部品（View と同じ扱い。18_screen_model3d.md の「7.」）。three.js の部分（model3dScene.ts）も含めて当てはまる
+  'src/components/model3d-viewer/**/*.{ts,tsx}',
 ];
 
 export default tseslint.config(

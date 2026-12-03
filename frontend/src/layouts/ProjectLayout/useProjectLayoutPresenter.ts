@@ -40,6 +40,7 @@ const FEATURE_ICONS: Record<FeatureKey, NonNullable<SidebarItem['icon']>> = {
   image: 'brush',
   rag: 'menu_book',
   image_search: 'image_search',
+  model3d: 'view_in_ar',
 };
 
 /** 左のメニューの「管理画面」（管理者だけ。区切りの線のあとに出す） */
@@ -52,25 +53,26 @@ const ADMIN_ITEM: SidebarItem = {
 
 /**
  * 左のメニューの項目（17_screen_layout.md の「3.」）。
- * 有効な機能（並びは FEATURES の順）、画像検索が有効なときの「画像ライブラリ」、管理者だけの「管理画面」。
+ * 有効な機能（並びは FEATURES の順）、画像検索が有効なときの「画像ライブラリ」（「画像検索」のすぐ後ろ。
+ * 3D モデルはその後ろ。18_screen_model3d.md の「2.」）、管理者だけの「管理画面」。
  * プロジェクトを読み込めていない（取得中・エラー）ときは、機能の項目を出さない（「管理画面」は出す）
  */
 function sidebarItems(project: ProjectResponse | null, isAdmin: boolean): SidebarItem[] {
   const items: SidebarItem[] = [];
   if (project) {
-    items.push(
-      ...enabledFeatures(project.features).map((feature) => ({
+    for (const feature of enabledFeatures(project.features)) {
+      items.push({
         to: projectPath(project.id, feature.key),
         label: feature.label,
         icon: FEATURE_ICONS[feature.key],
-      })),
-    );
-    if (hasImageLibraries(project.features)) {
-      items.push({
-        to: imageLibrariesPath(project.id),
-        label: IMAGE_LIBRARIES_LABEL,
-        icon: 'photo_library',
       });
+      if (feature.key === 'image_search' && hasImageLibraries(project.features)) {
+        items.push({
+          to: imageLibrariesPath(project.id),
+          label: IMAGE_LIBRARIES_LABEL,
+          icon: 'photo_library',
+        });
+      }
     }
   }
   if (isAdmin) items.push(ADMIN_ITEM);

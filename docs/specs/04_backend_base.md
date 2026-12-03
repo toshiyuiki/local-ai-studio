@@ -437,3 +437,48 @@ backend とは別のプロジェクトとして、`image-embedder/` に置く。
 - 画像の形式：`Image.open` で読み込みを試す形式を JPEG・PNG・WebP に絞る。Pillow が MPO と判定する JPEG（複数の画像の情報が付いたもの。HDR の情報を持つスマートフォンの写真など）も受け付け、応答の `format` は `JPEG` にする。16 ビットのグレー（`I;16`）は 256 で割って 8 ビットにしてから RGB にする（レビューの指摘）
 - テスト：モデルを読み込まずに動かせるよう、特徴を作る部分を差し替える（`25_api_image_search.md` の「10.」）。コマンドは `docker compose exec image-embedder pytest` など、README.md の「テスト・静的チェック」に足す
 - バックアップ：モデルは `scripts/backup.ps1` の `-IncludeModels` のときに `data/image-embedder/hf` も写す（`07_backup.md` を直す）
+
+## 14. フェーズ9（3D モデル）での追加
+
+> ステータス：たたき台（2026-12-03）
+
+API の仕様は `26_api_model3d.md`、テーブルは `36_data_model3d.md`、コンテナは `01_architecture.md` を参照。
+
+### backend に追加するライブラリ
+
+なし。forma-runner の呼び出しは httpx2 で行う。base64 は Python の標準ライブラリで戻す。
+
+### backend の設定値
+
+| 環境変数 | 内容 | 値の例 |
+|---|---|---|
+| `FORMA_RUNNER_BASE_URL` | forma-runner の接続先 | `http://forma-runner:8000`（既定） |
+| `FORMA_TIME_LIMIT_SEC` | 1 本の計算の上限（秒）。backend ではエラーの文に使う | `10`（既定） |
+| `FORMA_MAX_OUTPUT_MB` | できた GLB の上限（MB）。同上 | `10`（既定） |
+
+- 上限の 2 つは、docker-compose.yml で forma-runner と backend に同じ値を渡す（`.env` に書けば両方が変わる）
+- docker-compose.yml の `backend` の `depends_on` に `forma-runner`（`condition: service_started`）を加える。forma-runner が動いていなくても、3D モデル以外の画面は使えるようにする
+- 置き場所は `26_api_model3d.md` の「8.」
+
+### `forma-runner`（新しいコンテナ）
+
+backend とは別のプロジェクトとして、`forma-runner/` に置く。image-embedder と同じ作りにする。
+
+| 項目 | 採用 | バージョン | 補足 |
+|---|---|---|---|
+| Forma | `wrong-nebula/forma` | `v0.4.2`（コミット `2d6fa78ad0f27eba6f03ef04ba0444c97ddd0a7c`） | CLI（`forma`）だけを使う。ビルドのしかたは `26_api_model3d.md` の「2.」の「イメージの作り方」。GPL-3.0-or-later |
+| Forma のビルド | `rust` | `1.83-alpine` | Forma の公式の Dockerfile と同じ版（試しでビルドできた） |
+| ベースイメージ | `python` | `3.12-slim-bookworm` | image-embedder と同じ。Forma のコマンドは静的リンクなので、Debian でも動く（試しで確かめた） |
+| パッケージ管理 | uv | 0.13.8 | backend と同じ |
+| Web フレームワーク | FastAPI | 0.162.5 | backend と同じ |
+| サーバー | Uvicorn | 0.54.0 | backend と同じ。1 プロセスで動かす |
+| テスト・静的チェック | pytest・Ruff | 9.2.0・0.17.5 | backend と同じ。テストの TestClient に httpx2（2.16.0）も使う |
+
+- ディレクトリ：`forma-runner/app/main.py`（API）、`app/runner.py`（一時フォルダ・別のプロセスでの実行・上限）、`app/guide_notes.md`（LLM 用の説明に足す注意）、`app/config.py`、`tests/`、`Dockerfile`、`pyproject.toml`
+- 設定値（環境変数）：`FORMA_BIN`（既定 `/usr/local/bin/forma`）、`FORMA_TIME_LIMIT_SEC`（既定 10）、`FORMA_MEMORY_LIMIT_MB`（既定 1024）、`FORMA_MAX_OUTPUT_MB`（既定 10）、`FORMA_RENDER_SIZE`（プレビューの大きさ。既定 512）。設定値は `app/config.py`（image-embedder と同じく標準ライブラリで読む）
+- 別のプロセスの動かし方：`subprocess.run`（`timeout`、`cwd` は一時フォルダ）。`preexec_fn` で `RLIMIT_AS`（メモリ）と `RLIMIT_CPU`（soft は上限の秒 + 1、hard はさらに + 1）を付ける。`preexec_fn` はスレッドがあるところでは安全でない（fork と exec の間で止まるおそれ）と Python の説明にあるが、子プロセスで呼ぶのは `setrlimit` だけで、計算も 1 本ずつのため、このままにする（レビューで確かめた。問題が出たら `prlimit` のコマンドを前に付ける形に変える）。数値を取るための読み込み直し（`/eval` の「5.」）にも同じ上限が付くため、1 回の `/eval` は最大で上限の約 2 倍の時間がかかる。読み込み直しの失敗は `crashed` にする。試作（`data/forma-trial/runner_proto.py`。Git に含めない）で、止まらない台本が 10.01 秒で止まることを確かめた
+- 計算は 1 本ずつ順に行う（スレッドが 1 本の `ThreadPoolExecutor` を lifespan で作り、そこで実行する。image-embedder と同じ）
+- Forma のコマンドは root ではないユーザーで動かす（Dockerfile でユーザーを作り、`USER` で切り替える）
+- 起動：`forma --version` で版を確かめ（`v0.4.2` と違えば起動しない）、`forma spec` の出力と `guide_notes.md` から LLM 用の説明を作っておく
+- テスト：本物の Forma のコマンドを使う（`26_api_model3d.md` の「8.」）。コマンドは `docker compose exec forma-runner pytest` など、README.md の「テスト・静的チェック」に足す
+- バックアップ：forma-runner は保存するデータを持たない（3D モデルは DB にある）。`07_backup.md` は変えない
