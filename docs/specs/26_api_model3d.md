@@ -86,7 +86,7 @@
 
 処理の順：
 
-1. 台本に `load(`・`import(`（間の空白を含む。正規表現 `\b(load|import)\s*\(`）があれば 400（`load_not_allowed`）
+1. 台本に `load(`・`import(`（間の空白を含む。正規表現 `(load|import)\s*\(`）があれば 400（`load_not_allowed`）。前の文字の境目（`\b`）は見ない。Forma は `1load(` を数の `1` と `load(` に分けて読むため、`\b` では拒否をすり抜けられた（`feature/9-forma-runner` のレビューで分かった）。名前の一部（例：`reload(`）も拒否するが、困らない
 2. 一時フォルダに台本を書き、`forma eval --json --strict --out model.glb --render preview.png script.forma` を別のプロセスで動かす。時間（`FORMA_TIME_LIMIT_SEC`）を超えたらプロセスを止めて 400（`timeout`）。メモリは `RLIMIT_AS`（`FORMA_MEMORY_LIMIT_MB`）で制限する
 3. 終了コードが 1・3（台本のエラー、すき間のない立体にならない）なら 400（`script_error`）。`message` は Forma のエラーの文（`--json` の出力の `error`。なければ `warnings` を `; ` でつないだもの（終了コード 3 のときは `error` がなく、理由が `warnings` に入る。例：`part 'a' invalid solid (...)`）。それもなければ標準エラー出力の先頭）。メモリの上限を含め、そのほかの異常な終わり方は 400（`crashed`）
 4. GLB が `FORMA_MAX_OUTPUT_MB` を超えたら 400（`too_large`）

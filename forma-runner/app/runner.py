@@ -16,8 +16,10 @@ from pathlib import Path
 
 from app.config import Settings
 
-# Forma のコマンドはファイルの読み込み（load・import）が既定で有効なため、台本の段階で拒否する
-LOAD_PATTERN = re.compile(r"\b(load|import)\s*\(")
+# Forma のコマンドはファイルの読み込み（load・import）が既定で有効なため、台本の段階で拒否する。
+# 前の文字の境目（\b）は見ない。Forma は `1load(` を数の 1 と load( に分けて読むため
+# （\b では数字の後ろの load を見逃す）。名前の一部（例：reload(）も拒否するが、困らない
+LOAD_PATTERN = re.compile(r"(load|import)\s*\(")
 # エラーの文の長さの上限（文字）
 MAX_MESSAGE_CHARS = 1000
 # 返す警告の数と、1 件の長さの上限
@@ -25,8 +27,9 @@ MAX_WARNINGS = 10
 MAX_WARNING_CHARS = 300
 # 台本のエラー（1）と、すき間のない立体にならない（3。--strict のとき）の終了コード
 SCRIPT_ERROR_EXIT_CODES = (1, 3)
-# CPU 時間の上限（RLIMIT_CPU）で止まったときのシグナル
-CPU_LIMIT_SIGNALS = (signal.SIGXCPU, signal.SIGKILL)
+# CPU 時間の上限（RLIMIT_CPU の soft）で止まったときのシグナル。
+# SIGKILL は外からの停止（OOM killer など）と区別できないため、時間切れに含めない
+CPU_LIMIT_SIGNALS = (signal.SIGXCPU,)
 
 # 計算の結果のファイル名（一時フォルダの中）
 SCRIPT_FILE = "script.forma"
@@ -169,7 +172,11 @@ class FormaRunner:
     def _read_stats(self, work: Path) -> Stats:
         """一時フォルダの GLB を読み込み、外形の寸法・頂点数などを取る。"""
         (work / STATS_FILE).write_text(LOAD_GLB_SCRIPT, encoding="utf-8")
-        proc = self._run(["eval", "--json", "--no-strict", STATS_FILE], cwd=work)
+        try:
+            proc = self._run(["eval", "--json", "--no-strict", STATS_FILE], cwd=work)
+        except FormaError as exc:
+            # 台本の計算は終わっているので、読み込み直しの時間切れは台本のせいではない
+            raise FormaError("crashed", f"できた GLB を読み込めません：{exc.message}") from exc
         result = _parse_json(proc.stdout)
         part = result.get("parts", {}).get("model")
         if proc.returncode != 0 or not isinstance(part, dict):
@@ -191,7 +198,8 @@ class FormaRunner:
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
         # 時間の上限（timeout）で止まらなかったときの備え
         cpu = math.ceil(self.settings.time_limit_sec) + 1
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
+        # soft で SIGXCPU（既定で終了）。hard は SIGKILL になるため、soft より 1 秒あとにする
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 1))
 
     def _run(self, args: list[str], cwd: Path | None) -> subprocess.CompletedProcess[bytes]:
         """Forma のコマンドを動かす。時間を超えたら FormaError（timeout）。"""

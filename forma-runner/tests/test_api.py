@@ -106,6 +106,9 @@ def test_eval_unknown_op(client: TestClient) -> None:
         'model = load ("x.glb")',
         'import("parts.forma")',
         'a = box(1, 1, 1)\nb = import\t("x")',
+        # Forma は 1load( を「1」と「load(」に分けて読むため、数字の後ろも拒否する
+        'model = 1load("x.glb")',
+        'a = 0*1import("x")',
     ],
 )
 def test_eval_rejects_load_and_import(client: TestClient, script: str) -> None:

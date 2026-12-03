@@ -476,7 +476,7 @@ backend とは別のプロジェクトとして、`forma-runner/` に置く。im
 
 - ディレクトリ：`forma-runner/app/main.py`（API）、`app/runner.py`（一時フォルダ・別のプロセスでの実行・上限）、`app/guide_notes.md`（LLM 用の説明に足す注意）、`app/config.py`、`tests/`、`Dockerfile`、`pyproject.toml`
 - 設定値（環境変数）：`FORMA_BIN`（既定 `/usr/local/bin/forma`）、`FORMA_TIME_LIMIT_SEC`（既定 10）、`FORMA_MEMORY_LIMIT_MB`（既定 1024）、`FORMA_MAX_OUTPUT_MB`（既定 10）、`FORMA_RENDER_SIZE`（プレビューの大きさ。既定 512）。設定値は `app/config.py`（image-embedder と同じく標準ライブラリで読む）
-- 別のプロセスの動かし方：`subprocess.run`（`timeout`、`cwd` は一時フォルダ）。`preexec_fn` で `RLIMIT_AS`（メモリ）と `RLIMIT_CPU`（上限の秒 + 1）を付ける。試作（`data/forma-trial/runner_proto.py`。Git に含めない）で、止まらない台本が 10.01 秒で止まることを確かめた
+- 別のプロセスの動かし方：`subprocess.run`（`timeout`、`cwd` は一時フォルダ）。`preexec_fn` で `RLIMIT_AS`（メモリ）と `RLIMIT_CPU`（soft は上限の秒 + 1、hard はさらに + 1）を付ける。`preexec_fn` はスレッドがあるところでは安全でない（fork と exec の間で止まるおそれ）と Python の説明にあるが、子プロセスで呼ぶのは `setrlimit` だけで、計算も 1 本ずつのため、このままにする（レビューで確かめた。問題が出たら `prlimit` のコマンドを前に付ける形に変える）。数値を取るための読み込み直し（`/eval` の「5.」）にも同じ上限が付くため、1 回の `/eval` は最大で上限の約 2 倍の時間がかかる。読み込み直しの失敗は `crashed` にする。試作（`data/forma-trial/runner_proto.py`。Git に含めない）で、止まらない台本が 10.01 秒で止まることを確かめた
 - 計算は 1 本ずつ順に行う（スレッドが 1 本の `ThreadPoolExecutor` を lifespan で作り、そこで実行する。image-embedder と同じ）
 - Forma のコマンドは root ではないユーザーで動かす（Dockerfile でユーザーを作り、`USER` で切り替える）
 - 起動：`forma --version` で版を確かめ（`v0.4.2` と違えば起動しない）、`forma spec` の出力と `guide_notes.md` から LLM 用の説明を作っておく
