@@ -196,6 +196,18 @@ def fake_forma_runner(client: TestClient) -> FakeFormaRunnerClient:
     return fake
 
 
+@pytest.fixture(autouse=True)
+def fixed_forma_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """3D モデルの上限（エラーの文に出る秒数・MB）を既定の 10 にそろえる。
+
+    .env の FORMA_TIME_LIMIT_SEC・FORMA_MAX_OUTPUT_MB を変えても、
+    テストの結果が変わらないようにする。
+    """
+    settings = get_settings()
+    monkeypatch.setattr(settings, "forma_time_limit_sec", 10.0)
+    monkeypatch.setattr(settings, "forma_max_output_mb", 10.0)
+
+
 def _truncate_tables() -> None:
     with engine.begin() as conn:
         conn.execute(

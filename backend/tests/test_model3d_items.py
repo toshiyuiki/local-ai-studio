@@ -290,6 +290,28 @@ def test_not_member(
     assert fake_forma_runner.scripts == []
 
 
+def test_common_checks_before_validation(
+    logged_in: TestClient,
+    client: TestClient,
+    db: Session,
+    create_user: UserFactory,
+    project: Project,
+) -> None:
+    """作成の確認の順番：共通の確認（404・403）が、本文の誤り（422）より先。"""
+    bad_body = {"script": ""}
+    project.model3d_enabled = False
+    db.commit()
+    response = logged_in.post(items_url(project), json=bad_body)
+    assert response.status_code == 403
+    assert response.json() == FEATURE_DISABLED
+
+    create_user(login_id="outsider")
+    login_as(client, "outsider")
+    response = client.post(items_url(project), json=bad_body)
+    assert response.status_code == 404
+    assert response.json() == PROJECT_NOT_FOUND
+
+
 def test_archived_project(logged_in: TestClient, db: Session, project: Project) -> None:
     project.is_archived = True
     db.commit()
@@ -383,6 +405,7 @@ def test_get_not_found(
     member: User,
     other: User,
     project: Project,
+    fake_forma_runner: FakeFormaRunnerClient,
 ) -> None:
     """ほかのユーザーのもの・ほかのプロジェクトのもの・ないものは 404。"""
     mine = create(logged_in, project)
@@ -394,10 +417,14 @@ def test_get_not_found(
     login_as(client, member.login_id)
 
     for item_id in (theirs["id"], in_other_project["id"], mine["id"] + 100):
-        response = logged_in.get(item_url(project, item_id))
-        assert response.status_code == 404
-        assert response.json() == ITEM_NOT_FOUND
-        assert logged_in.get(f"{item_url(project, item_id)}/glb").status_code == 404
+        url = item_url(project, item_id)
+        # ファイルの取得（preview・glb・stl）は get_my_item を通らないため、それぞれ確かめる
+        for path in ("", "/preview", "/glb", "/stl"):
+            response = logged_in.get(f"{url}{path}")
+            assert response.status_code == 404, path
+            assert response.json() == ITEM_NOT_FOUND
+    # 他人のもの・ないものでは、STL を作るために forma-runner を呼ばない
+    assert fake_forma_runner.converted == []
 
 
 # ---- 名前の変更・削除 ----
@@ -428,7 +455,11 @@ def test_rename_validation(logged_in: TestClient, project: Project, body: dict) 
 def test_rename_ignores_script(logged_in: TestClient, db: Session, project: Project) -> None:
     """台本は変えられない（送っても無視する）。"""
     created = create(logged_in, project)
-    logged_in.patch(item_url(project, created["id"]), json={"title": "x", "script": "a = 1"})
+    response = logged_in.patch(
+        item_url(project, created["id"]), json={"title": "x", "script": "a = 1"}
+    )
+    assert response.status_code == 200
+    assert response.json()["script"] == SCRIPT
     assert saved_items(db)[0].script == SCRIPT
 
 
