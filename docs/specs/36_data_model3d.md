@@ -35,7 +35,7 @@
 | components | integer | 必須 | つながっていない部品の数 |
 | watertight | boolean | 必須 | すき間のない立体か |
 | warnings | jsonb | 必須、既定値 `[]` | Forma の注意（文字列の配列。最大 10 件） |
-| elapsed_ms | integer | 必須 | Forma の計算の時間（ミリ秒。切り上げ） |
+| elapsed_ms | integer | 必須 | Forma の計算の時間（ミリ秒。forma-runner が四捨五入した整数） |
 | forma_version | varchar(16) | 必須 | 作ったときの Forma の版（例：`0.4.2`） |
 | created_at | timestamptz | 必須 | 作った日時 |
 | deleted_at | timestamptz | 空を許す | 削除した日時。空なら削除していない |
@@ -61,7 +61,7 @@ projects ──< model3d_items >── users
 
 | 作業ブランチ | 内容 |
 |---|---|
-| `feature/9-model3d-api`（予定） | projects への `model3d_enabled` の追加、model3d_items |
+| `feature/9-model3d-api` | projects への `model3d_enabled` の追加、model3d_items |
 
 ## 4. DB の大きさの見込み
 

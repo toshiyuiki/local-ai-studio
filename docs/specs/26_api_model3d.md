@@ -281,7 +281,8 @@ forma-runner の起動時に `forma spec` の出力を読み、下の注意（fo
 
 - forma-runner の呼び出しは `app/services/forma_runner.py` の `FormaRunnerClient`（`ImageEmbedderClient` と同じ形）。`AsyncClient` は lifespan で 1 つ作る。API から呼ぶときの 503 への変換は `app/api/forma_runner.py`
 - 3D モデルの保存・一覧は `app/services/model3d_items.py`、API は `app/api/routes/model3d.py`
-- ファイルの返し方（`Cache-Control`、OpenAPI の content）は、生成画像・ライブラリの画像と共通にできるか、実装のときに確かめる
+- ファイルの返し方（`Cache-Control`、OpenAPI の content）：OpenAPI の content は、ライブラリの画像の `binary_content`（`app/api/library_images.py`）を使う。`Cache-Control` は生成画像と同じ値（`private, max-age=86400`）を `app/api/routes/model3d.py` に置く（`feature/9-model3d-api` で決めた。生成画像の値と 1 つにまとめるかは、`refactor/9` で考える）
+- frontend の API の型（`types.gen.ts`）は、画面のブランチ（`feature/9-model3d-screen`）で作り直す。`features` に `model3d` が必須で加わり、左のメニューのアイコン・操作ログの表示名など画面の決めごとが要るため（`feature/9-model3d-api` で決めた）
 - テストでは forma-runner を偽物に差し替える（`tests/fake_forma_runner.py`）。偽物は、決まったバイト列を GLB・PNG として返す・各 `code` の 400・接続できない・想定しない応答、を選べるようにする
 - `FormaRunnerClient` 自体のテストは、httpx2 の `MockTransport` で確かめる
 - forma-runner のコード（`forma-runner/`）にも pytest のテストを置く。テストは forma-runner のコンテナの中で、本物の Forma のコマンドを動かす：手本の台本で GLB・PNG・数値ができる、台本のエラーの `message`、`load`・`import` の拒否、時間切れ（短い上限にして、くり抜きを重ねた台本で確かめる）、出力の上限（小さい上限で確かめる）、STL への変換、`/guide` に注意が付くこと

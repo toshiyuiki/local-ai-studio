@@ -16,6 +16,7 @@ from app.api.routes import (
     health,
     image_generations,
     image_search,
+    model3d,
     projects,
     rag_conversations,
 )
@@ -29,6 +30,7 @@ api_router.include_router(rag_conversations.router)
 api_router.include_router(image_generations.router)
 api_router.include_router(image_generations.images_router)
 api_router.include_router(image_search.router)
+api_router.include_router(model3d.router)
 api_router.include_router(admin_users.router)
 api_router.include_router(admin_projects.router)
 api_router.include_router(admin_llm_models.router)

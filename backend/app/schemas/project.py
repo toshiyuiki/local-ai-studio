@@ -16,15 +16,18 @@ class ProjectFeatures(BaseModel):
     rag: bool
     # 画像検索（25_api_image_search.md の「5.」）
     image_search: bool
+    # 3D モデル（26_api_model3d.md の「3.」）
+    model3d: bool
 
     @classmethod
     def from_project(cls, project: Project) -> Self:
-        """テーブルの4つの *_enabled の列を、features にまとめる。"""
+        """テーブルの 5 つの *_enabled の列を、features にまとめる。"""
         return cls(
             chat=project.chat_enabled,
             image=project.image_enabled,
             rag=project.rag_enabled,
             image_search=project.image_search_enabled,
+            model3d=project.model3d_enabled,
         )
 
 

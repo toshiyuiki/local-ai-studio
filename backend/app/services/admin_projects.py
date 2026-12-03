@@ -82,6 +82,7 @@ def create_project(
     image: bool,
     rag: bool,
     image_search: bool,
+    model3d: bool,
 ) -> ProjectWithCount:
     """プロジェクトを作る。名称が使われていれば ProjectNameTakenError。
 
@@ -97,6 +98,7 @@ def create_project(
         image_enabled=image,
         rag_enabled=rag,
         image_search_enabled=image_search,
+        model3d_enabled=model3d,
         is_archived=False,
         created_at=created_at,
         updated_at=created_at,
@@ -119,6 +121,7 @@ def create_project(
                 "image": image,
                 "rag": rag,
                 "image_search": image_search,
+                "model3d": model3d,
             },
         },
     )
@@ -137,6 +140,7 @@ def update_project(
     image: bool | None = None,
     rag: bool | None = None,
     image_search: bool | None = None,
+    model3d: bool | None = None,
     is_archived: bool | None = None,
 ) -> Project:
     """プロジェクトを変更する。None の項目は変えない。
@@ -159,6 +163,7 @@ def update_project(
             "image": image,
             "rag": rag,
             "image_search": image_search,
+            "model3d": model3d,
         }.items()
         if value is not None and getattr(project, f"{feature}_enabled") != value
     }
@@ -172,6 +177,7 @@ def update_project(
         "image_enabled": image,
         "rag_enabled": rag,
         "image_search_enabled": image_search,
+        "model3d_enabled": model3d,
         "is_archived": is_archived,
     }
     changed = False

@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     image_embedding_worker_enabled: bool = True
     # 類似画像の検索で「ほぼ同じ」とするスコア（0〜1。25_api_image_search.md の「1.」）
     image_similar_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
+    # forma-runner の接続先（26_api_model3d.md の「2.」）
+    forma_runner_base_url: str = "http://forma-runner:8000"
+    # 3D モデルの 1 本の計算の上限（秒）と、できた GLB の上限（MB）。forma-runner と同じ値にする。
+    # backend ではエラーの文に使う（04_backend_base.md の「14.」）
+    forma_time_limit_sec: float = Field(default=10, gt=0)
+    forma_max_output_mb: float = Field(default=10, gt=0)
 
 
 @lru_cache
