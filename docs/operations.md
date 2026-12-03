@@ -33,6 +33,7 @@
 | ollama | LLM（チャット・RAG）と埋め込み | ー |
 | comfyui | 画像生成 | http://localhost:8188 （確認用） |
 | image-embedder | 画像検索（画像の特徴とサムネイルを作る） | http://localhost:8100/health （確認用） |
+| forma-runner | 3D モデル（台本を Forma で計算し、GLB・プレビューを作る） | http://localhost:8180/health （確認用） |
 
 ### データの置き場所
 
@@ -106,7 +107,7 @@ docker compose stop
 ### 1 つのコンテナだけを起動し直す
 
 ```powershell
-docker compose restart backend    # backend・frontend・ollama・comfyui・image-embedder・db のどれか
+docker compose restart backend    # backend・frontend・ollama・comfyui・image-embedder・forma-runner・db のどれか
 ```
 
 ### ほかの PC から使う
@@ -115,7 +116,7 @@ docker compose restart backend    # backend・frontend・ollama・comfyui・imag
 
 - **PC の名前（`http://mypc:5173` など）では開けない**（画面のサーバーが「Blocked request」を返す）。IP アドレスを使う
 - Windows のファイアウォールで、ポート 5173 への接続を許可する必要がある場合がある（この手順は試していない）
-- ポート 8000（backend）・8188（ComfyUI）・11434（Ollama）・8100（image-embedder）・5432（DB）も PC の外へ開いている（開発の確認のため）。ComfyUI・Ollama・image-embedder にはログインがないので、社内のネットワークの外からは届かないようにしておく（「10.」）
+- ポート 8000（backend）・8188（ComfyUI）・11434（Ollama）・8100（image-embedder）・8180（forma-runner）・5432（DB）も PC の外へ開いている（開発の確認のため）。ComfyUI・Ollama・image-embedder・forma-runner にはログインがないので、社内のネットワークの外からは届かないようにしておく（「10.」）
 
 ---
 
@@ -458,6 +459,7 @@ docker stats --no-stream                  # コンテナごとの CPU・メモ�
 | チャットの応答が遅い・来ない | CPU で 1 件ずつ順に作るため、ほかの人の応答や文書の埋め込みを待っていることがある。初めの 1 回はモデルの読み込みで遅い。5 分たっても始まらなければ、「停止」して送り直す |
 | 画像生成の一覧が 503、生成が「ComfyUI に接続できません」で失敗する | `docker compose restart comfyui`（使えるようになるまで少し時間がかかる。http://localhost:8188 が開けば起動している）。失敗した生成は「同じ設定で入力」から作り直す |
 | image-embedder が `Restarting` を繰り返す・`Up` にならない | ログ（`docker compose logs --tail 100 image-embedder`）を見る。モデルのファイルが見つからない（`OSError` など）なら `scripts\setup-models.ps1` を実行する。起動の直後は、モデルの読み込みで 30 秒ほど使えない |
+| forma-runner が `Restarting` を繰り返す・`Up` にならない | ログ（`docker compose logs --tail 100 forma-runner`）を見る。`Forma の版が違います` なら、イメージを作り直す（`docker compose build forma-runner`）。forma-runner が動いていなくても、3D モデル以外の機能は使える |
 | 画像の生成が「待ち（前に N 件）」「待ち（次に始まります）」のまま進まない | 生成は全員で 1 件ずつ順に処理する（1 枚 30 秒〜1 分）。前の生成を待っている。進まないときは `docker compose restart backend`（生成中だったものは「生成が中断されました」になる） |
 | 画像生成が「画像生成モデル「○○」が ComfyUI にありません」で失敗する | ファイルが消えた・名前が変わった。「5.」のフォルダを確かめる |
 | 文書が「エラー」になる | 理由を見る。「Ollama に接続できません」なら ollama を起動し直し、「埋め込みモデル…が Ollama にありません」なら `scripts\setup-models.ps1` を実行してから「やり直す」 |

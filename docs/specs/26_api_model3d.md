@@ -88,7 +88,7 @@
 
 1. 台本に `load(`・`import(`（間の空白を含む。正規表現 `\b(load|import)\s*\(`）があれば 400（`load_not_allowed`）
 2. 一時フォルダに台本を書き、`forma eval --json --strict --out model.glb --render preview.png script.forma` を別のプロセスで動かす。時間（`FORMA_TIME_LIMIT_SEC`）を超えたらプロセスを止めて 400（`timeout`）。メモリは `RLIMIT_AS`（`FORMA_MEMORY_LIMIT_MB`）で制限する
-3. 終了コードが 1・3（台本のエラー、すき間のない立体にならない）なら 400（`script_error`）。`message` は Forma のエラーの文（`--json` の出力の `error`。なければ標準エラー出力の先頭）。メモリの上限を含め、そのほかの異常な終わり方は 400（`crashed`）
+3. 終了コードが 1・3（台本のエラー、すき間のない立体にならない）なら 400（`script_error`）。`message` は Forma のエラーの文（`--json` の出力の `error`。なければ `warnings` を `; ` でつないだもの（終了コード 3 のときは `error` がなく、理由が `warnings` に入る。例：`part 'a' invalid solid (...)`）。それもなければ標準エラー出力の先頭）。メモリの上限を含め、そのほかの異常な終わり方は 400（`crashed`）
 4. GLB が `FORMA_MAX_OUTPUT_MB` を超えたら 400（`too_large`）
 5. 数値（`stats`）は、書き出した GLB をもう一度 Forma で読み込んで（台本 `model = load("model.glb")` を forma-runner が作って動かす）取る。`--json` の結果の部品の一覧（`parts`）は名前の順で、どれが出力された部品かが分からないため。`size` は外形の寸法（メートル。x・y・z）。`warnings` は 1 回目の計算の `warnings`（最大 10 件、各 300 文字まで）
 6. 一時フォルダを消す
