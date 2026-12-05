@@ -43,6 +43,7 @@
 | `comfyui-models/` | `data/comfyui/models` の写し（`checkpoints/`・`loras/`） | `-IncludeModels` のとき |
 | `ollama-models.tar` | Ollama のコンテナの `/root/.ollama/models` を tar にまとめたもの（シンボリックリンクを含む） | `-IncludeModels` のとき |
 | `image-embedder-models.tar` | `data/image-embedder/hf/hub`（Hugging Face のキャッシュ）を tar にまとめたもの（シンボリックリンクを含む。フェーズ7） | `-IncludeModels` のとき |
+| `voice-models/` | `data/voice` の写し（`bert/`・`voices/`。フェーズ11。「7.」） | `-IncludeModels` のとき |
 
 - `backups/` には `.env`（DB のパスワード）とパスワードのハッシュが入るため、Git に含めず（`.gitignore` に足す）、PC の外へ写すときは扱いに注意する
 
@@ -164,9 +165,19 @@ powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -BackupPath backups
 
 ## 7. フェーズ11（ボイス）での追加（`feature/11-voice-operations` で実装）
 
-> ステータス：たたき台（2026-12-05）
+> ステータス：実装済み（`feature/11-voice-operations`、2026-12-06）
 
 - `-IncludeModels` のとき、`data/voice`（BERT と声。`01_architecture.md` の「3.」）を `voice-models/` へ写す（ComfyUI のモデルと同じく、ホストのフォルダをそのまま写す。シンボリックリンクはない）。フォルダがなければ警告を出し、空の `voice-models/` を作る
 - 復元：`-IncludeModels` で `voice-models/` があれば、`data/voice` へ写し（同じ名前のファイルは上書き。バックアップにないファイルは消さない）、`docker compose restart voice` で起動し直す。`voice-models/` がないとき（フェーズ11より前に取ったバックアップ）は、警告を出してボイスのモデルは戻さない（ほかは戻す）
 - voice のコンテナは動いていなくてよい（ホストのフォルダを写すだけのため）
 - モデルを含むバックアップは約 1.8GB 大きくなる（約 10GB から約 12GB）。`docs/operations.md` の大きさの記述も直す
+
+### 試した結果（2026-12-06、`feature/11-voice-operations`）
+
+| 手順 | 結果 |
+|---|---|
+| モデルを含むバックアップ（保存先は作業用のフォルダ） | 約 11.5GB、数分。`voice-models/` のファイル（11 個、約 1.7GB）の名前と大きさが `data/voice` と同じだった |
+| 別の DB への復元（モデルも） | `-Database studio_restore_check -IncludeModels -Force` で終了コード 0。先に `data/voice` から声の `config.json` を 1 つ消し、バックアップにないファイルを 1 つ置いておいた。消したファイルは元と同じ中身で戻り、置いたファイルは残った。voice が起動し直し、`/voices` が声 2 つを返した |
+| 古いバックアップ（`voice-models/` なし）の復元 | `voice-models/` を別の名前にして `-IncludeModels` で戻すと、警告を出して voice のモデルを飛ばし、ほかは戻って終了コード 0 だった |
+
+- 試したあと、`studio_restore_check` と作業用のバックアップは消した

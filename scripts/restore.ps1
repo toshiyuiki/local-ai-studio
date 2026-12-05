@@ -77,9 +77,16 @@ try {
     if ($IncludeModels -and -not $restoreEmbedder) {
         Write-Warning "$backupDir に image-embedder-models.tar がないため、image-embedder のモデルは戻しません"
     }
+    # voice のモデルは、フェーズ11より前に取ったバックアップにはない。そのときは戻さない
+    $voiceModelsDir = Join-Path $backupDir 'voice-models'
+    $restoreVoice = $IncludeModels -and (Test-Path -LiteralPath $voiceModelsDir -PathType Container)
+    if ($IncludeModels -and -not $restoreVoice) {
+        Write-Warning "$backupDir に voice-models がないため、voice のモデルは戻しません"
+    }
     Assert-ServiceRunning 'db'
     if ($IncludeModels) { Assert-ServiceRunning 'ollama' }
     # image-embedder は動いていなくてよい（モデルがないと起動に失敗するため。8. でその場限りのコンテナを使う）
+    # voice も動いていなくてよい（ホストのフォルダへ写すだけのため）
 
     $dbUser = (docker compose exec -T db printenv POSTGRES_USER | Out-String).Trim()
     $mainDb = (docker compose exec -T db printenv POSTGRES_DB | Out-String).Trim()
@@ -165,6 +172,14 @@ try {
             # コンテナを作り直して起動し、モデルを読み込み直す（動いていても止まっていても、
             # 起動に失敗し続けていても、読み込みは 1 回）
             Invoke-Checked 'image-embedder の起動し直し' { docker compose up -d --no-deps --force-recreate image-embedder }
+        }
+
+        if ($restoreVoice) {
+            # 同じ名前のファイルは上書きし、バックアップにないファイル（あとから置いた声など）は消さない
+            Write-Host '[voice] data\voice へ戻します'
+            Copy-FolderContents $voiceModelsDir 'data\voice'
+            # 読み込んだ声はメモリに残るため、起動し直す（次の生成のときに読み込み直す）
+            Invoke-Checked 'voice の起動し直し' { docker compose restart voice }
         }
     }
 

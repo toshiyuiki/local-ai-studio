@@ -23,7 +23,7 @@
 
 ### 構成
 
-1 台の Windows PC の上で、Docker Desktop が 7 つのコンテナ（アプリを動かす箱）を動かす。GPU は使わず CPU だけで動くため、応答や画像の生成には時間がかかる（画像は 1 枚 30 秒〜1 分ほど）。
+1 台の Windows PC の上で、Docker Desktop が 8 つのコンテナ（アプリを動かす箱）を動かす。GPU は使わず CPU だけで動くため、応答や画像の生成には時間がかかる（画像は 1 枚 30 秒〜1 分ほど）。
 
 | コンテナ | 役割 | アドレス |
 |---|---|---|
@@ -34,6 +34,7 @@
 | comfyui | 画像生成・効果音 | http://localhost:8188 （確認用） |
 | image-embedder | 画像検索（画像の特徴とサムネイルを作る） | http://localhost:8100/health （確認用） |
 | forma-runner | 3D モデル（台本を Forma で計算し、GLB・プレビューを作る） | http://localhost:8180/health （確認用） |
+| voice | ボイス（日本語の文章から声を作る。Style-Bert-VITS2） | http://localhost:8190/health （確認用。置いた声の一覧は /voices） |
 
 ### データの置き場所
 
@@ -45,6 +46,7 @@
 | 画像生成モデル・LoRA | `data\comfyui\models\checkpoints`・`loras` | `-IncludeModels` のとき |
 | 効果音のモデル（Stable Audio Open・T5） | `data\comfyui\models\checkpoints`・`text_encoders` | `-IncludeModels` のとき |
 | 画像検索のモデル（CLIP・DINOv2） | `data\image-embedder\hf` | `-IncludeModels` のとき |
+| ボイスのモデル（BERT・声） | `data\voice` | `-IncludeModels` のとき |
 | バックアップ | `backups\` | ー |
 
 ### コマンドの実行のしかた
@@ -83,7 +85,7 @@ cd <プロジェクトのフォルダ>   # プロジェクトのフォルダ（�
    docker compose up -d
    ```
 
-3. 状態を確かめる。6 つすべての `STATUS` が `Up` になっていればよい（db・ollama は `(healthy)` も付く）
+3. 状態を確かめる。8 つすべての `STATUS` が `Up` になっていればよい（db・ollama は `(healthy)` も付く）
 
    ```powershell
    docker compose ps
@@ -94,6 +96,7 @@ cd <プロジェクトのフォルダ>   # プロジェクトのフォルダ（�
 - コンテナは「自動で起動し直す」設定（`restart: unless-stopped`）のため、PC を起動し直しても、Docker Desktop が起動すれば、止める前に動いていたコンテナは自動で起動する。Docker Desktop の設定の「Start Docker Desktop when you sign in to your computer」を有効にしておくと、Windows にサインインしたときに自動で起動する
 - backend は起動のたびに DB の形（マイグレーション）を今のコードに合わせる。起動してから画面が使えるまで、10 秒ほどかかることがある
 - image-embedder は起動のたびに画像検索のモデルを読み込む。使えるようになるまで 30 秒ほどかかる（http://localhost:8100/health が `"status":"ok"` を返せば使える）
+- voice は起動のときにはモデルを読み込まず、起動してから最初の生成のときに読み込む（その 1 本は約 1 分長くかかる）
 
 ### 停止する
 
@@ -108,7 +111,7 @@ docker compose stop
 ### 1 つのコンテナだけを起動し直す
 
 ```powershell
-docker compose restart backend    # backend・frontend・ollama・comfyui・image-embedder・forma-runner・db のどれか
+docker compose restart backend    # backend・frontend・ollama・comfyui・image-embedder・forma-runner・voice・db のどれか
 ```
 
 ### ほかの PC から使う
@@ -117,7 +120,7 @@ docker compose restart backend    # backend・frontend・ollama・comfyui・imag
 
 - **PC の名前（`http://mypc:5173` など）では開けない**（画面のサーバーが「Blocked request」を返す）。IP アドレスを使う
 - Windows のファイアウォールで、ポート 5173 への接続を許可する必要がある場合がある（この手順は試していない）
-- ポート 8000（backend）・8188（ComfyUI）・11434（Ollama）・8100（image-embedder）・8180（forma-runner）・5432（DB）も PC の外へ開いている（開発の確認のため）。ComfyUI・Ollama・image-embedder・forma-runner にはログインがないので、社内のネットワークの外からは届かないようにしておく（「10.」）
+- ポート 8000（backend）・8188（ComfyUI）・11434（Ollama）・8100（image-embedder）・8180（forma-runner）・8190（voice）・5432（DB）も PC の外へ開いている（開発の確認のため）。ComfyUI・Ollama・image-embedder・forma-runner・voice にはログインがないので、社内のネットワークの外からは届かないようにしておく（「10.」）
 
 ---
 
@@ -191,7 +194,7 @@ print("updated: " + login_id)
 - 利用者はプロジェクトを選んでから機能を使う。使えるのは、**参加しているプロジェクトで、有効にした機能・許可したモデル・割り当てたナレッジだけ**
 - 管理者も、AI 機能は参加しているプロジェクトでしか使えない。使うときは自分をメンバーに追加する
 - ユーザーとプロジェクトは削除できない。ユーザーは「無効」、プロジェクトは「アーカイブ」にする（データは残り、戻せる）
-- チャットの履歴・生成した画像・3D モデル・効果音は本人しか見られない（管理者も見られない）
+- チャットの履歴・生成した画像・3D モデル・効果音・ボイスは本人しか見られない（管理者も見られない）
 
 ### 利用者を追加する
 
@@ -210,7 +213,7 @@ print("updated: " + login_id)
 
 ### プロジェクトを作る・設定する
 
-1. 「プロジェクト」→「プロジェクトを追加」で、名称・説明・有効な機能（チャット・画像生成・RAG・画像検索・3D モデル・効果音）を入れる。作ると詳細の画面に移る
+1. 「プロジェクト」→「プロジェクトを追加」で、名称・説明・有効な機能（チャット・画像生成・RAG・画像検索・3D モデル・効果音・ボイス）を入れる。作ると詳細の画面に移る
 2. 詳細の画面で、次を設定し、区画ごとに「保存する」を押す
    - 基本の情報（名称・説明・有効な機能）
    - 利用できる LLM（チャット・RAG で使う）
@@ -221,7 +224,7 @@ print("updated: " + login_id)
 3. 機能を使わなくなったら、詳細の画面の「アーカイブする」。メンバーは使えなくなるが、データは残り、「アーカイブを解除する」で戻せる
 
 - 機能を有効にしても、LLM・モデルを 1 つも許可していなければ、メンバーは使えない（画面に案内が出る）
-- 3D モデル・効果音は、許可するモデルがない。「有効な機能」で「3D モデル」「効果音」を選べば、メンバーはすぐに使える
+- 3D モデル・効果音・ボイスは、許可するモデルがない。「有効な機能」で「3D モデル」「効果音」「ボイス」を選べば、メンバーはすぐに使える（ボイスの声は、`data\voice` に置いたものを全員が選べる。「5.」）
 
 ### 3D モデルの使いかた（利用者に伝えること）
 
@@ -282,6 +285,45 @@ print("updated: " + login_id)
 | 「失敗しました：生成が中断されました」 | 生成中に backend が起動し直した。作り直す |
 | 思った音にならない | 英語で、音の元・場所・様子を具体的に書く（例：`footsteps walking on gravel, slow`）。「除きたい音」に入らないでほしい音を書く。シードを空にして何度か作る |
 
+### ボイスの使いかた（利用者に伝えること）
+
+ボイスは、**日本語の文章**を声で読み上げた音を作る（Style-Bert-VITS2）。英字は日本語の読みで読まれる（API・URL・Docker などは読める）。
+
+1. 左のメニューの「ボイス」を開き、「文章」に読ませたい文を書く（300 文字まで。右下に文字数が出る）。改行すると、行ごとに読み、間に短い無音が入る
+2. 「声」（最初は `jvnv-F1-jp`（女性）と `jvnv-M1-jp`（男性））と「スタイル」（Neutral・Happy・Sad・Angry など）を選ぶ。声を変えると、その声にないスタイルは Neutral に戻る
+3. 必要なら「速さ」（0.5〜2.0。大きいほど速い）、「スタイルの強さ」（0.0〜10.0。大きすぎると声が崩れる）、「声の高さ」（0.7〜1.3）を変え（どれも最初は 1.0、小数第 1 位まで）、「生成する」を押す
+4. 下の「生成の一覧」に「待ち（前に N 件）」「生成中（○秒）」と出て、終わると「完了」と音の長さが出る。その場で再生でき、「ダウンロード」で FLAC のファイル（`voice-{番号}.flac`）にできる
+5. 少し変えて作り直すときは「同じ設定で入力」で文章と設定を入力欄に戻し、直して「生成する」
+
+かかる時間の目安（速さ 1.0。ほかの生成を待つ時間は含まない）：
+
+| 文章 | 時間 |
+|---|---|
+| 短い文（数十文字まで） | 約 10 秒 |
+| 長い文 | 読み上げの長さとほぼ同じ（150 文字で約 30 秒） |
+
+- voice を起動してから最初の 1 本は、モデルの読み込みで約 1 分長くかかる
+- 声の高さを 1.0 以外にすると、数秒長くなる。速さを小さくすると、音も時間も長くなる（0.5 で約 2 倍）
+- 生成は全員で 1 件ずつ順に行う。画像生成・効果音とは別の順番で、別のコンテナ（voice）で作るので、画像生成・効果音が混んでいても待たない
+- 1 人が待ち・生成中にできるのは、すべてのプロジェクトを通して 3 件まで（画像生成・効果音とは別に数える）
+- 待ち・生成中の生成は「取り消す」で止められる。ただし生成中のものは voice の中では最後まで作られる（結果は捨てる）ので、すぐ次の生成が始まるわけではない。いらない生成は「削除」で消す
+- 作った声は本人しか見られない（管理者も見られない）
+- ライセンス：Style-Bert-VITS2 は AGPL-3.0、BERT と声のモデル（jvnv）は CC BY-SA 4.0。作った声を使うときも、声のモデルのライセンスに従う。画面の一番下と README の「使っているモデルとライセンス」に説明とリンクがある
+- 読み上げた文章は、voice のログ（`docker compose logs voice`）にも出る（使っているライブラリが出す）。ログを人に渡すときは気をつける
+
+うまくいかないとき：
+
+| 画面の表示 | すること |
+|---|---|
+| 「声の一覧を読み込めませんでした（503）」・「ボイスのサービスに接続できません」 | voice が止まっている（「9.」）。起動し直してから「再読み込み」 |
+| 「声のモデルがありません…」 | `data\voice\voices` に声がない（「5.」の「ボイスの声（voice）」） |
+| 「声「○○」が見つかりません」・「声「○○」にスタイル「○○」がありません」 | 声のフォルダが消えた・名前が変わった。声の一覧が読み直されるので、ある声・スタイルを選び直す |
+| 「失敗しました：ボイスの BERT のモデルがありません」 | `data\voice\bert` がない。`scripts\setup-models.ps1` を実行する |
+| 「失敗しました：時間内に生成が終わりませんでした」 | 10 分たっても終わらなかった。メモリ不足のおそれ（「9.」）。文章を短くして作り直す |
+| 「失敗しました：声を生成できませんでした」 | voice のログ（`docker compose logs --tail 100 voice`）を見る。作り直して同じなら、文章・設定を変える |
+| 「失敗しました：生成が中断されました」 | 生成中に backend が起動し直した。作り直す |
+| 読み方がおかしい | 読みを指定することはできない。ひらがな・カタカナで書き直す |
+
 ---
 
 ## 5. モデル・LoRA の追加と、プロジェクトへの許可
@@ -292,14 +334,14 @@ print("updated: " + login_id)
 
 ### LLM（Ollama）
 
-最初から使うモデル（LLM の `qwen2.5:0.5b`・`gemma3:270m`、埋め込み用の `granite-embedding:278m`、画像生成の SD1.5 と LCM-LoRA、画像検索の CLIP・DINOv2、効果音の Stable Audio Open 1.0 と T5-base）は、次のコマンドでまとめて入れられる（インターネットへの接続が要る。合わせて約 10GB）。
+最初から使うモデル（LLM の `qwen2.5:0.5b`・`gemma3:270m`、埋め込み用の `granite-embedding:278m`、画像生成の SD1.5 と LCM-LoRA、画像検索の CLIP・DINOv2、効果音の Stable Audio Open 1.0 と T5-base、ボイスの BERT と声 jvnv-F1-jp・jvnv-M1-jp）は、次のコマンドでまとめて入れられる（インターネットへの接続が要る。合わせて約 12GB）。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup-models.ps1
 ```
 
 - ComfyUI と画像検索のファイルは、すでにあればダウンロードしない。Ollama のモデルは毎回 Ollama のサイトに問い合わせる（入っていて新しければ、ほぼ時間はかからない）
-- 画像検索のモデル（約 950MB）と効果音のモデル（約 5.7GB）は Hugging Face から取る。ダウンロードが遅いことがある（2026-11〜12 の時点で毎秒 200KB ほどのときがあり、効果音のモデルは数時間かかることがある）
+- 画像検索のモデル（約 950MB）・効果音のモデル（約 5.7GB）・ボイスのモデル（約 1.7GB）は Hugging Face から取る。ダウンロードが遅いことがある（2026-11〜12 の時点で毎秒 200KB ほどのときがあり、効果音のモデルは数時間かかることがある）
 
 ほかのモデルを追加・削除する（モデルの名前は Ollama のサイト https://ollama.com/library で調べる）：
 
@@ -343,6 +385,27 @@ docker compose exec ollama ollama rm llama3.2:1b       # 削除する（例）
 - **ファイルを消さない・名前を変えない**。ないと、効果音の生成が「効果音のモデル「○○」が ComfyUI にありません」で失敗する。ファイル名を変えるときは `.env` の `SOUND_MODEL`・`SOUND_TEXT_ENCODER` も合わせ、`docker compose up -d backend` を実行する
 - 効果音のモデルを読み込むと、ComfyUI はメモリを約 6GB（最大 約 9GB）使う。画像生成と交互に使うと最大 約 13GB になり、ほかのコンテナと合わせてメモリが足りなくなることがある（`01_architecture.md` の「メモリ不足のおそれ」）
 - Stability AI Community License のモデル。会社の業務で使うときの決まりは、効果音の画面と README の説明を見る
+
+### ボイスの声（voice）
+
+ボイスは、BERT（`ku-nlp/deberta-v2-large-japanese-char-wwm`）と声のモデルを `data\voice` に置いて使う。`setup-models.ps1` で BERT と声 2 つ（`jvnv-F1-jp`・`jvnv-M1-jp`）が入る。管理画面での許可はなく、置いた声はボイスが有効なプロジェクトの全員が選べる。
+
+```
+data\voice\
+├── bert\                  # BERT（消さない）
+└── voices\
+    ├── jvnv-F1-jp\        # フォルダの名前が声の名前になる
+    │   ├── config.json
+    │   ├── jvnv-F1-jp_e160_s14000.safetensors
+    │   └── style_vectors.npy
+    └── jvnv-M1-jp\
+```
+
+- 声を足すときは、Style-Bert-VITS2 の声のモデル（`config.json`・`style_vectors.npy`・`.safetensors` 1 つ）を `voices\` の下のフォルダに入れる。フォルダの名前（英数字・`.`・`_`・`-`。100 文字まで）が声の名前になる。voice を起動し直さなくても、画面を開き直すと一覧に出る（3 つがそろっていないフォルダは出ない）
+- 声のファイルを置き換えたとき・消したときは `docker compose restart voice`（読み込んだ声はメモリに残るため）
+- 話者が複数いる声のモデルでは、最初の話者だけを使う。スタイルは声のモデルの `config.json` にあるものが選べる
+- 足した声は `setup-models.ps1` では入れ直せない。入手元（URL）とライセンスを記録しておく（「10.」）。**声のモデルのライセンスに従う**（他人の声で学習したものなどは、使ってよいかを確かめる）
+- メモリ：BERT と声 2 つを読み込むと約 2.2GB。生成中は最大 約 4.6GB 使い、そのあとも 3〜4GB 残る。メモリが足りないときは `docker compose restart voice` で空く（次の生成でまた読み込む）
 
 ### 画像検索のモデル（image-embedder）
 
@@ -434,7 +497,7 @@ docker compose exec ollama ollama rm llama3.2:1b       # 削除する（例）
 # DB と .env（数秒で終わる）。backups\<日時>\ にできる
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
 
-# モデルのファイルも含める（約 10GB、数分。モデルの追加・削除の前後に）。backups\models\<日時>\ にできる
+# モデルのファイルも含める（約 12GB、数分。モデルの追加・削除の前後に）。backups\models\<日時>\ にできる
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1 -IncludeModels -Destination backups\models -Keep 3
 ```
 
@@ -503,7 +566,8 @@ Register-ScheduledTask -TaskName 'LocalAIStudio-Backup' -Action $action -Trigger
 4. 1 分ほど待ってから、ログインできることを確かめる。できなければ backend のログを見る（`docker compose logs --tail 50 backend`）
 
 - `backups\<日時>\info.txt` に、取ったときのコードの版（Git のコミット）が書いてある。今のコードより新しい版のバックアップを戻すと backend が起動しないので、コードをその版に合わせる
-- `-IncludeModels` で戻しても、バックアップのあとに足したモデルは消えない（いらなければ「5.」の手順で消す）
+- `-IncludeModels` で戻しても、バックアップのあとに足したモデル・声は消えない（いらなければ「5.」の手順で消す）。ボイスの声を戻したときは、スクリプトが voice を起動し直す
+- フェーズ11（ボイス）より前に取ったモデルを含むバックアップには、ボイスのモデルがない。`-IncludeModels` で戻すと「voice-models がないため、voice のモデルは戻しません」と出て、ほかのモデルは戻る（ボイスのモデルは `scripts\setup-models.ps1` で入れる）
 - モデルを含むバックアップは DB も含むので、DB も一緒にそのときの状態に戻る。DB は新しい毎日のバックアップから戻したいときは、モデルを含むバックアップを先に戻し、そのあと毎日のバックアップを `-IncludeModels` なしで戻す
 - `.env` はスクリプトでは戻らない。PC を作り直したときなどは、バックアップのフォルダの `.env` をプロジェクトのフォルダへ手で写す。`.env` を変えたあとは `docker compose up -d` で反映する（`docker compose restart` では反映されない）
 
@@ -540,8 +604,11 @@ docker stats --no-stream                  # コンテナごとの CPU・メモ�
 | 効果音が「ComfyUI に接続できません」で失敗する | 画像生成と同じく `docker compose restart comfyui`。失敗した生成は「同じ設定で入力」から作り直す |
 | 効果音の生成が「待ち（前に N 件）」「待ち（次に始まります）」のまま進まない | 効果音も全員で 1 件ずつ順に処理する（1 件 約 70 秒〜2 分半、最初の 1 本はさらに 2 分ほど。「4.」の目安）。画像生成とは別の順番で、ComfyUI が画像と効果音を順に処理するため、画像生成が混んでいると遅くなる。進まないときは `docker compose restart backend`（生成中だったものは「生成が中断されました」になる） |
 | 効果音が「効果音のモデル「○○」が ComfyUI にありません」で失敗する | ファイルが消えた・名前が変わった。「5.」の「効果音のモデル」のフォルダと `.env` の `SOUND_MODEL`・`SOUND_TEXT_ENCODER` を確かめる。消えていれば `scripts\setup-models.ps1` を実行する |
+| ボイスで「声の一覧を読み込めませんでした（503）」・生成が「ボイスのサービスに接続できません」で失敗する | `docker compose ps` で voice を見る。`docker compose restart voice`（http://localhost:8190/health が開けば起動している）。失敗した生成は「同じ設定で入力」から作り直す。voice が動いていなくても、ボイス以外の機能は使える |
+| ボイスの生成が「待ち（前に N 件）」のまま進まない | ボイスも全員で 1 件ずつ順に処理する（1 件 約 10 秒〜1 分、最初の 1 本はさらに約 1 分）。取り消した生成も voice の中では最後まで作るので、その分待つ。進まないときは `docker compose restart backend`（生成中だったものは「生成が中断されました」になる） |
+| ボイスが「BERT のモデルがありません」「声「○○」が見つかりません」で失敗する | `data\voice\bert`・`data\voice\voices\<声>` のファイルを確かめる（「5.」の「ボイスの声」）。消えていれば `scripts\setup-models.ps1` を実行する |
 | 文書が「エラー」になる | 理由を見る。「Ollama に接続できません」なら ollama を起動し直し、「埋め込みモデル…が Ollama にありません」なら `scripts\setup-models.ps1` を実行してから「やり直す」 |
-| PC 全体が重い、コンテナが勝手に止まる、生成が途中で失敗する | メモリ不足のおそれ。`docker stats --no-stream` を見る。Docker に約 16GB の環境では、複数の機能を同時に使うと足りなくなることがある（ComfyUI は画像生成モデルの読み込みで約 8GB 使う。機能ごとの量は `docs/specs/01_architecture.md` の「メモリ不足のおそれ」）。モデルは使い終わってもメモリに残るので、メモリを多く使っているコンテナを `docker compose restart <サービス名>` で起動し直すと空く。重い機能は同時に使わないよう利用者に伝える。Docker Desktop の設定（Resources）で割り当てたメモリを確かめ、使わないモデルを減らす |
+| PC 全体が重い、コンテナが勝手に止まる、生成が途中で失敗する | メモリ不足のおそれ。`docker stats --no-stream` を見る。Docker に約 16GB の環境では、複数の機能を同時に使うと足りなくなることがある（ComfyUI は画像生成モデルの読み込みで約 8GB、voice は生成中に最大 約 4.6GB 使う。機能ごとの量は `docs/specs/01_architecture.md` の「メモリ不足のおそれ」）。モデルは使い終わってもメモリに残るので、メモリを多く使っているコンテナを `docker compose restart <サービス名>` で起動し直すと空く。重い機能は同時に使わないよう利用者に伝える。Docker Desktop の設定（Resources）で割り当てたメモリを確かめ、使わないモデルを減らす |
 | ディスクが足りない | `docker system df` で Docker の使用量を見る。`backups\` の古いバックアップ・`data\comfyui\output\`（ComfyUI の画面で試した画像。アプリは使わない）を消す。使わないモデルを消す（「5.」） |
 | DB の中身がおかしい（誤操作で消した、など） | 「8.」の復元。戻すとバックアップのあとの変更はなくなるので、影響を利用者に伝えてから行う |
 
@@ -611,5 +678,7 @@ PC の外へ写す手順（週に 1 回）：
 | 「8.」の別の DB への復元と削除 | `restore.ps1 -Database` で戻り、行数が出た。`dropdb` で消えた |
 | 「2.」のほかの PC からのアドレス | 画面のサーバーは、IP アドレスの形のアドレスでは画面を返し、PC の名前では「Blocked request」（403）を返した（この PC の上で、アドレスを変えて確かめた。ほかの PC からは試していない） |
 | 「9.」の確認のコマンド | `docker compose ps`・`logs`・`docker stats --no-stream`・`docker system df` が動いた |
+
+2026-12-06 に、フェーズ11（ボイス）の追加で、`-IncludeModels` のバックアップ・復元で `data\voice` が写り、戻ることを試した（`docs/specs/07_backup.md` の「7.」）。「5.」の声を足す手順（jvnv 以外の声）は試していない。
 
 試していないもの：ほかの PC からの実際の接続とファイアウォールの設定、モデルの `ollama pull`・`ollama rm`（Ollama の通常の使い方）、PC を作り直したときの手順。復元とバックアップのスクリプトそのものは `docs/specs/07_backup.md` の「6.」で試している。
