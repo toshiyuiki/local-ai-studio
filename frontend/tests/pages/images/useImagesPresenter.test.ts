@@ -593,3 +593,120 @@ describe('useImagesPresenter', () => {
     });
   });
 });
+
+/** 結果をあとで返す送信 */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {};
+  let reject: (error: unknown) => void = () => {};
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+// 送っている途中に、ほかのプロジェクトへ切り替えたときの動き（14_screen_image.md の「実装で決めた点」）。
+// 画面は作り直されないため、前のプロジェクトの送信の結果を、移った先の画面に出さない。取り直しは送ったプロジェクトで行う
+describe('useImagesPresenter（送っている途中の切り替え）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(fetchImageGenerations).mockResolvedValue([]);
+    withProject();
+  });
+
+  /** プロジェクト 2 へ切り替え、一覧を読み込むまで待つ */
+  async function switchToProject2(rendered: Awaited<ReturnType<typeof renderLoaded>>) {
+    withProject({ id: 2 });
+    rendered.rerender();
+    await waitFor(() => expect(fetchImageGenerations).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(rendered.result.current.viewProps.list.status).toBeNull());
+  }
+
+  it('生成の送信の途中に切り替えたら、移った先では押せる。成功したら送ったプロジェクトの一覧を取り直す', async () => {
+    const create = deferred<ReturnType<typeof queuedGeneration>>();
+    vi.mocked(createImageGeneration).mockReturnValue(create.promise);
+    const rendered = await renderLoaded();
+    const { result, invalidate } = rendered;
+    typeAndSubmit(result);
+    await waitFor(() => expect(form(result).submitting).toBe(true));
+
+    await switchToProject2(rendered);
+    expect(form(result).submitting).toBe(false);
+
+    await act(async () => create.resolve(queuedGeneration()));
+
+    expect(invalidatedKeys(invalidate)).toContainEqual(imageQueryKeys.generations(1));
+    expect(invalidatedKeys(invalidate)).not.toContainEqual(imageQueryKeys.generations(2));
+    expect(form(result).submitting).toBe(false);
+  });
+
+  it('生成の送信の途中に切り替えたら、失敗しても移った先にエラーを出さない（403 は送ったプロジェクトの情報を取り直す）', async () => {
+    const create = deferred<ReturnType<typeof queuedGeneration>>();
+    vi.mocked(createImageGeneration).mockReturnValue(create.promise);
+    const rendered = await renderLoaded();
+    const { result, invalidate } = rendered;
+    typeAndSubmit(result);
+    await waitFor(() => expect(form(result).submitting).toBe(true));
+    await switchToProject2(rendered);
+
+    await act(async () =>
+      create.reject(new ApiError(403, 'x', { detail: 'この機能はこのプロジェクトでは使えません' })),
+    );
+
+    expect(form(result).sendError).toBeNull();
+    expect(invalidatedKeys(invalidate)).toContainEqual(projectQueryKeys.detail(1));
+    expect(invalidatedKeys(invalidate)).not.toContainEqual(projectQueryKeys.detail(2));
+  });
+
+  it('取り消しの途中に切り替えたら、移った先のボタンを押せなくしない。失敗しても移った先にエラーを出さない', async () => {
+    vi.mocked(fetchImageGenerations).mockResolvedValue([runningGeneration()]);
+    const cancel = deferred<ReturnType<typeof imageGeneration>>();
+    vi.mocked(cancelImageGeneration).mockReturnValue(cancel.promise);
+    const rendered = await renderLoaded();
+    const { result, invalidate } = rendered;
+    act(() => result.current.viewProps.list.onCancel(30));
+    await waitFor(() => expect(result.current.viewProps.list.busyId).toBe(30));
+
+    await switchToProject2(rendered);
+    expect(result.current.viewProps.list.busyId).toBeNull();
+
+    await act(async () =>
+      cancel.reject(new ApiError(409, 'x', { detail: '待ち・生成中の生成だけ取り消せます' })),
+    );
+
+    expect(result.current.viewProps.list.message).toBeNull();
+    expect(invalidatedKeys(invalidate)).toContainEqual(imageQueryKeys.generations(1));
+    expect(invalidatedKeys(invalidate)).not.toContainEqual(imageQueryKeys.generations(2));
+  });
+
+  it('削除の途中に切り替えたら、移った先の画面を動かさない。送ったプロジェクトの一覧を取り直す', async () => {
+    vi.mocked(fetchImageGenerations).mockResolvedValue([imageGeneration()]);
+    const remove = deferred<void>();
+    vi.mocked(deleteImageGeneration).mockReturnValue(remove.promise);
+    const rendered = await renderLoaded();
+    const { result, invalidate } = rendered;
+    act(() => result.current.viewProps.list.onDelete(30));
+    act(() => result.current.viewProps.list.confirm?.onConfirm());
+    await waitFor(() => expect(result.current.viewProps.list.busyId).toBe(30));
+
+    await switchToProject2(rendered);
+    expect(result.current.viewProps.list.busyId).toBeNull();
+    expect(result.current.viewProps.list.confirm).toBeNull();
+
+    // 移った先で削除の確認を開いても、前の送信の終わりで閉じない
+    act(() => result.current.viewProps.list.onDelete(30));
+    expect(result.current.viewProps.list.confirm?.busy).toBe(false);
+    await act(async () =>
+      remove.reject(
+        new ApiError(409, 'x', {
+          detail: '生成中は削除できません。取り消してから削除してください',
+        }),
+      ),
+    );
+
+    expect(result.current.viewProps.list.confirm).not.toBeNull();
+    expect(result.current.viewProps.list.message).toBeNull();
+    expect(invalidatedKeys(invalidate)).toContainEqual(imageQueryKeys.generations(1));
+    expect(invalidatedKeys(invalidate)).not.toContainEqual(imageQueryKeys.generations(2));
+  });
+});

@@ -72,6 +72,17 @@ function refreshProject(queryClient: QueryClient, projectId: number) {
   void queryClient.invalidateQueries({ queryKey: projectQueryKeys.detail(projectId) });
 }
 
+/** 生成の一覧を取り直す */
+function refreshGenerationsOf(queryClient: QueryClient, projectId: number) {
+  return queryClient.invalidateQueries({ queryKey: soundQueryKeys.generations(projectId) });
+}
+
+/** 生成の作成で送る値（送ったときのプロジェクトの ID を入れる） */
+type CreateVariables = { projectId: number; request: SoundGenerationCreateRequest };
+
+/** 取り消し・削除で送る値（送ったときのプロジェクトの ID を入れる） */
+type GenerationVariables = { projectId: number; id: number };
+
 export type SoundPresenter = {
   /** 効果音が無効なプロジェクトのときの表示。有効なら null */
   disabledViewProps: ProjectFeatureViewProps | null;
@@ -126,60 +137,99 @@ export function useSoundPresenter(): SoundPresenter {
   // 生成中の生成がある間、経過時間を 1 秒ごとに数え直す
   const now = useElapsedNow(generationsQuery.data);
 
-  /** 生成の一覧を取り直す */
-  function refreshGenerations() {
-    return queryClient.invalidateQueries({ queryKey: soundQueryKeys.generations(projectId) });
-  }
-
+  // 送信の API は、送ったときのプロジェクトの ID を変数に入れて送る（3D モデルの画面と同じ作り。14_screen_image.md）。
+  // useMutation に渡した設定は、送っている途中でも描き直しのたびに新しいものに置き換わるため、ここには取り直し
+  // （送ったプロジェクトの ID を使う。画面から外れても行う）だけを置く。エラーの表示などは
+  // mutate の呼び出しごとの callback に置く（画面から外れていれば動かない。プロジェクトを切り替えたら下の reset で外す）
   const createMutation = useMutation({
-    mutationFn: (request: SoundGenerationCreateRequest) =>
-      createSoundGeneration(projectId, request),
-    onSuccess: async () => {
-      // 入力はそのまま残す（少し変えて続けて生成できるように）
-      await refreshGenerations();
-    },
-    onError: (error) => {
-      const action = toCreateErrorAction(error);
-      patchUi({ sendError: action.message });
-      if (action.refetchProject) refreshProject(queryClient, projectId);
+    mutationFn: ({ projectId: sentProjectId, request }: CreateVariables) =>
+      createSoundGeneration(sentProjectId, request),
+    // 入力はそのまま残す（少し変えて続けて生成できるように）
+    onSuccess: (_, { projectId: sentProjectId }) =>
+      refreshGenerationsOf(queryClient, sentProjectId),
+    onError: (error, { projectId: sentProjectId }) => {
+      // 403（効果音が無効になった）は、送ったプロジェクトの情報を取り直す
+      if (toCreateErrorAction(error).refetchProject) refreshProject(queryClient, sentProjectId);
     },
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (generationId: number) => cancelSoundGeneration(projectId, generationId),
-    onSuccess: async () => {
-      await refreshGenerations();
-    },
-    onError: (error) => {
-      // 409（すでに終わっていた）などは、API のメッセージを出し、今の一覧を取り直す
-      patchUi({ listMessage: toOperationErrorMessage(error, '取り消し') });
-      void refreshGenerations();
+    mutationFn: ({ projectId: sentProjectId, id }: GenerationVariables) =>
+      cancelSoundGeneration(sentProjectId, id),
+    onSuccess: (_, { projectId: sentProjectId }) =>
+      refreshGenerationsOf(queryClient, sentProjectId),
+    // 409（すでに終わっていた）などは、今の一覧を取り直す（文言は呼び出しごとの callback で出す）
+    onError: (_, { projectId: sentProjectId }) => {
+      void refreshGenerationsOf(queryClient, sentProjectId);
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (generationId: number) => deleteSoundGeneration(projectId, generationId),
-    onSuccess: async () => {
-      await refreshGenerations();
+    mutationFn: ({ projectId: sentProjectId, id }: GenerationVariables) =>
+      deleteSoundGeneration(sentProjectId, id),
+    onSuccess: (_, { projectId: sentProjectId }) =>
+      refreshGenerationsOf(queryClient, sentProjectId),
+    onError: (_, { projectId: sentProjectId }) => {
+      void refreshGenerationsOf(queryClient, sentProjectId);
     },
-    onError: (error) => {
-      patchUi({ listMessage: toOperationErrorMessage(error, '削除') });
-      void refreshGenerations();
-    },
-    onSettled: () => patchUi({ deleting: null }),
   });
+
+  // ほかのプロジェクトへ移ったら（画面は作り直されない）、前のプロジェクトで送っている途中の送信から、この画面を外す。
+  // 外した送信の呼び出しごとの callback（エラーの表示など）は動かない。取り直しは送ったプロジェクトの ID で行う
+  const { reset: resetCreate } = createMutation;
+  const { reset: resetCancel } = cancelMutation;
+  const { reset: resetDelete } = deleteMutation;
+  useEffect(() => {
+    return () => {
+      resetCreate();
+      resetCancel();
+      resetDelete();
+    };
+  }, [projectId, resetCreate, resetCancel, resetDelete]);
+
+  // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す（切り替えた先では押せる。
+  // 切り替えてから上の reset が動くまでの 1 回の描画でも出さないため）
+  const creating = createMutation.isPending && createMutation.variables?.projectId === projectId;
+  const canceling = cancelMutation.isPending && cancelMutation.variables?.projectId === projectId;
+  const deletingNow = deleteMutation.isPending && deleteMutation.variables?.projectId === projectId;
 
   const check = checkSoundForm(form);
   const errors = ui.showErrors ? check.errors : NO_ERRORS;
 
   function submit() {
-    if (createMutation.isPending) return;
+    if (creating) return;
     if (check.request === null) {
       patchUi({ showErrors: true });
       return;
     }
     patchUi({ showErrors: true, sendError: null });
-    createMutation.mutate(check.request);
+    createMutation.mutate(
+      { projectId, request: check.request },
+      { onError: (error) => patchUi({ sendError: toCreateErrorAction(error).message }) },
+    );
+  }
+
+  function cancel(id: number) {
+    if (canceling) return;
+    patchUi({ listMessage: null });
+    cancelMutation.mutate(
+      { projectId, id },
+      {
+        // 409（すでに終わっていた）などは、API のメッセージを出す
+        onError: (error) => patchUi({ listMessage: toOperationErrorMessage(error, '取り消し') }),
+      },
+    );
+  }
+
+  function confirmDelete(id: number) {
+    if (deletingNow) return;
+    deleteMutation.mutate(
+      { projectId, id },
+      {
+        onError: (error) => patchUi({ listMessage: toOperationErrorMessage(error, '削除') }),
+        onSettled: () => patchUi({ deleting: null }),
+      },
+    );
   }
 
   function reuse(generationId: number) {
@@ -201,10 +251,10 @@ export function useSoundPresenter(): SoundPresenter {
     return null;
   }
 
-  const busyId = cancelMutation.isPending
-    ? (cancelMutation.variables ?? null)
-    : deleteMutation.isPending
-      ? (deleteMutation.variables ?? null)
+  const busyId = canceling
+    ? (cancelMutation.variables?.id ?? null)
+    : deletingNow
+      ? (deleteMutation.variables?.id ?? null)
       : null;
   const deleting = ui.deleting;
   const title = featureInfo('sound').label;
@@ -225,7 +275,7 @@ export function useSoundPresenter(): SoundPresenter {
         secondsRange: SECONDS_RANGE,
         stepsRange: STEPS_RANGE,
         hint: SETTINGS_HINT,
-        submitting: createMutation.isPending,
+        submitting: creating,
         scrollRequest: ui.scrollRequest,
         onFieldChange: (field, value) => patchForm({ [field]: value }),
         // 例は今の入力を置き換える
@@ -239,11 +289,7 @@ export function useSoundPresenter(): SoundPresenter {
         busyId,
         emptyMessage: EMPTY_GENERATIONS_MESSAGE,
         onReload: () => void generationsQuery.refetch(),
-        onCancel: (id) => {
-          if (cancelMutation.isPending) return;
-          patchUi({ listMessage: null });
-          cancelMutation.mutate(id);
-        },
+        onCancel: cancel,
         onReuse: reuse,
         onDelete: (id) => {
           const generation = generations.find((g) => g.id === id);
@@ -256,12 +302,10 @@ export function useSoundPresenter(): SoundPresenter {
               message: DELETE_CONFIRM_MESSAGE,
               confirmLabel: '削除する',
               danger: true,
-              busy: deleteMutation.isPending,
-              onConfirm: () => {
-                if (!deleteMutation.isPending) deleteMutation.mutate(deleting.id);
-              },
+              busy: deletingNow,
+              onConfirm: () => confirmDelete(deleting.id),
               onCancel: () => {
-                if (!deleteMutation.isPending) patchUi({ deleting: null });
+                if (!deletingNow) patchUi({ deleting: null });
               },
             }
           : null,
