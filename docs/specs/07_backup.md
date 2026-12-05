@@ -1,6 +1,6 @@
 # 07. バックアップと復元
 
-> ステータス：決定（2026-11-21。2026-11-25 にフェーズ7の image-embedder のモデルを追加）
+> ステータス：決定（2026-11-21。2026-11-25 にフェーズ7の image-embedder のモデルを、2026-12-06 にフェーズ11の voice のモデルを追加）
 
 フェーズ6（社内展開）で作る、バックアップと復元の仕様。スクリプトは `scripts/backup.ps1`・`scripts/restore.ps1`。
 運用手順書（`docs/operations.md`）からは、この仕様書を参照する。日々の手順（タスク スケジューラへの登録、PC の外への写し方）は運用手順書に書く。
@@ -9,7 +9,7 @@
 
 | 項目 | 決定 | 理由 |
 |---|---|---|
-| 対象 | 毎回：DB（`studio`）と `.env`。`-IncludeModels` を付けたときだけ、Ollama・ComfyUI・image-embedder（フェーズ7）のモデルのファイルも写す | DB は約 10MB で、生成画像（bytea）も含めて業務データがすべて入っている。モデルは合わせて約 10GB（フェーズ10で効果音のモデル 約 5.7GB が加わった。それまでは約 4.3GB）あり、`scripts/setup-models.ps1` でダウンロードし直せる |
+| 対象 | 毎回：DB（`studio`）と `.env`。`-IncludeModels` を付けたときだけ、Ollama・ComfyUI・image-embedder（フェーズ7）・voice（フェーズ11）のモデルのファイルも写す | DB は約 10MB で、生成画像（bytea）も含めて業務データがすべて入っている。モデルは合わせて約 12GB（フェーズ10で効果音のモデル 約 5.7GB、フェーズ11でボイスのモデル 約 1.8GB が加わった。それまでは約 4.3GB）あり、`scripts/setup-models.ps1` でダウンロードし直せる |
 | 対象にしないもの | テスト用 DB（`studio_test`）、`data/comfyui/output`・`input`（ComfyUI の画面で試した画像だけで、アプリは使わない。`23_api_image.md` の「1.」）、Docker のイメージ（ビルドし直せる） | 失っても困らない、または作り直せるため |
 | 取る時機 | スクリプトには自動で取る仕組みを入れない（手で実行するか、Windows のタスク スケジューラから実行する）。運用では「1-2.」のとおり、毎日タスク スケジューラで取る | スクリプトを単純にするため。いつ取るかは運用で決める |
 | 保存先・世代 | プロジェクトの `backups/`（Git に含めない）に、日時の名前のフォルダで保存する。古いものから消して 7 世代を残す。保存先と数は引数で変えられる | 同じ PC で手軽に戻せるようにするため。PC の外へ写すのは運用で行う（「1-2.」） |
@@ -26,7 +26,7 @@
 | 項目 | 決定 | 理由 |
 |---|---|---|
 | DB と `.env` | 毎日、タスク スケジューラで `backup.ps1` を実行する（`backups/` に 7 世代） | 業務データは DB だけにあり、小さく数秒で取れるため |
-| モデルを含むバックアップ | モデルの追加・削除の前後に、手で `backup.ps1 -IncludeModels -Destination backups\models -Keep 3` を実行する | 約 10GB と大きく、変わるのはモデルを足し引きしたときだけのため。`backups/` に取ると毎日の分に押し出されて約 1 週間で消えるので、別のフォルダに取る（世代の整理は保存先の直下の日時の名前のフォルダだけを見るので、`backups/models` は毎日の分では消えない） |
+| モデルを含むバックアップ | モデルの追加・削除の前後に、手で `backup.ps1 -IncludeModels -Destination backups\models -Keep 3` を実行する | 約 12GB と大きく、変わるのはモデルを足し引きしたときだけのため。`backups/` に取ると毎日の分に押し出されて約 1 週間で消えるので、別のフォルダに取る（世代の整理は保存先の直下の日時の名前のフォルダだけを見るので、`backups/models` は毎日の分では消えない） |
 | PC の外へ写す | 週に 1 回、`backups/` の最新のフォルダを外付けディスクや社内のファイルサーバーへ手で写す。モデルを含むものは、モデルを変えたときに写す | PC の故障に備えるため。中に `.env` とパスワードのハッシュがあるので、写し先は運用の担当者だけが読めるようにする |
 | 復元の前のバックアップ | `backup.ps1 -Keep 8` で取る | 7 世代がそろっているとき、`-Keep` なしでは、いちばん古いもの（戻したいもの）が消えるため |
 | 復元できるかの確認 | 月に 1 回、別の DB に戻して行数を見る | |
@@ -43,6 +43,7 @@
 | `comfyui-models/` | `data/comfyui/models` の写し（`checkpoints/`・`loras/`） | `-IncludeModels` のとき |
 | `ollama-models.tar` | Ollama のコンテナの `/root/.ollama/models` を tar にまとめたもの（シンボリックリンクを含む） | `-IncludeModels` のとき |
 | `image-embedder-models.tar` | `data/image-embedder/hf/hub`（Hugging Face のキャッシュ）を tar にまとめたもの（シンボリックリンクを含む。フェーズ7） | `-IncludeModels` のとき |
+| `voice-models/` | `data/voice` の写し（`bert/`・`voices/`。フェーズ11。「7.」） | `-IncludeModels` のとき |
 
 - `backups/` には `.env`（DB のパスワード）とパスワードのハッシュが入るため、Git に含めず（`.gitignore` に足す）、PC の外へ写すときは扱いに注意する
 
@@ -68,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File scripts\backup.ps1 -Destination D:\stud
 2. `<保存先>/<日時>.part/` を作る（途中で失敗したものを完全なバックアップと見分けるため）。同じ日時のフォルダがすでにあれば止める
 3. db のコンテナの中で `pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/<名前>.dump` を実行し、`docker compose cp` でフォルダへ写し、コンテナの中のファイルを消す。ユーザー名と DB 名はコンテナの環境変数を使う（`.env` を読み取らない）
 4. `.env` を写す
-5. `-IncludeModels` のとき、`data/comfyui/models` を `comfyui-models/` へ写す（フォルダがなければ警告を出し、空の `comfyui-models/` を作る）。ollama のコンテナの中で `tar -cf /tmp/ollama-models.tar -C /root/.ollama models` を実行し、`ollama-models.tar` へ写して、コンテナの中のファイルを消す（`id_ed25519` などの鍵は写さない。Ollama が起動時に作り直す）。`data/image-embedder/hf/hub` があれば、`docker compose run --rm --no-deps -T -v "<作業用のフォルダ>:/backup" image-embedder tar -cf /backup/image-embedder-models.tar -C /models hub` で tar にする（なければ警告を出して写さない）
+5. `-IncludeModels` のとき、`data/comfyui/models` を `comfyui-models/` へ写す（フォルダがなければ警告を出し、空の `comfyui-models/` を作る）。ollama のコンテナの中で `tar -cf /tmp/ollama-models.tar -C /root/.ollama models` を実行し、`ollama-models.tar` へ写して、コンテナの中のファイルを消す（`id_ed25519` などの鍵は写さない。Ollama が起動時に作り直す）。`data/image-embedder/hf/hub` があれば、`docker compose run --rm --no-deps -T -v "<作業用のフォルダ>:/backup" image-embedder tar -cf /backup/image-embedder-models.tar -C /models hub` で tar にする（なければ警告を出して写さない）。`data/voice` を `voice-models/` へ写す（フェーズ11。フォルダがなければ警告を出し、空の `voice-models/` を作る。「7.」）
 6. `info.txt` を書く
 7. フォルダの名前から `.part` を外す
 8. 作ったフォルダのパスと大きさを表示する
@@ -101,14 +102,14 @@ powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -BackupPath backups
 
 処理の順番：
 
-1. フォルダに `.dump` のファイルが1つだけあることを確かめる。`-IncludeModels` のときは `comfyui-models/`・`ollama-models.tar` があることも確かめる。db のコンテナ（`-IncludeModels` のときは ollama のコンテナも）が動いていることを確かめる（image-embedder は動いていなくてよい）。`-IncludeModels` で `image-embedder-models.tar` がないとき（フェーズ7より前に取ったバックアップ）は、警告を出して image-embedder のモデルは戻さない（ほかは戻す）
+1. フォルダに `.dump` のファイルが1つだけあることを確かめる。`-IncludeModels` のときは `comfyui-models/`・`ollama-models.tar` があることも確かめる。db のコンテナ（`-IncludeModels` のときは ollama のコンテナも）が動いていることを確かめる（image-embedder は動いていなくてよい）。`-IncludeModels` で `image-embedder-models.tar` がないとき（フェーズ7より前に取ったバックアップ）は、警告を出して image-embedder のモデルは戻さない（ほかは戻す）。`voice-models/` がないとき（フェーズ11より前に取ったバックアップ）も同じく、警告を出して voice のモデルは戻さない（voice のコンテナは動いていなくてよい）
 2. 復元先の DB の名前を確かめる。テスト用 DB（`<POSTGRES_DB>_test`）・`postgres`・`template0`・`template1` には戻さない
 3. `-Force` がなければ、「`<DB>` の中身を消して、`<フォルダ>` の内容に戻します。よろしければ yes と入力してください」と表示し、`yes` 以外なら何もせずに止める（終了コード 0）
 4. 復元先が開発用の DB（`POSTGRES_DB`）で、backend が動いているときは、backend を止める（`docker compose stop backend`。DB の接続と裏の作業者を止めるため）。最初から止まっていたときは、止めることも、9. で起動することもしない
 5. ダンプのファイルを db のコンテナへ `docker compose cp` で写す
 6. `dropdb --if-exists --force <DB>` → `createdb <DB>` → `pg_restore --exit-on-error --no-owner -d <DB> <ファイル>` を実行し、コンテナの中のファイルを消す（拡張機能 `vector` もダンプから作られる）
 7. 主なテーブルの行数（`users`・`projects`・`conversations`・`messages`・`knowledge_bases`・`documents`・`document_chunks`・`image_generations`・`generated_images`・`audit_logs`）を表示する（確かめるため）
-8. `-IncludeModels` のとき、`comfyui-models/` を `data/comfyui/models` へ写す（同じ名前のファイルは上書き。バックアップにないファイルは消さない）。`ollama-models.tar` を ollama のコンテナの `/tmp` へ写して `/root/.ollama` に展開し、コンテナの中のファイルを消して、ollama を起動し直す（`docker compose restart ollama`）。`image-embedder-models.tar` があれば、`docker compose run --rm --no-deps -T -v "<バックアップのフォルダ>:/backup:ro" image-embedder tar -xf /backup/image-embedder-models.tar -C /models` で展開し、`docker compose up -d --no-deps --force-recreate image-embedder` で、コンテナを作り直して起動し直す（モデルを読み込み直すため。モデルがなく起動に失敗していた PC でも戻せる。動いていても止まっていても、モデルの読み込みは 1 回）
+8. `-IncludeModels` のとき、`comfyui-models/` を `data/comfyui/models` へ写す（同じ名前のファイルは上書き。バックアップにないファイルは消さない）。`ollama-models.tar` を ollama のコンテナの `/tmp` へ写して `/root/.ollama` に展開し、コンテナの中のファイルを消して、ollama を起動し直す（`docker compose restart ollama`）。`image-embedder-models.tar` があれば、`docker compose run --rm --no-deps -T -v "<バックアップのフォルダ>:/backup:ro" image-embedder tar -xf /backup/image-embedder-models.tar -C /models` で展開し、`docker compose up -d --no-deps --force-recreate image-embedder` で、コンテナを作り直して起動し直す（モデルを読み込み直すため。モデルがなく起動に失敗していた PC でも戻せる。動いていても止まっていても、モデルの読み込みは 1 回）。`voice-models/` があれば `data/voice` へ写し（上書き・消さない）、`docker compose restart voice` で起動し直す（止まっていたときも起動する。コンテナがないときは何もしない。「7.」）
 9. 4. で backend を止めたときは、起動する（`docker compose start backend`）。起動時にマイグレーションが適用されるので、古い版のバックアップでも今のコードに合う形になる。逆に、今のコードより新しい版のバックアップ（今のコードが知らないマイグレーション）を戻すと backend は起動に失敗するので、`info.txt` のコミットのコードに合わせる。スクリプトは起動の命令を出すだけで、起動できたかは `docker compose logs backend` で確かめる
 
 - 失敗したら、エラーを表示して止める（終了コード 1）。4. で backend を止めていたら、失敗しても起動し直す
@@ -164,9 +165,19 @@ powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -BackupPath backups
 
 ## 7. フェーズ11（ボイス）での追加（`feature/11-voice-operations` で実装）
 
-> ステータス：たたき台（2026-12-05）
+> ステータス：実装済み（`feature/11-voice-operations`、2026-12-06）
 
 - `-IncludeModels` のとき、`data/voice`（BERT と声。`01_architecture.md` の「3.」）を `voice-models/` へ写す（ComfyUI のモデルと同じく、ホストのフォルダをそのまま写す。シンボリックリンクはない）。フォルダがなければ警告を出し、空の `voice-models/` を作る
 - 復元：`-IncludeModels` で `voice-models/` があれば、`data/voice` へ写し（同じ名前のファイルは上書き。バックアップにないファイルは消さない）、`docker compose restart voice` で起動し直す。`voice-models/` がないとき（フェーズ11より前に取ったバックアップ）は、警告を出してボイスのモデルは戻さない（ほかは戻す）
 - voice のコンテナは動いていなくてよい（ホストのフォルダを写すだけのため）
 - モデルを含むバックアップは約 1.8GB 大きくなる（約 10GB から約 12GB）。`docs/operations.md` の大きさの記述も直す
+
+### 試した結果（2026-12-06、`feature/11-voice-operations`）
+
+| 手順 | 結果 |
+|---|---|
+| モデルを含むバックアップ（保存先は作業用のフォルダ） | 約 11.5GB、数分。`voice-models/` のファイル（11 個、約 1.8GB）の名前と大きさが `data/voice` と同じだった |
+| 別の DB への復元（モデルも） | `-Database studio_restore_check -IncludeModels -Force` で終了コード 0。先に `data/voice` から声の `config.json` を 1 つ消し、バックアップにないファイルを 1 つ置いておいた。消したファイルは元と同じ中身で戻り、置いたファイルは残った。voice が起動し直し、`/voices` が声 2 つを返した |
+| 古いバックアップ（`voice-models/` なし）の復元 | `voice-models/` を別の名前にして `-IncludeModels` で戻すと、警告を出して voice のモデルを飛ばし、ほかは戻って終了コード 0 だった |
+
+- 試したあと、`studio_restore_check` と作業用のバックアップは消した
