@@ -66,7 +66,7 @@ Docker Compose 上で、独自開発のアプリ（FastAPI + React）から Olla
 | `docs/specs/24_api_usage_audit.md` | API：利用量（集計・期間）、操作ログ（一覧・記録する操作の一覧・記録のしかた）。フェーズ6の決定事項（利用量の上限なし、操作ログの範囲、SSO は使わない） | 利用量・操作ログの API を作成・変更するとき、API に変更の操作を足すとき（操作ログの記録が要る） |
 | `docs/specs/25_api_image_search.md` | API：image-embedder との接続、画像ライブラリ・画像の登録・プロジェクトへの割り当て、特徴を作る作業者、画像検索、利用者の画像ライブラリの画像の一覧（「11.」。フェーズ8）。フェーズ7の決定事項（CLIP と DINOv2、しきい値、新しいコンテナ、試しの結果） | 画像ライブラリ・画像検索の API や image-embedder を作成・変更・利用するとき |
 | `docs/specs/26_api_model3d.md` | API：3D モデル（Forma）。forma-runner（台本の計算・上限・LLM 用の説明・STL への変換・イメージの作り方）、3D モデルの作成・一覧・名前の変更・削除・ファイルの取得。フェーズ9の決定事項（外部の LLM の台本を貼る、別のプロセスで時間・メモリの上限、失敗は保存しない）と試しの結果 | 3D モデルの API や forma-runner を作成・変更・利用するとき |
-| `docs/specs/27_api_sound.md` | API：効果音（ComfyUI と Stable Audio Open 1.0）。ComfyUI との接続の追加、生成の作業者・ワークフロー、効果音の生成（ジョブ・取り消し・削除・音の取得）、操作ログ。フェーズ10の決定事項（モデルは 1 つに固定、英語で入力、1〜10 秒、ステップ 25）と試しの結果 | 効果音の API を作成・変更・利用するとき |
+| `docs/specs/27_api_sound.md` | API：効果音（ComfyUI と Stable Audio Open 1.0）。ComfyUI との接続の追加、生成の作業者・ワークフロー、効果音の生成（ジョブ・取り消し・削除・音の取得）、操作ログ。フェーズ10の決定事項（モデルは 1 つに固定、英語で入力、0.1〜10.0 秒、ステップ 25）と試しの結果 | 効果音の API を作成・変更・利用するとき |
 | `docs/specs/31_data_llm_chat.md` | データ：project_llm_models、conversations、messages のテーブル定義 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/32_data_rag.md` | データ：knowledge_bases、documents、document_chunks（pgvector）、project_knowledge_bases、message_sources、conversations への列の追加 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/33_data_image.md` | データ：project_image_models、project_loras、image_generations、generated_images（画像は bytea）のテーブル定義 | これらのテーブルやマイグレーションを作成・変更するとき |

@@ -390,7 +390,11 @@ def test_create_null_seed_is_random(logged_in: TestClient, project: Project) -> 
         {"negative_prompt": "a\x00b"},
         {"seconds": 0},
         {"seconds": 11},
-        {"seconds": 2.5},
+        {"seconds": 0.05},
+        {"seconds": 10.1},
+        {"seconds": 2.55},
+        {"seconds": 0.25},
+        {"seconds": "abc"},
         {"seconds": None},
         {"steps": 9},
         {"steps": 51},
@@ -423,6 +427,9 @@ def test_create_seconds_required(logged_in: TestClient, project: Project) -> Non
         {"prompt": "a" * 500, "negative_prompt": "b" * 500},
         {"prompt": "ドアをノックする音"},
         {"seconds": 1, "steps": 10, "seed": 0},
+        {"seconds": 0.1},
+        {"seconds": 0.3},
+        {"seconds": 2.5},
         {"seconds": 10, "steps": 50, "seed": 4294967295},
     ],
 )
@@ -805,3 +812,20 @@ def test_created_at_is_recent(logged_in: TestClient, project: Project) -> None:
     response = logged_in.post(base_url(project), json=_body())
     created_at = parse_datetime(response.json()["created_at"])
     assert before <= created_at <= datetime.now(UTC)
+
+
+@pytest.mark.parametrize(("sent", "saved"), [(0.3, 0.3), (0.1, 0.1), (3, 3.0), (9.9, 9.9)])
+def test_create_seconds_tenths(
+    logged_in: TestClient, db: Session, project: Project, sent: float, saved: float
+) -> None:
+    """長さは小数第 1 位までの数で保存し、そのままの値で返す。
+
+    0.1 秒刻み（27_api_sound.md の「5.」）。
+    """
+    response = logged_in.post(base_url(project), json=_body(seconds=sent))
+
+    assert response.status_code == 201, response.text
+    assert response.json()["seconds"] == saved
+    generation = db.scalars(select(SoundGeneration)).one()
+    db.refresh(generation)
+    assert generation.seconds == saved

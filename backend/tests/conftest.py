@@ -721,7 +721,7 @@ def make_sound_generation(
     project: Project,
     user: User,
     status: str = "queued",
-    seconds: int = 3,
+    seconds: float = 3.0,
     steps: int = 25,
     comfyui_prompt_id: str | None = None,
     error_message: str | None = None,

@@ -11,7 +11,7 @@
 | 作り方 | 今の comfyui で、Stable Audio Open 1.0 を使う。ComfyUI に最初からあるノードだけで作れる（「4.」） | 試しで、CPU でも動くことを確かめた（「1.」の試しの結果）。新しいコンテナが要らない |
 | モデル | 1 つに固定する。ファイル名は環境変数（`SOUND_MODEL`・`SOUND_TEXT_ENCODER`）で決める。管理者の画面でのモデルの一覧・プロジェクトごとの許可は作らない。プロジェクトでは機能の有効・無効だけを切り替える（3D モデルと同じ） | 使えるモデルが 1 つしかなく、一覧と許可を作っても得るものが少ない |
 | 入力の言語 | 英語で入力する。日本語は送れるが、モデルがほとんど読めない（画面で注意を出す。`19_screen_sound.md`） | 文章の読み取り（T5）が英語だけに対応している。翻訳（LLM）は、時間と誤訳が加わるため、行わない |
-| 長さ | 1〜10 秒（整数） | 効果音の多くは数秒で足りる。CPU で 10 秒・25 ステップに約 140 秒かかり、これより長いと、ほかの人の生成を長く待たせる |
+| 長さ | 0.1〜10.0 秒（0.1 秒刻み）。画面の最初の値は 0.5 秒（`feature/10-sound-seconds` でユーザーが決めた。2026-12-05。はじめは 1〜10 秒の整数だった） | 効果音の多くは数秒で足りる。クリック音など 1 秒より短い音も作れるようにする。CPU で 10 秒・25 ステップに約 140 秒かかり、これより長いと、ほかの人の生成を長く待たせる。1 秒より短い音の作り方は「4.」の「ワークフロー」 |
 | ステップ数 | 既定 25、10〜50 で変えられる（`00_overview.md` の Q8） | 50 の約半分の時間で、質の差は小さかった。試したい人のために変えられるようにする |
 | 共有 | しない。生成は「プロジェクト × ユーザー」に保存し、本人だけが見られる（管理者も同じ） | 生成画像と同じ（`00_overview.md` の Q4） |
 | 画面への伝え方 | 画像生成と同じジョブの方式。作成の API はすぐ返し、画面は 2 秒ごとに状態を取り直す | 1 件に 1〜3 分かかるため |
@@ -27,6 +27,7 @@
 - 時間（読み込んだあと）：3 秒・25 ステップで 78 秒、4 秒・25 ステップで 88〜108 秒、10 秒・25 ステップで 138 秒。最初の 1 本はモデルの読み込みで 2 分ほど長い
 - メモリ：常駐 約 6GB、最大 約 9GB。画像生成と交互に使うと最大 約 13GB
 - 音の種類（ノック・ガラス・足音・爆発・クリック・雨）は、どれも説明に近い音になった
+- 1 秒より短い音（`feature/10-sound-seconds`、2026-12-05）：「4.」のワークフロー（1 秒で作り、`seconds_total` で長さを伝え、`TrimAudioDuration` で切る）で、0.5 秒（クリック音）が 69 秒、0.3 秒（ノック）が 78 秒、1.5 秒（ガラス）が 122 秒で完了した（25 ステップ。モデルは読み込み済み）。1 秒より短くしても速くはならない
 
 ## 2. ComfyUI との接続（追加）
 
@@ -77,10 +78,12 @@
 | `CheckpointLoaderSimple` | `ckpt_name`：`SOUND_MODEL` |
 | `CLIPLoader` | `clip_name`：`SOUND_TEXT_ENCODER`、`type`：`stable_audio`、`device`：`default` |
 | `CLIPTextEncode`（2 つ） | 説明、除きたい音（どちらも `CLIPLoader` の出力を使う） |
-| `EmptyLatentAudio` | `seconds`：長さ、`batch_size`：1 |
-| `KSampler` | `seed`、`steps`、`cfg`：5.0、`sampler_name`：`dpmpp_3m_sde`、`scheduler`：`exponential`、`denoise`：1.0 |
+| `ConditioningStableAudio` | 2 つの `CLIPTextEncode` の出力に、`seconds_start`：0、`seconds_total`：長さ を付ける（モデルに作る音の長さを伝える） |
+| `EmptyLatentAudio` | `seconds`：長さ（1 秒より短いときは 1 秒。ノードの下限が 1.0 秒のため）、`batch_size`：1 |
+| `KSampler` | `positive`・`negative`：`ConditioningStableAudio` の出力、`seed`、`steps`、`cfg`：5.0、`sampler_name`：`dpmpp_3m_sde`、`scheduler`：`exponential`、`denoise`：1.0 |
 | `VAEDecodeAudio` | `vae`：`CheckpointLoaderSimple` の出力 |
-| `PreviewAudio` | 一時フォルダ（`type` が `temp`）に FLAC を出す |
+| `TrimAudioDuration` | `start_index`：0、`duration`：長さ（先頭から長さの分だけ残す。1 秒より短い音は、1 秒で作ってから切る） |
+| `PreviewAudio` | `TrimAudioDuration` の出力を、一時フォルダ（`type` が `temp`）に FLAC を出す |
 
 - サンプラー・スケジューラー・CFG は固定する（ComfyUI の手本のワークフローの値。手本の `dpmpp_3m_sde_gpu` は、CPU でも同じ結果になる `dpmpp_3m_sde` にする）。画面では変えられない
 - 組み立ては、DB・ComfyUI に依存しない関数にし（`app/services/sound_workflow.py`）、単体でテストする
@@ -109,7 +112,7 @@
   "queue_position": null,
   "prompt": "three knocks on a wooden door",
   "negative_prompt": "",
-  "seconds": 3,
+  "seconds": 0.5,
   "steps": 25,
   "seed": 42,
   "audio_size": 187000,
@@ -145,7 +148,7 @@
 {
   "prompt": "three knocks on a wooden door",
   "negative_prompt": "",
-  "seconds": 3,
+  "seconds": 0.5,
   "steps": 25,
   "seed": null
 }
@@ -155,7 +158,7 @@
 |---|---|
 | `prompt` | 1〜500 文字。空白だけは 422。NUL 文字は 422。言語は確かめない |
 | `negative_prompt` | 0〜500 文字。省略したら空。NUL 文字は 422 |
-| `seconds` | 1〜10 の整数 |
+| `seconds` | 0.1〜10.0 の数で、小数第 1 位まで（0.1 の倍数。`0.25` などは 422）。整数（`3`）も受け付ける。応答は数（`3.0`・`0.5`） |
 | `steps` | 10〜50 の整数。省略したら 25 |
 | `seed` | 0〜4294967295 の整数か `null`。`null`・省略なら backend が乱数で決める |
 

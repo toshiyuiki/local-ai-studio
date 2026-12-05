@@ -3,7 +3,6 @@ import Button from '../../components/ui/Button';
 import Form from '../../components/ui/Form';
 import Icon from '../../components/ui/Icon';
 import Message from '../../components/ui/Message';
-import SelectField, { type SelectOption } from '../../components/ui/SelectField';
 import TextAreaField from '../../components/ui/TextAreaField';
 import TextField from '../../components/ui/TextField';
 import type { NumberRange, SoundFormErrors, SoundFormField } from './soundForm';
@@ -25,10 +24,11 @@ export type SoundFormViewProps = {
   examples: readonly string[];
   /** 日本語の文字があるときに、その欄の下に出す注意（なければ null） */
   warnings: { prompt: string | null; negativePrompt: string | null };
-  secondsOptions: readonly SelectOption[];
   /** 項目の近くに出す確認の理由 */
   errors: SoundFormErrors;
-  /** ステップの入力欄の範囲 */
+  /** 長さ（秒）の入力欄の範囲と刻み */
+  secondsRange: NumberRange;
+  /** ステップの入力欄の範囲と刻み */
   stepsRange: NumberRange;
   /** 目安の文言 */
   hint: string;
@@ -105,18 +105,22 @@ export default function SoundFormView(props: SoundFormViewProps) {
           <JapaneseWarning id={negativeWarningId} text={warnings.negativePrompt} />
         )}
         <div className="sound-form__row">
-          <SelectField
-            label="長さ"
+          <TextField
+            label="長さ（秒）"
             name="seconds"
-            options={props.secondsOptions}
+            type="number"
+            step={props.secondsRange.step}
+            min={props.secondsRange.min}
+            max={props.secondsRange.max}
             value={values.seconds}
+            error={errors.seconds}
             onChange={(e) => change('seconds')(e.target.value)}
           />
           <TextField
             label="ステップ"
             name="steps"
             type="number"
-            step={1}
+            step={props.stepsRange.step}
             min={props.stepsRange.min}
             max={props.stepsRange.max}
             value={values.steps}

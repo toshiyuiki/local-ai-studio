@@ -16,8 +16,8 @@ const NOW = new Date('2026-12-05T01:00:43Z').getTime();
 
 describe('sound/soundGenerationList', () => {
   it('設定の要約は「長さ / ステップ / シード」', () => {
-    expect(soundGenerationSummary({ seconds: 4, steps: 25, seed: 42 })).toBe(
-      '4 秒 / ステップ 25 / シード 42',
+    expect(soundGenerationSummary({ seconds: 0.5, steps: 25, seed: 42 })).toBe(
+      '0.5 秒 / ステップ 25 / シード 42',
     );
   });
 
@@ -32,7 +32,7 @@ describe('sound/soundGenerationList', () => {
       statusText: '完了',
       statusTone: 'success',
       prompt: 'three knocks on a wooden door',
-      summary: '3 秒 / ステップ 25 / シード 42',
+      summary: '3.0 秒 / ステップ 25 / シード 42',
       createdAt: expect.stringMatching(/^2026-12-05 \d\d:00$/),
       audio: { src: '/api/projects/1/sound-generations/7/audio', fileName: 'sound-7.flac' },
       canCancel: false,
