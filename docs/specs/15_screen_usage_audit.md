@@ -67,7 +67,7 @@
 
 - 期間（利用状況と同じ選び方。既定は「すべて」で、期間を送らない）
 - ユーザー（利用状況と同じ一覧）
-- 操作の種類：「すべて」「ログイン」（`auth.`）「管理」（`admin.`）「チャット」（`chat.`）「RAG」（`rag.`）「画像生成」（`image.`）「画像検索」（`image_search.`。フェーズ7）「3D モデル」（`model3d.`。フェーズ9）
+- 操作の種類：「すべて」「ログイン」（`auth.`）「管理」（`admin.`）「チャット」（`chat.`）「RAG」（`rag.`）「画像生成」（`image.`）「画像検索」（`image_search.`。フェーズ7）「3D モデル」（`model3d.`。フェーズ9）「効果音」（`sound.`。フェーズ10）
 - プロジェクト（利用状況と同じ一覧）
 
 ### 表
@@ -76,7 +76,7 @@
 |---|---|
 | 日時 | 「2026-11-21 10:00:05」の形（秒まで） |
 | ユーザー | 表示名（ログイン ID）。ユーザーがいないときはログイン ID だけ |
-| 操作 | `action` を日本語にしたもの（例：`admin.project.update` は「プロジェクトの変更」）。「24」の「4.」の表の「操作」の列の文言。フェーズ9の `model3d.item.create`・`model3d.item.update`・`model3d.item.delete` は「3D モデルの作成」「3D モデルの名前の変更」「3D モデルの削除」（`26_api_model3d.md` の「6.」） |
+| 操作 | `action` を日本語にしたもの（例：`admin.project.update` は「プロジェクトの変更」）。「24」の「4.」の表の「操作」の列の文言。フェーズ9の `model3d.item.create`・`model3d.item.update`・`model3d.item.delete` は「3D モデルの作成」「3D モデルの名前の変更」「3D モデルの削除」（`26_api_model3d.md` の「6.」）。フェーズ10の `sound.generation.create`・`sound.generation.cancel`・`sound.generation.delete` は「効果音の生成の作成」「効果音の生成の取り消し」「効果音の生成の削除」（`27_api_sound.md` の「7.」） |
 | プロジェクト | 名前。ないときは空 |
 | 対象 | 「会話 #12」「ユーザー #3」の形。ないときは空 |
 | 内容 | `detail` を「項目: 値」の形で並べる。空のときは空 |
@@ -98,7 +98,7 @@
 
 操作ログの表：
 
-- 対象の種類の日本語：`user` ユーザー、`project` プロジェクト、`knowledge_base` ナレッジ、`document` 文書、`conversation` 会話、`image_generation` 画像生成、`image_library` 画像ライブラリ、`library_image` ライブラリの画像（フェーズ7）、`model3d_item` 3D モデル（フェーズ9）。一覧にない種類・`action` は文字列のまま出す
+- 対象の種類の日本語：`user` ユーザー、`project` プロジェクト、`knowledge_base` ナレッジ、`document` 文書、`conversation` 会話、`image_generation` 画像生成、`image_library` 画像ライブラリ、`library_image` ライブラリの画像（フェーズ7）、`model3d_item` 3D モデル（フェーズ9）、`sound_generation` 効果音（フェーズ10）。一覧にない種類・`action` は文字列のまま出す
 - 内容（`detail`）は、項目名を英語のキーのまま「項目: 値」の形で、「、」で区切って並べる。値もそのまま（`invalid_credentials` など）。配列は `[a, b]`、入れ子は `{image: true}` の形
 - ユーザー・プロジェクトの一覧を読めないときは、選択肢を「すべて」だけにし、操作ログの表示は止めない。ユーザーは「表示名（ログイン ID）」、プロジェクトは名前で並べる（アーカイブの印は付けない）
 - 「再読み込み」は、読み込んだページの数だけ取り直す（最初の 100 行には戻さない）。再読み込みの間は「さらに読み込む」を押せない（読み足すと再読み込みが取り消されるため）。絞り込みを変えて前の絞り込みに戻したときは、最初の 100 行から読み込み直す（キャッシュを残さない）

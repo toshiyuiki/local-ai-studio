@@ -48,7 +48,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 
 ## 3. ディレクトリ構成
 
-> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した。`feature/9-model3d-screen` で作ったファイル（2026-12-03）と、`refactor/9` で足し・移したファイル（2026-12-04）も反映した
+> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した。`feature/9-model3d-screen` で作ったファイル（2026-12-03）と、`refactor/9` で足し・移したファイル（2026-12-04）も反映した。`feature/10-sound-screen` で作ったファイル（2026-12-05）も反映した
 
 ```
 frontend/src/
@@ -81,6 +81,11 @@ frontend/src/
 │   │                               #   refactor/8 で両方の画面の Model から移した）（16_screen_image_search.md）
 │   ├── model3d/                    # 3D モデル：model3dApi.ts（一覧・1 件・作成・名前の変更・削除・LLM 用の説明）、types.ts、queryKeys.ts、
 │   │                               #   paths.ts（画面のアドレス、API のパス（LLM 用の説明を含む）、プレビュー・GLB・STL のアドレスとファイルの種類の型）（18_screen_model3d.md。feature/9-model3d-screen）
+│   ├── sound/                      # 効果音：soundApi.ts（一覧・作成・取り消し・削除）、types.ts、queryKeys.ts、
+│   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（19_screen_sound.md。feature/10-sound-screen）
+│   ├── generations/
+│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定・説明の先頭 100 文字（画像生成と効果音で共通。
+│   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。そこからも書き出し直す）
 │   ├── clipboard/
 │   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
@@ -242,7 +247,8 @@ frontend/src/
 │   │   ├── ImageGenerationFormView.tsx   # 入力欄
 │   │   ├── ImageGenerationListView.tsx   # 生成の一覧（削除の確認のダイアログを含む）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
-│   │   └── imageGenerationList.ts        # この画面の Model（状態の表示、設定の要約、経過時間、取り直すかの判定、エラーの文言。
+│   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
+│   │                                     #   services/generations/generationStatus.ts。
 │   │                                     #   取り消し・削除のエラーの文言は services/errors/operationErrors.ts）
 │   ├── image-search/               # /projects/:projectId/image-search（16_screen_image_search.md の「4.」〜「6.」）
 │   │   ├── ImageSearchPage.tsx・useImageSearchPresenter.ts・ImageSearchView.tsx
@@ -259,6 +265,13 @@ frontend/src/
 │   │   ├── Model3dListView.tsx           # 自分の 3D モデルの一覧（カード）
 │   │   └── model3dModel.ts               # この画面の Model（入力の確認、文字数・寸法・数値の表示、ダウンロードのファイル名、部品の数の知らせ、
 │   │                                     #   置き換えの確認をするか、エラーの文言。名前の変更・削除のエラーの文言は services/errors/operationErrors.ts）
+│   ├── sound/                      # /projects/:projectId/sound（19_screen_sound.md。feature/10-sound-screen。作りは画像生成と同じ）
+│   │   ├── SoundPage.tsx・useSoundPresenter.ts・SoundView.tsx  # View は一番下にライセンスの説明を出す
+│   │   ├── SoundFormView.tsx             # 入力欄（例のボタン、日本語の注意）
+│   │   ├── SoundGenerationListView.tsx   # 生成の一覧（再生の <audio>、ダウンロードの <a download>、削除の確認のダイアログを含む）
+│   │   ├── soundForm.ts                  # この画面の Model（入力の確認、日本語の文字の判定、本文への変換、同じ設定で入力、例・目安の文言）
+│   │   ├── soundGenerationList.ts        # この画面の Model（設定の要約、ダウンロードのファイル名、一覧の1件、送信のエラーの文言）
+│   │   └── soundLicense.ts               # ライセンスの説明の文言と、本文のアドレス
 │   ├── project-feature/            # /projects/:projectId（最初の機能へ移る。feature/5-image-gen で「準備中」の画面を消した。
 │   │                               #   feature/7-image-libraries で画像検索の仮の「準備中」の画面を置き、feature/7-image-search で消した）
 │   │   └── ProjectIndexPage.tsx・useProjectIndexPresenter.ts

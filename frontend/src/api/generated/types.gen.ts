@@ -396,7 +396,10 @@ export type AuditLog = {
     | 'image_search.search'
     | 'model3d.item.create'
     | 'model3d.item.update'
-    | 'model3d.item.delete';
+    | 'model3d.item.delete'
+    | 'sound.generation.create'
+    | 'sound.generation.cancel'
+    | 'sound.generation.delete';
   /**
    * Project Id
    */
@@ -1411,7 +1414,7 @@ export type PasswordChangeRequest = {
 /**
  * ProjectFeatures
  *
- * プロジェクトで有効な AI 機能。
+ * プロジェクトで有効な AI 機能。項目は FEATURES と同じにする（テストで確かめる）。
  */
 export type ProjectFeatures = {
   /**
@@ -1434,6 +1437,10 @@ export type ProjectFeatures = {
    * Model3D
    */
   model3d: boolean;
+  /**
+   * Sound
+   */
+  sound: boolean;
 };
 
 /**
@@ -1442,7 +1449,7 @@ export type ProjectFeatures = {
  * プロジェクトの作成で送る、有効な AI 機能。
  *
  * chat・image・rag は必須。image_search（フェーズ7で追加）は省略したら無効
- * （25_api_image_search.md の「5.」）。
+ * （25_api_image_search.md の「5.」）。項目は FEATURES と同じにする（テストで確かめる）。
  */
 export type ProjectFeaturesCreate = {
   /**
@@ -1465,12 +1472,18 @@ export type ProjectFeaturesCreate = {
    * Model3D
    */
   model3d?: boolean;
+  /**
+   * Sound
+   */
+  sound?: boolean;
 };
 
 /**
  * ProjectFeaturesUpdate
  *
  * プロジェクトの変更で送る、有効な AI 機能。送った機能だけを変える。
+ *
+ * 項目は FEATURES と同じにする（テストで確かめる）。
  */
 export type ProjectFeaturesUpdate = {
   /**
@@ -1493,6 +1506,10 @@ export type ProjectFeaturesUpdate = {
    * Model3D
    */
   model3d?: boolean;
+  /**
+   * Sound
+   */
+  sound?: boolean;
 };
 
 /**
@@ -2011,6 +2028,103 @@ export type RagStreamStart = {
   type: 'start';
   conversation: RagConversation;
   user_message: RagMessage;
+};
+
+/**
+ * SoundGeneration
+ *
+ * 効果音の生成の情報。音の中身は「音の取得」の API で取り出す。
+ */
+export type SoundGeneration = {
+  /**
+   * Id
+   */
+  id: number;
+  /**
+   * Status
+   */
+  status: 'queued' | 'running' | 'completed' | 'error' | 'canceled';
+  /**
+   * Queue Position
+   */
+  queue_position: number | null;
+  /**
+   * Prompt
+   */
+  prompt: string;
+  /**
+   * Negative Prompt
+   */
+  negative_prompt: string;
+  /**
+   * Seconds
+   */
+  seconds: number;
+  /**
+   * Steps
+   */
+  steps: number;
+  /**
+   * Seed
+   */
+  seed: number;
+  /**
+   * Audio Size
+   */
+  audio_size: number | null;
+  /**
+   * Error Message
+   */
+  error_message: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Started At
+   */
+  started_at: string | null;
+  /**
+   * Finished At
+   */
+  finished_at: string | null;
+};
+
+/**
+ * SoundGenerationCancelRequest
+ *
+ * 効果音の生成の取り消しのリクエスト（項目なし。本文は {}）。
+ */
+export type SoundGenerationCancelRequest = {
+  [key: string]: unknown;
+};
+
+/**
+ * SoundGenerationCreateRequest
+ *
+ * 効果音の生成の作成のリクエスト。
+ */
+export type SoundGenerationCreateRequest = {
+  /**
+   * Prompt
+   */
+  prompt: string;
+  /**
+   * Negative Prompt
+   */
+  negative_prompt?: string;
+  /**
+   * Seconds
+   */
+  seconds: number;
+  /**
+   * Steps
+   */
+  steps?: number;
+  /**
+   * Seed
+   */
+  seed?: number | null;
 };
 
 /**
@@ -3873,6 +3987,302 @@ export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponses = {
 
 export type GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponse =
   GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponses[keyof GetModel3dGuideApiProjectsProjectIdModel3dGuideGetResponses];
+
+export type ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/sound-generations';
+};
+
+export type ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで効果音が無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトがない・参加していない・アーカイブされている
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetError =
+  ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetErrors[keyof ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetErrors];
+
+export type ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetResponses = {
+  /**
+   * Response List Sound Generations Api Projects  Project Id  Sound Generations Get
+   *
+   * Successful Response
+   */
+  200: Array<SoundGeneration>;
+};
+
+export type ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetResponse =
+  ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetResponses[keyof ListSoundGenerationsApiProjectsProjectIdSoundGenerationsGetResponses];
+
+export type CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostData = {
+  body: SoundGenerationCreateRequest;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/sound-generations';
+};
+
+export type CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで効果音が無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトがない・参加していない・アーカイブされている
+   */
+  404: unknown;
+  /**
+   * 自分の待ち・生成中の効果音の生成が 3 件ある
+   */
+  409: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostError =
+  CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostErrors[keyof CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostErrors];
+
+export type CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostResponses = {
+  /**
+   * Successful Response
+   */
+  201: SoundGeneration;
+};
+
+export type CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostResponse =
+  CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostResponses[keyof CreateSoundGenerationApiProjectsProjectIdSoundGenerationsPostResponses];
+
+export type DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+    /**
+     * Generation Id
+     */
+    generation_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/sound-generations/{generation_id}';
+};
+
+export type DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで効果音が無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは生成がない（ほかのユーザーの生成・削除した生成も）
+   */
+  404: unknown;
+  /**
+   * 待ち・生成中の生成
+   */
+  409: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteError =
+  DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteErrors[keyof DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteErrors];
+
+export type DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteResponse =
+  DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteResponses[keyof DeleteSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdDeleteResponses];
+
+export type GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetData = {
+  body?: never;
+  path: {
+    /**
+     * Generation Id
+     */
+    generation_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/sound-generations/{generation_id}';
+};
+
+export type GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで効果音が無効
+   */
+  403: unknown;
+  /**
+   * プロジェクトまたは生成がない（ほかのユーザーの生成・削除した生成も）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetError =
+  GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetErrors[keyof GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetErrors];
+
+export type GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SoundGeneration;
+};
+
+export type GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetResponse =
+  GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetResponses[keyof GetSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdGetResponses];
+
+export type CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostData = {
+  body: SoundGenerationCancelRequest;
+  path: {
+    /**
+     * Project Id
+     */
+    project_id: number;
+    /**
+     * Generation Id
+     */
+    generation_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/sound-generations/{generation_id}/cancel';
+};
+
+export type CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostErrors =
+  {
+    /**
+     * ログインしていない
+     */
+    401: unknown;
+    /**
+     * プロジェクトで効果音が無効
+     */
+    403: unknown;
+    /**
+     * プロジェクトまたは生成がない（ほかのユーザーの生成・削除した生成も）
+     */
+    404: unknown;
+    /**
+     * 待ち・生成中でない生成
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostError =
+  CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostErrors[keyof CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostErrors];
+
+export type CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: SoundGeneration;
+  };
+
+export type CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostResponse =
+  CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostResponses[keyof CancelSoundGenerationApiProjectsProjectIdSoundGenerationsGenerationIdCancelPostResponses];
+
+export type GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetData = {
+  body?: never;
+  path: {
+    /**
+     * Generation Id
+     */
+    generation_id: number;
+    /**
+     * Project Id
+     */
+    project_id: number;
+  };
+  query?: never;
+  url: '/api/projects/{project_id}/sound-generations/{generation_id}/audio';
+};
+
+export type GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * プロジェクトで効果音が無効
+   */
+  403: unknown;
+  /**
+   * プロジェクト・生成・音がない（ほかのユーザーの生成・削除した生成・完了していない生成も）
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetError =
+  GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetErrors[keyof GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetErrors];
+
+export type GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetResponses = {
+  /**
+   * 音（FLAC のバイト列）
+   */
+  200: Blob | File;
+};
+
+export type GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetResponse =
+  GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetResponses[keyof GetSoundAudioApiProjectsProjectIdSoundGenerationsGenerationIdAudioGetResponses];
 
 export type ListUsersApiAdminUsersGetData = {
   body?: never;

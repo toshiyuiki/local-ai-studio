@@ -23,6 +23,7 @@ export const NO_FEATURES: ProjectFeatures = {
   rag: false,
   image_search: false,
   model3d: false,
+  sound: false,
 };
 
 /** 機能のチェックボックスの表示を作る */

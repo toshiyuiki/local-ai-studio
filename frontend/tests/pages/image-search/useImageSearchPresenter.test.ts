@@ -27,7 +27,14 @@ const PROJECT: ProjectResponse = {
   id: 3,
   name: 'Aプロジェクト',
   description: '',
-  features: { chat: false, image: false, rag: false, image_search: true, model3d: false },
+  features: {
+    chat: false,
+    image: false,
+    rag: false,
+    image_search: true,
+    model3d: false,
+    sound: false,
+  },
   llm_models: [],
   knowledge_bases: [],
   image_models: [],
@@ -99,7 +106,14 @@ describe('useImageSearchPresenter', () => {
 
   it('画像検索が無効なプロジェクトでは「この機能はこのプロジェクトでは使えません」を出す', () => {
     withProject({
-      features: { chat: true, image: false, rag: false, image_search: false, model3d: false },
+      features: {
+        chat: true,
+        image: false,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+      },
     });
     const { result } = renderPresenter();
 

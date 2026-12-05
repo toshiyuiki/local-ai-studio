@@ -22,6 +22,8 @@ export const FEATURES: readonly FeatureInfo[] = [
   { key: 'image_search', path: 'image-search', label: '画像検索' },
   // フェーズ9（18_screen_model3d.md の「2.」）
   { key: 'model3d', path: 'model3d', label: '3D モデル' },
+  // フェーズ10（19_screen_sound.md の「2.」）
+  { key: 'sound', path: 'sound', label: '効果音' },
 ];
 
 /** 機能の情報を返す */
@@ -31,7 +33,7 @@ export function featureInfo(key: FeatureKey): FeatureInfo {
   return info;
 }
 
-/** 画面のアドレスの部分（chat・images・rag・image-search・model3d）から機能を返す。機能の画面でなければ null */
+/** 画面のアドレスの部分（chat・images・rag・image-search・model3d・sound）から機能を返す。機能の画面でなければ null */
 export function featureFromPath(path: string | undefined): FeatureKey | null {
   return FEATURES.find((feature) => feature.path === path)?.key ?? null;
 }
