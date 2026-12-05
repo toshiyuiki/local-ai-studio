@@ -30,8 +30,6 @@ from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH, GENERATION_ERROR
 IMAGE_MODEL_NAME_MAX_LENGTH = 200
 LORA_NAME_MAX_LENGTH = 200
 
-# 生成の状態・prompt_id と error_message の最大の長さは、効果音と共通（app/models/generation.py）
-
 # サンプラー
 SAMPLER_LCM = "lcm"
 SAMPLER_EULER = "euler"

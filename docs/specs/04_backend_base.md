@@ -46,7 +46,7 @@
 
 ## 3. ディレクトリ構成
 
-> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。フェーズ10（効果音）で作ったファイルと `refactor/10` で足したファイル（2026-12-05）も反映した（フェーズ6〜9 のファイルは、まだ書き足していない）。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
+> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。フェーズ10（効果音）で作ったファイルと `refactor/10` で足したファイル（2026-12-05）も反映した（フェーズ7〜9 のファイルは、まだ書き足していない）。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
 
 ```
 backend/
@@ -90,7 +90,7 @@ backend/
 │       ├── router.py     # /api 配下のルーターをまとめる
 │       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client、
 │       │                 #   管理者のルーターを作る admin_router
-│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理）
+│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、効果音）
 │       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（503 への変換。「10.」）
 │       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（503 への変換。「12.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
 │       ├── conversation_stream.py  # メッセージの送信の応答（NDJSON のストリーミング、応答の保存、作成中の会話の登録）。
