@@ -184,6 +184,7 @@ describe('プロジェクトの作成からメンバーの追加まで', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
 

@@ -38,6 +38,7 @@ describe('admin/projectsApi', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     };
 

@@ -46,6 +46,8 @@ import paletteIcon from '@material-symbols/svg-400/rounded/palette.svg';
 import paletteIconFill from '@material-symbols/svg-400/rounded/palette-fill.svg';
 import photoLibraryIcon from '@material-symbols/svg-400/rounded/photo_library.svg';
 import photoLibraryIconFill from '@material-symbols/svg-400/rounded/photo_library-fill.svg';
+import recordVoiceOverIcon from '@material-symbols/svg-400/rounded/record_voice_over.svg';
+import recordVoiceOverIconFill from '@material-symbols/svg-400/rounded/record_voice_over-fill.svg';
 import refreshIcon from '@material-symbols/svg-400/rounded/refresh.svg';
 import restartAltIcon from '@material-symbols/svg-400/rounded/restart_alt.svg';
 import smartToyIcon from '@material-symbols/svg-400/rounded/smart_toy.svg';
@@ -93,6 +95,7 @@ export const ICONS = {
   monitor_heart: { outline: monitorHeartIcon, fill: monitorHeartIconFill },
   palette: { outline: paletteIcon, fill: paletteIconFill },
   photo_library: { outline: photoLibraryIcon, fill: photoLibraryIconFill },
+  record_voice_over: { outline: recordVoiceOverIcon, fill: recordVoiceOverIconFill },
   refresh: { outline: refreshIcon },
   restart_alt: { outline: restartAltIcon },
   smart_toy: { outline: smartToyIcon, fill: smartToyIconFill },
