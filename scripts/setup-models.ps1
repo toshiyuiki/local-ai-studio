@@ -29,6 +29,16 @@ $comfyModels = @(
         # LCM-LoRA（少ないステップ数で生成するための LoRA、約130MB）
         Path = 'data\comfyui\models\loras\lcm-lora-sdv1-5.safetensors'
         Url  = 'https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/main/pytorch_lora_weights.safetensors'
+    },
+    @{
+        # 効果音：Stable Audio Open 1.0（約4.9GB。Stability AI Community License）
+        Path = 'data\comfyui\models\checkpoints\stable-audio-open-1.0.safetensors'
+        Url  = 'https://huggingface.co/Comfy-Org/stable-audio-open-1.0/resolve/main/stable-audio-open-1.0.safetensors'
+    },
+    @{
+        # 効果音の文章の読み取り：T5-base（約0.9GB。Apache-2.0）。名前を t5-base.safetensors にして置く
+        Path = 'data\comfyui\models\text_encoders\t5-base.safetensors'
+        Url  = 'https://huggingface.co/google-t5/t5-base/resolve/main/model.safetensors'
     }
 )
 

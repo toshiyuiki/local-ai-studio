@@ -132,6 +132,7 @@ GeneratedImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ImageLibraryId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 LibraryImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 Model3dItemId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+SoundGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
 def get_my_project(project_id: ProjectId, user: CurrentUser, db: DbSession) -> Project:

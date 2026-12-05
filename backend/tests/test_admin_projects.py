@@ -29,6 +29,7 @@ ALL_DISABLED = {
     "rag": False,
     "image_search": False,
     "model3d": False,
+    "sound": False,
 }
 
 
@@ -117,6 +118,7 @@ def test_list_projects(
             "rag": False,
             "image_search": False,
             "model3d": False,
+            "sound": False,
         },
         "is_archived": False,
         "member_count": 2,
@@ -301,6 +303,27 @@ def test_update_project_model3d_only(
     assert client.patch(url, json={"features": {"model3d": None}}).status_code == 422
 
 
+def test_create_and_update_project_sound(client: TestClient, db: Session, admin: User) -> None:
+    """features の sound を受け付ける。作成で省略したら無効、変更で送れば sound だけを変える
+    （27_api_sound.md の「3.」）。null は 422。"""
+    created = client.post(
+        "/api/admin/projects",
+        json={"name": "効果音", "features": {"chat": True, "image": False, "rag": False}},
+    )
+    assert created.status_code == 201
+    assert created.json()["features"] == {**ALL_DISABLED, "chat": True}
+    url = f"/api/admin/projects/{created.json()['id']}"
+
+    response = client.patch(url, json={"features": {"sound": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {**ALL_DISABLED, "chat": True, "sound": True}
+    saved = db.get(Project, created.json()["id"])
+    assert saved is not None
+    assert saved.sound_enabled is True
+    assert client.patch(url, json={"features": {"sound": None}}).status_code == 422
+
+
 def test_update_project_image_search_only(
     client: TestClient, admin: User, create_project: ProjectFactory
 ) -> None:
@@ -373,6 +396,7 @@ def test_update_project_all_fields(
                 "rag": True,
                 "image_search": True,
                 "model3d": True,
+                "sound": True,
             },
             "is_archived": True,
         },
@@ -388,6 +412,7 @@ def test_update_project_all_fields(
         "rag": True,
         "image_search": True,
         "model3d": True,
+        "sound": True,
     }
     assert body["is_archived"] is True
     assert body["member_count"] == 1

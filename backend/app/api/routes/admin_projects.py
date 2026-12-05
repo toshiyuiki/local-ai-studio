@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import HTTPException, Response, status
 from fastapi.concurrency import run_in_threadpool
 
-from app.api.comfyui import call_comfyui_or_503
+from app.api.comfyui import call_comfyui_or_503, list_image_checkpoints
 from app.api.deps import (
     ComfyUI,
     CurrentAdmin,
@@ -483,7 +483,8 @@ async def update_project_image_models(
         project_id,
         body.names,
         ProjectImageModelRow,
-        comfyui.list_checkpoints,
+        # 効果音のモデルは除く（ComfyUI にないものと同じ 400 にする。27_api_sound.md の「2.」）
+        lambda: list_image_checkpoints(comfyui),
         IMAGE_MODELS_NOT_IN_COMFYUI_DETAIL,
     )
     return _to_project_image_models(rows)

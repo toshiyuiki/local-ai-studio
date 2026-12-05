@@ -19,6 +19,7 @@ from app.api.routes import (
     model3d,
     projects,
     rag_conversations,
+    sound,
 )
 
 api_router = APIRouter(prefix="/api")
@@ -31,6 +32,7 @@ api_router.include_router(image_generations.router)
 api_router.include_router(image_generations.images_router)
 api_router.include_router(image_search.router)
 api_router.include_router(model3d.router)
+api_router.include_router(sound.router)
 api_router.include_router(admin_users.router)
 api_router.include_router(admin_projects.router)
 api_router.include_router(admin_llm_models.router)

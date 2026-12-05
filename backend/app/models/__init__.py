@@ -12,6 +12,7 @@ from app.models.llm import ProjectLlmModel
 from app.models.model3d import Model3dItem
 from app.models.project import Project, ProjectMember
 from app.models.session import UserSession
+from app.models.sound import SoundGeneration
 from app.models.user import User
 
 __all__ = [
@@ -34,6 +35,7 @@ __all__ = [
     "ProjectLlmModel",
     "ProjectLora",
     "ProjectMember",
+    "SoundGeneration",
     "User",
     "UserSession",
 ]

@@ -19,6 +19,8 @@ class ProjectFeatures(BaseModel):
     image_search: bool
     # 3D モデル（26_api_model3d.md の「3.」）
     model3d: bool
+    # 効果音（27_api_sound.md の「3.」）
+    sound: bool
 
     @classmethod
     def from_project(cls, project: Project) -> Self:

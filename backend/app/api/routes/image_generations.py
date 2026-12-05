@@ -48,7 +48,7 @@ from app.schemas.image import (
 from app.services import image_generations as generations_service
 from app.services import image_models as image_models_service
 from app.services.audit import AuditActor
-from app.services.image_worker import cancel_in_comfyui
+from app.services.comfyui_jobs import cancel_in_comfyui
 
 _COMMON_RESPONSES: dict[int | str, dict[str, str]] = {
     401: {"description": "ログインしていない"},

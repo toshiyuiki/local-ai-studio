@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     # backend ではエラーの文に使う（04_backend_base.md の「14.」）
     forma_time_limit_sec: float = Field(default=10, gt=0)
     forma_max_output_mb: float = Field(default=10, gt=0)
+    # 効果音のモデル（ComfyUI の checkpoints）と文章の読み取りのモデル（text_encoders）の
+    # ファイル名（04_backend_base.md の「15.」）
+    sound_model: str = "stable-audio-open-1.0.safetensors"
+    sound_text_encoder: str = "t5-base.safetensors"
+    # 効果音の作業者を動かすか（テストでは false にする。27_api_sound.md の「4.」）
+    sound_worker_enabled: bool = True
 
 
 @lru_cache
