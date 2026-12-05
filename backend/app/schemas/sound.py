@@ -12,9 +12,11 @@ from app.schemas.validators import reject_nul
 
 # 説明・除きたい音の最大の長さ
 SOUND_PROMPT_MAX_LENGTH = 500
-# 長さ（秒）・ステップ数の範囲と、ステップ数の既定値（27_api_sound.md の「1.」）
-SOUND_SECONDS_MIN = 1
-SOUND_SECONDS_MAX = 10
+# 長さ（秒）の範囲（0.1 秒刻み）・ステップ数の範囲と、ステップ数の既定値（27_api_sound.md の「1.」）
+SOUND_SECONDS_MIN = 0.1
+SOUND_SECONDS_MAX = 10.0
+# 長さの刻みを確かめるときの誤差（0.3 は 2 進数では 0.1 の 3 倍ちょうどにならないため）
+_SECONDS_TOLERANCE = 1e-6
 SOUND_STEPS_MIN = 10
 SOUND_STEPS_MAX = 50
 SOUND_STEPS_DEFAULT = 25
@@ -31,6 +33,20 @@ def _reject_blank(value: str) -> str:
         raise ValueError("空白だけの説明は使えません")
     return value
 
+
+def _to_tenths(value: float) -> float:
+    """長さを小数第 1 位までの数にする。0.1 の倍数でなければ拒む（422）。"""
+    tenths = round(value * 10)
+    if abs(value * 10 - tenths) > _SECONDS_TOLERANCE:
+        raise ValueError("長さは 0.1 秒刻みで指定してください")
+    return tenths / 10
+
+
+SoundSeconds = Annotated[
+    float,
+    Field(ge=SOUND_SECONDS_MIN, le=SOUND_SECONDS_MAX),
+    AfterValidator(_to_tenths),
+]
 
 SoundPrompt = Annotated[
     str,
@@ -53,7 +69,8 @@ class SoundGeneration(BaseModel):
     queue_position: int | None
     prompt: str
     negative_prompt: str
-    seconds: int
+    # 長さ（秒。小数第 1 位まで）
+    seconds: float
     steps: int
     seed: int
     # completed のときだけ、音（FLAC）の大きさ（バイト）
@@ -71,7 +88,8 @@ class SoundGenerationCreateRequest(BaseModel):
     # 英語で入力する（言語は確かめない）
     prompt: SoundPrompt
     negative_prompt: SoundNegativePrompt = ""
-    seconds: int = Field(ge=SOUND_SECONDS_MIN, le=SOUND_SECONDS_MAX)
+    # 0.1〜10.0 秒（0.1 秒刻み）
+    seconds: SoundSeconds
     steps: int = Field(default=SOUND_STEPS_DEFAULT, ge=SOUND_STEPS_MIN, le=SOUND_STEPS_MAX)
     # null・省略なら backend が乱数で決める
     seed: int | None = Field(default=None, ge=0, le=SOUND_SEED_MAX)

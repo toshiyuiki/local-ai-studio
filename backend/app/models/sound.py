@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     SmallInteger,
     String,
     Text,
@@ -52,8 +53,8 @@ class SoundGeneration(Base):
     prompt: Mapped[str] = mapped_column(Text)
     # 除きたい音
     negative_prompt: Mapped[str] = mapped_column(Text, server_default="", default="")
-    # 長さ（秒）
-    seconds: Mapped[int] = mapped_column(SmallInteger)
+    # 長さ（秒。0.1〜10.0、小数第 1 位まで）。Python では float で扱う
+    seconds: Mapped[float] = mapped_column(Numeric(3, 1, asdecimal=False))
     steps: Mapped[int] = mapped_column(SmallInteger)
     # 作るときに省略したら、backend が決めた値を入れる
     seed: Mapped[int] = mapped_column(BigInteger)

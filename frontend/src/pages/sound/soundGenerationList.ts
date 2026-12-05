@@ -9,6 +9,7 @@ import { soundAudioUrl } from '../../services/sound/paths';
 import type { SoundGeneration } from '../../services/sound/types';
 import { formatDateTime } from '../../services/text/dateTime';
 import type { StatusTone } from '../../services/text/statusTone';
+import { formatSeconds } from './soundForm';
 
 // 効果音の画面の生成の一覧の Model（19_screen_sound.md の「3.」の「生成の一覧」）。
 // 設定の要約、ダウンロードのファイル名、一覧の1件、送信のエラーの文言。
@@ -50,12 +51,12 @@ export type SoundGenerationItem = {
   canReuse: boolean;
 };
 
-/** 設定の要約（長さ・ステップ・シード）。例：「3 秒 / ステップ 25 / シード 42」 */
+/** 設定の要約（長さ・ステップ・シード）。長さは小数第 1 位まで。例：「0.5 秒 / ステップ 25 / シード 42」 */
 export function soundGenerationSummary(
   generation: Pick<SoundGeneration, 'seconds' | 'steps' | 'seed'>,
 ): string {
   return [
-    `${generation.seconds} 秒`,
+    `${formatSeconds(generation.seconds)} 秒`,
     `ステップ ${generation.steps}`,
     `シード ${generation.seed}`,
   ].join(' / ');

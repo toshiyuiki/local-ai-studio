@@ -15,6 +15,9 @@ SOUND_SCHEDULER = "exponential"
 SOUND_CFG = 5.0
 # 文章の読み取りのモデルの種類（CLIPLoader の type）
 SOUND_TEXT_ENCODER_TYPE = "stable_audio"
+# EmptyLatentAudio の seconds の下限（ComfyUI のノードの決まり）。
+# これより短い音は、この長さで作ってから切る
+LATENT_SECONDS_MIN = 1.0
 
 # ノードの ID
 CHECKPOINT_NODE_ID = "1"
@@ -24,6 +27,9 @@ NEGATIVE_NODE_ID = "4"
 LATENT_NODE_ID = "5"
 SAMPLER_NODE_ID = "6"
 DECODE_NODE_ID = "7"
+# モデルに音の長さを伝えるノードと、長さの分だけ残すノード
+CONDITIONING_NODE_ID = "9"
+TRIM_NODE_ID = "10"
 # 音を出すノード（作業者は、このノードの出力の音を取り出す）
 PREVIEW_NODE_ID = "8"
 
@@ -41,7 +47,8 @@ class SoundWorkflowParams:
     text_encoder: str
     prompt: str
     negative_prompt: str
-    seconds: int
+    # 長さ（秒。0.1〜10.0、小数第 1 位まで）
+    seconds: float
     steps: int
     seed: int
 
@@ -50,7 +57,9 @@ def build_sound_workflow(params: SoundWorkflowParams) -> dict[str, Any]:
     """ComfyUI の POST /prompt に送るワークフロー（API 形式）を組み立てる。
 
     CheckpointLoaderSimple・CLIPLoader → CLIPTextEncode（2つ。CLIPLoader の出力を使う）
-    → KSampler（EmptyLatentAudio から）→ VAEDecodeAudio → PreviewAudio の順につなぐ。
+    → ConditioningStableAudio（長さを伝える）→ KSampler（EmptyLatentAudio から）
+    → VAEDecodeAudio → TrimAudioDuration（長さの分だけ残す）→ PreviewAudio の順につなぐ。
+    EmptyLatentAudio は 1 秒より短くできないため、1 秒より短い音は 1 秒で作ってから切る。
     """
     return {
         CHECKPOINT_NODE_ID: {
@@ -73,16 +82,25 @@ def build_sound_workflow(params: SoundWorkflowParams) -> dict[str, Any]:
             "class_type": "CLIPTextEncode",
             "inputs": {"text": params.negative_prompt, "clip": [TEXT_ENCODER_NODE_ID, 0]},
         },
+        CONDITIONING_NODE_ID: {
+            "class_type": "ConditioningStableAudio",
+            "inputs": {
+                "positive": [POSITIVE_NODE_ID, 0],
+                "negative": [NEGATIVE_NODE_ID, 0],
+                "seconds_start": 0.0,
+                "seconds_total": params.seconds,
+            },
+        },
         LATENT_NODE_ID: {
             "class_type": "EmptyLatentAudio",
-            "inputs": {"seconds": params.seconds, "batch_size": 1},
+            "inputs": {"seconds": max(params.seconds, LATENT_SECONDS_MIN), "batch_size": 1},
         },
         SAMPLER_NODE_ID: {
             "class_type": "KSampler",
             "inputs": {
                 "model": [CHECKPOINT_NODE_ID, _MODEL_OUTPUT],
-                "positive": [POSITIVE_NODE_ID, 0],
-                "negative": [NEGATIVE_NODE_ID, 0],
+                "positive": [CONDITIONING_NODE_ID, 0],
+                "negative": [CONDITIONING_NODE_ID, 1],
                 "latent_image": [LATENT_NODE_ID, 0],
                 "seed": params.seed,
                 "steps": params.steps,
@@ -99,8 +117,16 @@ def build_sound_workflow(params: SoundWorkflowParams) -> dict[str, Any]:
                 "vae": [CHECKPOINT_NODE_ID, _VAE_OUTPUT],
             },
         },
+        TRIM_NODE_ID: {
+            "class_type": "TrimAudioDuration",
+            "inputs": {
+                "audio": [DECODE_NODE_ID, 0],
+                "start_index": 0.0,
+                "duration": params.seconds,
+            },
+        },
         PREVIEW_NODE_ID: {
             "class_type": "PreviewAudio",
-            "inputs": {"audio": [DECODE_NODE_ID, 0]},
+            "inputs": {"audio": [TRIM_NODE_ID, 0]},
         },
     }

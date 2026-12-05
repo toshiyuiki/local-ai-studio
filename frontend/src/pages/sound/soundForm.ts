@@ -1,4 +1,3 @@
-import type { SelectOption } from '../../components/ui/SelectField';
 import { countChars } from '../../services/text/charCount';
 import type { SoundGeneration, SoundGenerationCreateRequest } from '../../services/sound/types';
 
@@ -8,9 +7,12 @@ import type { SoundGeneration, SoundGenerationCreateRequest } from '../../servic
 /** 作りたい音・除きたい音の最大の文字数 */
 export const SOUND_PROMPT_MAX_LENGTH = 500;
 
-/** 長さ（秒）の範囲 */
-export const SECONDS_MIN = 1;
+/** 長さ（秒）の範囲（0.1 秒刻み） */
+export const SECONDS_MIN = 0.1;
 export const SECONDS_MAX = 10;
+
+/** 長さの入力欄の刻み */
+export const SECONDS_STEP = 0.1;
 
 /** ステップの範囲 */
 export const STEPS_MIN = 10;
@@ -19,20 +21,16 @@ export const STEPS_MAX = 50;
 /** シードの最大 */
 export const SEED_MAX = 4294967295;
 
-/** 数値の入力欄の範囲 */
-export type NumberRange = { min: number; max: number };
+/** 数値の入力欄の範囲（step は入力欄の刻み） */
+export type NumberRange = { min: number; max: number; step: number };
 
-/** ステップの入力欄の範囲（入力欄の min・max に使う。確認は上の定数で行う） */
-export const STEPS_RANGE: NumberRange = { min: STEPS_MIN, max: STEPS_MAX };
-
-/** 長さの選択肢（「1 秒」〜「10 秒」） */
-export const SECONDS_OPTIONS: readonly SelectOption[] = Array.from(
-  { length: SECONDS_MAX - SECONDS_MIN + 1 },
-  (_, index) => {
-    const seconds = String(SECONDS_MIN + index);
-    return { value: seconds, label: `${seconds} 秒` };
-  },
-);
+/** 長さ・ステップの入力欄の範囲（入力欄の min・max・step に使う。確認は上の定数で行う） */
+export const SECONDS_RANGE: NumberRange = {
+  min: SECONDS_MIN,
+  max: SECONDS_MAX,
+  step: SECONDS_STEP,
+};
+export const STEPS_RANGE: NumberRange = { min: STEPS_MIN, max: STEPS_MAX, step: 1 };
 
 /** 「作りたい音」の例（試しで説明に近い音になったもの。押すと入力欄に写す） */
 export const SOUND_PROMPT_EXAMPLES: readonly string[] = [
@@ -49,13 +47,13 @@ export const JAPANESE_WARNING = '日本語はほとんど読めません。英�
 
 /** 入力欄の下に出す目安の文言 */
 export const SETTINGS_HINT =
-  '目安：3 秒で約 80 秒、10 秒で約 2 分半（ステップ 25。ほかの生成を待つ時間は含みません）';
+  '目安：1 秒以下で約 70 秒、3 秒で約 80 秒、10 秒で約 2 分半（ステップ 25。ほかの生成を待つ時間は含みません）';
 
 /** 入力欄の状態（数値も入力欄の文字列のまま持つ） */
 export type SoundForm = {
   prompt: string;
   negativePrompt: string;
-  /** 長さ（SECONDS_OPTIONS の値） */
+  /** 長さ（秒。0.1 秒刻み） */
   seconds: string;
   steps: string;
   /** シード（空なら毎回変わる） */
@@ -69,7 +67,7 @@ export type SoundFormField = keyof SoundForm;
 export const INITIAL_FORM: SoundForm = {
   prompt: '',
   negativePrompt: '',
-  seconds: '3',
+  seconds: '0.5',
   steps: '25',
   seed: '',
 };
@@ -78,6 +76,7 @@ export const INITIAL_FORM: SoundForm = {
 export type SoundFormErrors = {
   prompt: string | null;
   negativePrompt: string | null;
+  seconds: string | null;
   steps: string | null;
   seed: string | null;
 };
@@ -86,6 +85,7 @@ export type SoundFormErrors = {
 export const NO_ERRORS: SoundFormErrors = {
   prompt: null,
   negativePrompt: null,
+  seconds: null,
   steps: null,
   seed: null,
 };
@@ -113,10 +113,21 @@ function parseInteger(value: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-/** 長さの値。選択肢にない値なら最初の値（3 秒） */
-function toSeconds(value: string): number {
-  const option = SECONDS_OPTIONS.find((o) => o.value === value);
-  return Number(option?.value ?? INITIAL_FORM.seconds);
+/**
+ * 長さの文字列を数にする。0.1 の倍数（小数第 1 位まで）でなければ null。
+ * 0.3 は 2 進数では 0.1 の 3 倍ちょうどにならないため、10 倍して整数に近いかで確かめる
+ */
+function parseTenths(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(trimmed)) return null;
+  const tenths = Math.round(Number(trimmed) * 10);
+  if (Math.abs(Number(trimmed) * 10 - tenths) > 1e-6) return null;
+  return tenths / 10;
+}
+
+/** 長さを小数第 1 位まで出す（0.5 → 「0.5」、3 → 「3.0」） */
+export function formatSeconds(seconds: number): string {
+  return seconds.toFixed(1);
 }
 
 /**
@@ -135,6 +146,12 @@ export function checkSoundForm(form: SoundForm): SoundFormCheck {
       ? `除きたい音は ${SOUND_PROMPT_MAX_LENGTH} 文字以内で入力してください`
       : null;
 
+  const seconds = parseTenths(form.seconds);
+  const secondsError =
+    seconds !== null && seconds >= SECONDS_MIN && seconds <= SECONDS_MAX
+      ? null
+      : `長さは ${formatSeconds(SECONDS_MIN)}〜${formatSeconds(SECONDS_MAX)} の数で入力してください（0.1 秒刻み）`;
+
   const steps = parseInteger(form.steps);
   const stepsError =
     steps !== null && steps >= STEPS_MIN && steps <= STEPS_MAX
@@ -148,8 +165,14 @@ export function checkSoundForm(form: SoundForm): SoundFormCheck {
       ? null
       : `シードは 0〜${SEED_MAX} の整数で入力してください（空なら毎回変わります）`;
 
-  const errors: SoundFormErrors = { prompt, negativePrompt, steps: stepsError, seed: seedError };
-  if (Object.values(errors).some((error) => error !== null) || steps === null) {
+  const errors: SoundFormErrors = {
+    prompt,
+    negativePrompt,
+    seconds: secondsError,
+    steps: stepsError,
+    seed: seedError,
+  };
+  if (Object.values(errors).some((error) => error !== null) || steps === null || seconds === null) {
     return { errors, request: null };
   }
   return {
@@ -157,7 +180,7 @@ export function checkSoundForm(form: SoundForm): SoundFormCheck {
     request: {
       prompt: form.prompt,
       negative_prompt: form.negativePrompt,
-      seconds: toSeconds(form.seconds),
+      seconds,
       steps,
       seed,
     },
@@ -166,11 +189,10 @@ export function checkSoundForm(form: SoundForm): SoundFormCheck {
 
 /** 生成の設定を入力欄に写す（「同じ設定で入力」）。シードも写す */
 export function copyGenerationToForm(generation: SoundGeneration): SoundForm {
-  const seconds = String(generation.seconds);
   return {
     prompt: generation.prompt,
     negativePrompt: generation.negative_prompt,
-    seconds: SECONDS_OPTIONS.some((o) => o.value === seconds) ? seconds : INITIAL_FORM.seconds,
+    seconds: formatSeconds(generation.seconds),
     steps: String(generation.steps),
     seed: String(generation.seed),
   };

@@ -44,7 +44,8 @@ class SoundGenerationParams:
 
     prompt: str
     negative_prompt: str
-    seconds: int
+    # 長さ（秒。小数第 1 位まで）
+    seconds: float
     steps: int
     seed: int | None
 

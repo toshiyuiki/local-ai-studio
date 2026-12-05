@@ -126,14 +126,14 @@ describe('useSoundPresenter', () => {
       expect(form(result).values).toEqual({
         prompt: '',
         negativePrompt: '',
-        seconds: '3',
+        seconds: '0.5',
         steps: '25',
         seed: '',
       });
-      expect(form(result).secondsOptions).toHaveLength(10);
-      expect(form(result).stepsRange).toEqual({ min: 10, max: 50 });
+      expect(form(result).secondsRange).toEqual({ min: 0.1, max: 10, step: 0.1 });
+      expect(form(result).stepsRange).toEqual({ min: 10, max: 50, step: 1 });
       expect(form(result).hint).toBe(
-        '目安：3 秒で約 80 秒、10 秒で約 2 分半（ステップ 25。ほかの生成を待つ時間は含みません）',
+        '目安：1 秒以下で約 70 秒、3 秒で約 80 秒、10 秒で約 2 分半（ステップ 25。ほかの生成を待つ時間は含みません）',
       );
       expect(form(result).examples).toHaveLength(6);
     });
@@ -166,6 +166,7 @@ describe('useSoundPresenter', () => {
     it('「生成する」を押すまでは確認の理由を出さず、押したら出して送らない', async () => {
       const { result } = await renderLoaded();
       act(() => form(result).onFieldChange('steps', '5'));
+      act(() => form(result).onFieldChange('seconds', '0.05'));
       expect(form(result).errors.steps).toBeNull();
 
       act(() => form(result).onSubmit());
@@ -173,6 +174,7 @@ describe('useSoundPresenter', () => {
       expect(form(result).errors).toEqual({
         prompt: '作りたい音を入力してください',
         negativePrompt: null,
+        seconds: '長さは 0.1〜10.0 の数で入力してください（0.1 秒刻み）',
         steps: 'ステップは 10〜50 の整数で入力してください',
         seed: null,
       });
@@ -182,7 +184,7 @@ describe('useSoundPresenter', () => {
     it('本文を送り（シードが空なら null）、一覧を取り直す。入力は残す', async () => {
       vi.mocked(createSoundGeneration).mockResolvedValue(queuedSoundGeneration());
       const { result, invalidate } = await renderLoaded();
-      act(() => form(result).onFieldChange('seconds', '4'));
+      act(() => form(result).onFieldChange('seconds', '2.5'));
 
       typeAndSubmit(result);
 
@@ -190,7 +192,7 @@ describe('useSoundPresenter', () => {
         expect(createSoundGeneration).toHaveBeenCalledWith(1, {
           prompt: 'footsteps walking on gravel',
           negative_prompt: '',
-          seconds: 4,
+          seconds: 2.5,
           steps: 25,
           seed: null,
         }),
@@ -337,7 +339,7 @@ describe('useSoundPresenter', () => {
     expect(form(result).values).toEqual({
       prompt: 'rain',
       negativePrompt: 'music',
-      seconds: '7',
+      seconds: '7.0',
       steps: '40',
       seed: '9',
     });

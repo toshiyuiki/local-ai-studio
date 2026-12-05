@@ -5,7 +5,7 @@ import SoundFormView, { type SoundFormViewProps } from '../../../src/pages/sound
 import {
   JAPANESE_WARNING,
   NO_ERRORS,
-  SECONDS_OPTIONS,
+  SECONDS_RANGE,
   SETTINGS_HINT,
   SOUND_PROMPT_EXAMPLES,
   STEPS_RANGE,
@@ -20,11 +20,11 @@ import SoundView from '../../../src/pages/sound/SoundView';
 function formProps(overrides: Partial<SoundFormViewProps> = {}): SoundFormViewProps {
   return {
     sendError: null,
-    values: { prompt: '', negativePrompt: '', seconds: '3', steps: '25', seed: '' },
+    values: { prompt: '', negativePrompt: '', seconds: '0.5', steps: '25', seed: '' },
     examples: SOUND_PROMPT_EXAMPLES,
     warnings: { prompt: null, negativePrompt: null },
-    secondsOptions: SECONDS_OPTIONS,
     errors: NO_ERRORS,
+    secondsRange: SECONDS_RANGE,
     stepsRange: STEPS_RANGE,
     hint: SETTINGS_HINT,
     submitting: false,
@@ -42,7 +42,7 @@ const ITEM: SoundGenerationItem = {
   statusText: '完了',
   statusTone: 'success',
   prompt: 'three knocks on a wooden door',
-  summary: '3 秒 / ステップ 25 / シード 42',
+  summary: '3.0 秒 / ステップ 25 / シード 42',
   createdAt: '2026-12-05 10:00',
   audio: { src: '/api/projects/1/sound-generations/7/audio', fileName: 'sound-7.flac' },
   canCancel: false,
@@ -74,7 +74,10 @@ describe('SoundFormView', () => {
     render(<SoundFormView {...props} />);
 
     expect(screen.getByText(SETTINGS_HINT)).toBeInTheDocument();
-    expect(screen.getByLabelText('長さ')).toHaveValue('3');
+    expect(screen.getByLabelText('長さ（秒）')).toHaveValue(0.5);
+    expect(screen.getByLabelText('長さ（秒）')).toHaveAttribute('step', '0.1');
+    expect(screen.getByLabelText('長さ（秒）')).toHaveAttribute('min', '0.1');
+    expect(screen.getByLabelText('長さ（秒）')).toHaveAttribute('max', '10');
     expect(screen.getByLabelText('ステップ')).toHaveValue(25);
     expect(screen.getByLabelText('シード')).toHaveValue(null);
 
@@ -82,8 +85,8 @@ describe('SoundFormView', () => {
     expect(props.onFieldChange).toHaveBeenCalledWith('prompt', 'a');
     await user.type(screen.getByLabelText('除きたい音（英語）'), 'm');
     expect(props.onFieldChange).toHaveBeenCalledWith('negativePrompt', 'm');
-    await user.selectOptions(screen.getByLabelText('長さ'), '10');
-    expect(props.onFieldChange).toHaveBeenCalledWith('seconds', '10');
+    await user.type(screen.getByLabelText('長さ（秒）'), '5');
+    expect(props.onFieldChange).toHaveBeenCalledWith('seconds', '0.55');
     await user.type(screen.getByLabelText('シード'), '7');
     expect(props.onFieldChange).toHaveBeenCalledWith('seed', '7');
 
@@ -172,7 +175,7 @@ describe('SoundGenerationListView', () => {
     expect(within(item).getByText('完了')).toHaveClass('sound-generation__status', 'text-success');
     expect(item).toHaveTextContent('2026-12-05 10:00');
     expect(item).toHaveTextContent('three knocks on a wooden door');
-    expect(item).toHaveTextContent('3 秒 / ステップ 25 / シード 42');
+    expect(item).toHaveTextContent('3.0 秒 / ステップ 25 / シード 42');
 
     const audio = container.querySelector('audio');
     expect(audio).toHaveAttribute('src', '/api/projects/1/sound-generations/7/audio');

@@ -25,7 +25,7 @@
 | status | varchar(16) | 必須、`queued`・`running`・`completed`・`error`・`canceled` のどれか | `image_generations` と同じ（`33_data_image.md`） |
 | prompt | text | 必須 | 説明（1〜500 文字） |
 | negative_prompt | text | 必須、既定値 空文字 | 除きたい音（0〜500 文字） |
-| seconds | smallint | 必須 | 長さ（1〜10 秒） |
+| seconds | numeric(3,1) | 必須 | 長さ（0.1〜10.0 秒、0.1 秒刻み。`feature/10-sound-seconds` で smallint から変えた。今の行はそのままの値になる） |
 | steps | smallint | 必須 | ステップ数（10〜50） |
 | seed | bigint | 必須 | 作るときに省略したら、backend が決めた値を入れる |
 | comfyui_prompt_id | varchar(64) | 空を許す | ComfyUI の `prompt_id`（取り消しに使う） |

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   INITIAL_FORM,
-  SECONDS_OPTIONS,
+  SECONDS_RANGE,
   SOUND_PROMPT_EXAMPLES,
   checkSoundForm,
   containsJapanese,
   copyGenerationToForm,
+  formatSeconds,
   type SoundForm,
 } from '../../../src/pages/sound/soundForm';
 import { soundGeneration } from '../../helpers/soundFixtures';
@@ -15,30 +16,24 @@ function formWith(overrides: Partial<SoundForm>): SoundForm {
 }
 
 describe('sound/soundForm', () => {
-  it('最初の値は、長さ 3 秒・ステップ 25・シードは空', () => {
+  it('最初の値は、長さ 0.5 秒・ステップ 25・シードは空', () => {
     expect(INITIAL_FORM).toEqual({
       prompt: '',
       negativePrompt: '',
-      seconds: '3',
+      seconds: '0.5',
       steps: '25',
       seed: '',
     });
   });
 
-  it('長さの選択肢は 1〜10 秒', () => {
-    expect(SECONDS_OPTIONS.map((o) => o.value)).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-      '5',
-      '6',
-      '7',
-      '8',
-      '9',
-      '10',
-    ]);
-    expect(SECONDS_OPTIONS[2]).toEqual({ value: '3', label: '3 秒' });
+  it('長さの入力欄は 0.1〜10 秒・0.1 刻み', () => {
+    expect(SECONDS_RANGE).toEqual({ min: 0.1, max: 10, step: 0.1 });
+  });
+
+  it('長さは小数第 1 位まで出す', () => {
+    expect(formatSeconds(0.5)).toBe('0.5');
+    expect(formatSeconds(3)).toBe('3.0');
+    expect(formatSeconds(10)).toBe('10.0');
   });
 
   it('例は 6 つ', () => {
@@ -49,7 +44,7 @@ describe('sound/soundForm', () => {
   describe('入力の確認', () => {
     it('通れば本文を作る（シードが空なら null）', () => {
       expect(checkSoundForm(formWith({ negativePrompt: 'music', seconds: '10' }))).toEqual({
-        errors: { prompt: null, negativePrompt: null, steps: null, seed: null },
+        errors: { prompt: null, negativePrompt: null, seconds: null, steps: null, seed: null },
         request: {
           prompt: 'footsteps walking on gravel',
           negative_prompt: 'music',
@@ -58,6 +53,19 @@ describe('sound/soundForm', () => {
           seed: null,
         },
       });
+    });
+
+    it.each([
+      ['0.5', 0.5],
+      ['0.1', 0.1],
+      ['0.3', 0.3],
+      [' 2.5 ', 2.5],
+      ['3', 3],
+      ['3.0', 3],
+      ['.5', 0.5],
+      ['10', 10],
+    ])('長さ %s は %d 秒として送る', (seconds, expected) => {
+      expect(checkSoundForm(formWith({ seconds })).request?.seconds).toBe(expected);
     });
 
     it('シードを入れたら数にする（上限 4294967295 まで）', () => {
@@ -74,6 +82,14 @@ describe('sound/soundForm', () => {
         'negativePrompt',
         '除きたい音は 500 文字以内で入力してください',
       ],
+      ...['0', '0.05', '10.1', '2.55', '-1', '', 'abc', '1e1'].map(
+        (seconds) =>
+          [
+            { seconds },
+            'seconds',
+            '長さは 0.1〜10.0 の数で入力してください（0.1 秒刻み）',
+          ] as const,
+      ),
       [{ steps: '9' }, 'steps', 'ステップは 10〜50 の整数で入力してください'],
       [{ steps: '51' }, 'steps', 'ステップは 10〜50 の整数で入力してください'],
       [{ steps: '25.5' }, 'steps', 'ステップは 10〜50 の整数で入力してください'],
@@ -126,6 +142,7 @@ describe('sound/soundForm', () => {
           seed: 9,
         }),
       ),
-    ).toEqual({ prompt: 'rain', negativePrompt: 'music', seconds: '7', steps: '40', seed: '9' });
+    ).toEqual({ prompt: 'rain', negativePrompt: 'music', seconds: '7.0', steps: '40', seed: '9' });
+    expect(copyGenerationToForm(soundGeneration({ seconds: 0.3 })).seconds).toBe('0.3');
   });
 });
