@@ -1,5 +1,5 @@
 # ローカルAIスタジオ：Docker Compose 定義
-# db / ollama / comfyui / image-embedder / forma-runner / backend / frontend（CPU のみで動作）
+# db / ollama / comfyui / image-embedder / forma-runner / voice / backend / frontend（CPU のみで動作）
 name: local-ai-studio
 
 services:
@@ -101,6 +101,22 @@ services:
       - ./forma-runner:/app
     ports:
       - "${FORMA_RUNNER_PORT:-8180}:8000"
+
+  # 日本語の文章から声を作る API（Style-Bert-VITS2 + FastAPI。28_api_voice.md の「2.」）
+  # BERT と声は data/voice に置く（scripts/setup-models.ps1）。秘密の値（DB のパスワードなど）は渡さない
+  voice:
+    build: ./voice
+    image: local-ai-studio/voice:dev
+    restart: unless-stopped
+    environment:
+      VOICE_BERT_DIR: /models/bert
+      VOICE_MODELS_DIR: /models/voices
+      TORCH_NUM_THREADS: "8"
+    volumes:
+      - ./voice:/app
+      - ./data/voice:/models:ro
+    ports:
+      - "${VOICE_PORT:-8190}:8000"
 
   # バックエンド（FastAPI）
   backend:

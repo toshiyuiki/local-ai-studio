@@ -55,7 +55,8 @@ Copy-Item .env.example .env
 # 2. コンテナをビルドして起動する（初回は ComfyUI のビルドに時間がかかる）
 docker compose up -d --build
 
-# 3. モデルをダウンロードする（約10GB。image-embedder はモデルがないと起動に失敗し、ダウンロードのあとに起動し直す）
+# 3. モデルをダウンロードする（約12GB。image-embedder はモデルがないと起動に失敗し、ダウンロードのあとに起動し直す。
+#    voice はモデルがなくても起動し、最初の生成のときに読み込む）
 powershell -ExecutionPolicy Bypass -File scripts\setup-models.ps1
 ```
 
@@ -83,6 +84,7 @@ This Stability AI Model is licensed under the [Stability AI Community License](h
 | ComfyUI | ブラウザで http://localhost:8188 を開く |
 | image-embedder | ブラウザで http://localhost:8100/health を開く（起動のあと、モデルの読み込みに 30 秒ほどかかる） |
 | forma-runner | ブラウザで http://localhost:8180/health を開く（3D モデルの台本を計算する。Forma の版が表示される） |
+| voice | ブラウザで http://localhost:8190/health を開く（声を作る。Style-Bert-VITS2 の版が表示される）。置いた声の一覧は http://localhost:8190/voices |
 | Ollama | `docker compose exec ollama ollama run qwen2.5:0.5b "こんにちは"` |
 | DB | `docker compose exec db psql -U studio -d studio -c "SELECT extversion FROM pg_extension WHERE extname='vector';"` |
 
@@ -117,6 +119,11 @@ docker compose exec forma-runner pytest
 docker compose exec forma-runner ruff check .
 docker compose exec forma-runner ruff format --check .
 
+# voice（モデルは読み込まず、生成の部分を偽物にする）
+docker compose exec voice pytest
+docker compose exec voice ruff check .
+docker compose exec voice ruff format --check .
+
 # frontend
 docker compose exec frontend npm test
 docker compose exec frontend npm run lint
@@ -137,6 +144,9 @@ docker compose restart image-embedder
 
 # forma-runner のコードを変えたとき：起動し直す（自動の再読み込みはしない）
 docker compose restart forma-runner
+
+# voice のコードや声のファイルを変えたとき：起動し直す（自動の再読み込みはしない。読み込んだ声はメモリに残るため）
+docker compose restart voice
 
 # frontend の依存関係（package.json）を変えたとき：node_modules を作り直して起動する
 docker compose up -d --build -V frontend
@@ -182,6 +192,7 @@ docker compose exec frontend npm run generate:api
 ├── frontend/              # フロントエンド（React）
 ├── image-embedder/        # 画像検索の特徴を作る API（FastAPI + CLIP・DINOv2）
 ├── forma-runner/          # 3D モデルの台本を計算する API（FastAPI + Forma の CLI）
+├── voice/                 # 日本語の文章から声を作る API（FastAPI + Style-Bert-VITS2）
 ├── docker/
 │   ├── comfyui/           # ComfyUI の Dockerfile とテスト用ワークフロー
 │   └── db/init/           # DB の初期化 SQL

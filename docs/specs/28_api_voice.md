@@ -118,9 +118,21 @@ data/voice/
 
 - ベースは `python:3.11-slim-bookworm`（試しと同じ。Style-Bert-VITS2 2.5.0 が動いた版）。パッケージは uv の `pyproject.toml` と `uv.lock` で固定する。PyTorch は CPU 版の配布元から入れる
 - 読みの辞書（pyopenjtalk の辞書）は、イメージを作るときに取得しておく（短い文の読みを 1 回作る。実行中には取りに行かない）
-- 読みの辞書のライブラリなどのビルドに要るもの（`build-essential`・`cmake`）は、ビルドの段だけに入れ、動かすイメージには入れない（入れなくて済むかは実装で確かめる）
+- 読みの辞書のライブラリなどのビルドに要るもの（`build-essential`・`cmake`）は、ビルドの段だけに入れ、動かすイメージには入れない
+  - 実装で決めた点（`feature/11-voice-runner`）：使う依存はどれも x86_64 の wheel があり、ビルドの道具は要らなかった（1 段の Dockerfile）
 - root ではないユーザーで動かす。`voice` のコンテナには、秘密の値（DB のパスワードなど）を渡さない
+  - 実装で決めた点：ユーザー名は `sbv2`（`voice` は Debian に最初からあるグループの名前で、同じ名前のユーザーを作れなかった）
+- イメージの大きさは約 3.3GB（`feature/11-voice-runner` で作ったもの）
 - Uvicorn は `--reload` を使わない（コードを変えたら `docker compose restart voice`）
+
+#### 確かめた結果（`feature/11-voice-runner`、2026-12-05）
+
+本物のモデル（BERT・jvnv-F1-jp）で、`voice` を単独で動かして確かめた。
+
+- 起動したあとのメモリは約 57MB（モデルを読み込まない）。1 本作ったあとは約 1.7GB
+- 最初の 1 本（45 文字、Happy）は 51 秒（BERT・声の読み込みを含む。辞書は取りに行かなかった）、2 本目は 7.7 秒
+- 速さ 0.8・声の高さ 1.2・スタイルの強さ 3.0（Sad）で 10.3 秒
+- 声・スタイルがないときの 400、範囲の外の 422 が仕様どおりに返った
 
 ## 3. 生成の作業者
 
@@ -292,6 +304,7 @@ data/voice/
 ### `voice`
 
 - ディレクトリ：`voice/app/main.py`（API）、`app/voices.py`（声の一覧、BERT・声の読み込みと保持）、`app/synth.py`（生成と FLAC への変換）、`app/config.py`、`tests/`、`Dockerfile`、`pyproject.toml`
+  - 実装で決めた点（`feature/11-voice-runner`）：`app/voices.py` は声の一覧と探す処理だけにし、BERT・声の読み込みと保持は `app/synth.py` の `Synthesizer` に置いた（読み込みは生成の流れの一部のため）。Style-Bert-VITS2 を呼ぶ部分は `StyleBertVits2Engine` にまとめ、テストでは偽物に差し替える
 - テスト：モデルを読み込まずに動かせるよう、生成の部分（`TTSModel`）を差し替える。声の一覧（ファイルがそろわないフォルダ・名前の決まりに合わないフォルダを無視する）、エラーの `code`、入力の 422、FLAC への変換を確かめる。コマンドは `docker compose exec voice pytest` など、README.md の「テスト・静的チェック」に足す
 - 本物のモデルでの確認は、作業の「④ 検証」で行う：画面から声を作って再生・ダウンロードできること、声・スタイル・速さ・強さ・高さを変えて音が変わること、生成中の取り消し、`voice` を止めたときのエラー
 

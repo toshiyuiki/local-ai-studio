@@ -564,6 +564,7 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 | テスト・静的チェック | pytest・Ruff | 9.2.0・0.17.5 | backend と同じ。テストの TestClient に httpx2（2.16.0）も使う |
 
 - 上の表にない依存（pyopenjtalk-dict・pyworld など）は、style-bert-vits2 が求める版を `uv.lock` で固定する
+- setuptools は 79.0.1 に固定する（`feature/11-voice-runner` で追加）。読みの辞書のライブラリ（pyopenjtalk）が `pkg_resources` を import するが、新しい版（81 以降）にはそれがなく、イメージを作るときの辞書の取得で止まったため。試しのイメージと同じ版
 - ディレクトリ・API・イメージの作り方は `28_api_voice.md` の「2.」「9.」
 - 設定値（環境変数）：`VOICE_BERT_DIR`（既定 `/models/bert`）、`VOICE_MODELS_DIR`（既定 `/models/voices`）、`TORCH_NUM_THREADS`（既定 8。試しと同じ）、`HF_HUB_OFFLINE=1`（実行中にモデルを取りに行かない）。設定値は `app/config.py`（image-embedder と同じく標準ライブラリで読む）
 - docker-compose.yml：`./data/voice:/models:ro` をマウントし、ポート 8190 をホストに公開する（開発中の確認用）

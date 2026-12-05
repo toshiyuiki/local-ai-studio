@@ -67,4 +67,38 @@ if ($LASTEXITCODE -ne 0) { throw '[image-embedder] モデルのダウンロー�
 docker compose restart image-embedder
 if ($LASTEXITCODE -ne 0) { throw '[image-embedder] 起動し直しに失敗しました' }
 
+# ---- ボイスのモデル（BERT と声 2 つ。約 1.8GB。どれも CC BY-SA 4.0）----
+# voice は実行中にダウンロードしないため、ここで data\voice に取得する（28_api_voice.md の「2.」）。
+# 版は取得したときのコミットの ID で固定する（01_architecture.md の「3.」）。取得済みのファイルはダウンロードしない
+$bertBase = 'https://huggingface.co/ku-nlp/deberta-v2-large-japanese-char-wwm/resolve/547b0e8b044fba3f9b84d0ab9f990440bd130c8b'
+$jvnvBase = 'https://huggingface.co/litagin/style_bert_vits2_jvnv/resolve/205830ca1d49e666ddfbf2a755f0108e9cade4dd'
+$voiceFiles = @()
+foreach ($name in 'config.json', 'model.safetensors', 'special_tokens_map.json', 'tokenizer_config.json', 'vocab.txt') {
+    # BERT（文章の読み取り。model.safetensors が約 1.3GB）
+    $voiceFiles += @{ Path = "data\voice\bert\$name"; Url = "$bertBase/$name" }
+}
+$voices = @(
+    @{ Name = 'jvnv-F1-jp'; Model = 'jvnv-F1-jp_e160_s14000.safetensors' }, # 女性（約 250MB）
+    @{ Name = 'jvnv-M1-jp'; Model = 'jvnv-M1-jp_e158_s14000.safetensors' }  # 男性（約 250MB）
+)
+foreach ($v in $voices) {
+    foreach ($name in 'config.json', 'style_vectors.npy', $v.Model) {
+        $voiceFiles += @{ Path = "data\voice\voices\$($v.Name)\$name"; Url = "$jvnvBase/$($v.Name)/$name" }
+    }
+}
+
+foreach ($m in $voiceFiles) {
+    if (Test-Path $m.Path) {
+        Write-Host "[voice] $($m.Path) は取得済みのためスキップします"
+        continue
+    }
+    New-Item -ItemType Directory -Force (Split-Path $m.Path -Parent) | Out-Null
+    Write-Host "[voice] $($m.Path) をダウンロードします"
+    # 途中で失敗したファイルが残らないよう、一時ファイルに保存してから名前を変える
+    $tmp = "$($m.Path).part"
+    curl.exe -L --fail -o $tmp $m.Url
+    if ($LASTEXITCODE -ne 0) { throw "[voice] $($m.Path) のダウンロードに失敗しました" }
+    Move-Item $tmp $m.Path
+}
+
 Write-Host 'モデルのダウンロードが完了しました'
