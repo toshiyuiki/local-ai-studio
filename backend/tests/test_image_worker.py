@@ -320,7 +320,7 @@ async def test_unexpected_error_is_logged(
     make_generation(db, project, user)
     fake.prompt_error = RuntimeError("想定しない")
 
-    with caplog.at_level(logging.ERROR, logger="app.services.image_worker"):
+    with caplog.at_level(logging.ERROR, logger="app.services.comfyui_jobs"):
         await _process(fake)
 
     assert any(record.exc_info for record in caplog.records)

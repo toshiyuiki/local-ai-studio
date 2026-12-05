@@ -26,8 +26,12 @@ def _client(handler: Callable[[httpx2.Request], httpx2.Response]) -> ComfyUIClie
 # 一覧の関数と、ComfyUI のパス
 LISTS = pytest.mark.parametrize(
     ("method", "path"),
-    [("list_checkpoints", "/models/checkpoints"), ("list_loras", "/models/loras")],
-    ids=["checkpoints", "loras"],
+    [
+        ("list_checkpoints", "/models/checkpoints"),
+        ("list_loras", "/models/loras"),
+        ("list_text_encoders", "/models/text_encoders"),
+    ],
+    ids=["checkpoints", "loras", "text_encoders"],
 )
 
 
@@ -110,10 +114,11 @@ CALLS = pytest.mark.parametrize(
         lambda client: client.queue_prompt(WORKFLOW),
         lambda client: client.get_history("p1"),
         lambda client: client.get_image(IMAGE),
+        lambda client: client.get_audio(IMAGE),
         lambda client: client.cancel("p1"),
         lambda client: client.delete_history("p1"),
     ],
-    ids=["queue_prompt", "get_history", "get_image", "cancel", "delete_history"],
+    ids=["queue_prompt", "get_history", "get_image", "get_audio", "cancel", "delete_history"],
 )
 
 
@@ -217,6 +222,32 @@ async def test_get_history_success() -> None:
     )
 
 
+@pytest.mark.anyio
+async def test_get_history_audio() -> None:
+    """PreviewAudio の出力（audio）は、ノードごとの出力の音として返す。
+
+    27_api_sound.md の「2.」。
+    """
+    body = {
+        "p1": {
+            "outputs": {
+                "8": {
+                    "audio": [{"filename": "ComfyUI_00001_.flac", "subfolder": "", "type": "temp"}]
+                }
+            },
+            "status": {"status_str": "success", "completed": True, "messages": []},
+        }
+    }
+
+    result = await _client(lambda _: httpx2.Response(200, json=body)).get_history("p1")
+
+    assert result == ComfyUIPromptResult(
+        succeeded=True,
+        images={},
+        audio={"8": [ComfyUIImage(filename="ComfyUI_00001_.flac", subfolder="", type="temp")]},
+    )
+
+
 @pytest.mark.parametrize(
     "status",
     [
@@ -245,6 +276,8 @@ async def test_get_history_failed(status: dict[str, object]) -> None:
         {"p1": {"outputs": {"7": {"images": "x"}}, "status": {"status_str": "success"}}},
         {"p1": {"outputs": {"7": {"images": [{"filename": 1}]}}, "status": {}}},
         {"p1": {"outputs": {"7": {"images": ["x"]}}, "status": {}}},
+        {"p1": {"outputs": {"8": {"audio": "x"}}, "status": {}}},
+        {"p1": {"outputs": {"8": {"audio": [{"filename": "a.flac"}]}}, "status": {}}},
     ],
     ids=[
         "not-object",
@@ -254,6 +287,8 @@ async def test_get_history_failed(status: dict[str, object]) -> None:
         "images-not-list",
         "filename-not-string",
         "image-not-object",
+        "audio-not-list",
+        "audio-type-missing",
     ],
 )
 @pytest.mark.anyio
@@ -279,6 +314,19 @@ async def test_get_image() -> None:
         "subfolder": "sub",
         "type": "temp",
     }
+
+
+@pytest.mark.anyio
+async def test_get_audio() -> None:
+    """音も GET /view で取り出す（画像と同じ）。"""
+    requests: list[httpx2.Request] = []
+    client = _recording_client(requests, httpx2.Response(200, content=b"fLaCdata"))
+
+    data = await client.get_audio(ComfyUIImage(filename="a.flac", subfolder="", type="temp"))
+
+    assert data == b"fLaCdata"
+    assert requests[0].url.path == "/view"
+    assert dict(requests[0].url.params) == {"filename": "a.flac", "subfolder": "", "type": "temp"}
 
 
 @pytest.mark.anyio

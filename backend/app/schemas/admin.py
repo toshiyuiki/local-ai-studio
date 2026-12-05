@@ -13,6 +13,7 @@ from app.models.image import IMAGE_MODEL_NAME_MAX_LENGTH, LORA_NAME_MAX_LENGTH
 from app.models.image_library import IMAGE_LIBRARY_NAME_MAX_LENGTH, LIBRARY_IMAGE_NAME_MAX_LENGTH
 from app.models.knowledge import DOCUMENT_NAME_MAX_LENGTH, KNOWLEDGE_BASE_NAME_MAX_LENGTH
 from app.models.llm import LLM_MODEL_NAME_MAX_LENGTH
+from app.models.project import FEATURES
 from app.schemas.auth import (
     DISPLAY_NAME_MAX_LENGTH,
     LOGIN_ID_PATTERN,
@@ -119,7 +120,7 @@ class ProjectFeaturesCreate(BaseModel):
     """プロジェクトの作成で送る、有効な AI 機能。
 
     chat・image・rag は必須。image_search（フェーズ7で追加）は省略したら無効
-    （25_api_image_search.md の「5.」）。
+    （25_api_image_search.md の「5.」）。項目は FEATURES と同じにする（テストで確かめる）。
     """
 
     chat: bool
@@ -128,12 +129,12 @@ class ProjectFeaturesCreate(BaseModel):
     image_search: bool = False
     # 3D モデル（フェーズ9で追加。省略したら無効。26_api_model3d.md の「3.」）
     model3d: bool = False
+    # 効果音（フェーズ10で追加。省略したら無効。27_api_sound.md の「3.」）
+    sound: bool = False
 
 
 def _all_features_disabled() -> ProjectFeaturesCreate:
-    return ProjectFeaturesCreate(
-        chat=False, image=False, rag=False, image_search=False, model3d=False
-    )
+    return ProjectFeaturesCreate(**dict.fromkeys(FEATURES, False))
 
 
 class AdminProject(BaseModel):
@@ -158,13 +159,17 @@ class AdminProjectCreateRequest(BaseModel):
 
 
 class ProjectFeaturesUpdate(BaseModel):
-    """プロジェクトの変更で送る、有効な AI 機能。送った機能だけを変える。"""
+    """プロジェクトの変更で送る、有効な AI 機能。送った機能だけを変える。
+
+    項目は FEATURES と同じにする（テストで確かめる）。
+    """
 
     chat: bool = _omittable()
     image: bool = _omittable()
     rag: bool = _omittable()
     image_search: bool = _omittable()
     model3d: bool = _omittable()
+    sound: bool = _omittable()
 
 
 class AdminProjectUpdateRequest(BaseModel):

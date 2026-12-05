@@ -31,7 +31,7 @@
 | backend | アプリの本体（ログイン、権限、各機能） | http://localhost:8000 |
 | db | データベース（ユーザー・会話・画像・操作ログなど、すべての業務データ） | ー |
 | ollama | LLM（チャット・RAG）と埋め込み | ー |
-| comfyui | 画像生成 | http://localhost:8188 （確認用） |
+| comfyui | 画像生成・効果音 | http://localhost:8188 （確認用） |
 | image-embedder | 画像検索（画像の特徴とサムネイルを作る） | http://localhost:8100/health （確認用） |
 | forma-runner | 3D モデル（台本を Forma で計算し、GLB・プレビューを作る） | http://localhost:8180/health （確認用） |
 
@@ -43,6 +43,7 @@
 | 設定（パスワードなど） | プロジェクトのフォルダの `.env` | 毎回取る |
 | Ollama のモデル | Docker のボリューム `ollama-data` | `-IncludeModels` のとき |
 | 画像生成モデル・LoRA | `data\comfyui\models\checkpoints`・`loras` | `-IncludeModels` のとき |
+| 効果音のモデル（Stable Audio Open・T5） | `data\comfyui\models\checkpoints`・`text_encoders` | `-IncludeModels` のとき |
 | 画像検索のモデル（CLIP・DINOv2） | `data\image-embedder\hf` | `-IncludeModels` のとき |
 | バックアップ | `backups\` | ー |
 
@@ -209,7 +210,7 @@ print("updated: " + login_id)
 
 ### プロジェクトを作る・設定する
 
-1. 「プロジェクト」→「プロジェクトを追加」で、名称・説明・有効な機能（チャット・画像生成・RAG・画像検索・3D モデル）を入れる。作ると詳細の画面に移る
+1. 「プロジェクト」→「プロジェクトを追加」で、名称・説明・有効な機能（チャット・画像生成・RAG・画像検索・3D モデル・効果音）を入れる。作ると詳細の画面に移る
 2. 詳細の画面で、次を設定し、区画ごとに「保存する」を押す
    - 基本の情報（名称・説明・有効な機能）
    - 利用できる LLM（チャット・RAG で使う）
@@ -220,7 +221,7 @@ print("updated: " + login_id)
 3. 機能を使わなくなったら、詳細の画面の「アーカイブする」。メンバーは使えなくなるが、データは残り、「アーカイブを解除する」で戻せる
 
 - 機能を有効にしても、LLM・モデルを 1 つも許可していなければ、メンバーは使えない（画面に案内が出る）
-- 3D モデルは、許可するモデルがない。「有効な機能」で「3D モデル」を選べば、メンバーはすぐに使える
+- 3D モデル・効果音は、許可するモデルがない。「有効な機能」で「3D モデル」「効果音」を選べば、メンバーはすぐに使える
 
 ### 3D モデルの使いかた（利用者に伝えること）
 
@@ -256,14 +257,14 @@ print("updated: " + login_id)
 
 ### LLM（Ollama）
 
-最初から使うモデル（LLM の `qwen2.5:0.5b`・`gemma3:270m`、埋め込み用の `granite-embedding:278m`、画像生成の SD1.5 と LCM-LoRA、画像検索の CLIP・DINOv2）は、次のコマンドでまとめて入れられる（インターネットへの接続が要る。合わせて約 4.3GB）。
+最初から使うモデル（LLM の `qwen2.5:0.5b`・`gemma3:270m`、埋め込み用の `granite-embedding:278m`、画像生成の SD1.5 と LCM-LoRA、画像検索の CLIP・DINOv2、効果音の Stable Audio Open 1.0 と T5-base）は、次のコマンドでまとめて入れられる（インターネットへの接続が要る。合わせて約 10GB）。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup-models.ps1
 ```
 
 - ComfyUI と画像検索のファイルは、すでにあればダウンロードしない。Ollama のモデルは毎回 Ollama のサイトに問い合わせる（入っていて新しければ、ほぼ時間はかからない）
-- 画像検索のモデル（約 950MB）は Hugging Face から取る。ダウンロードが遅いことがある（2026-11 の時点で毎秒 200KB ほどのときがあり、1 時間以上かかる）
+- 画像検索のモデル（約 950MB）と効果音のモデル（約 5.7GB）は Hugging Face から取る。ダウンロードが遅いことがある（2026-11〜12 の時点で毎秒 200KB ほどのときがあり、効果音のモデルは数時間かかることがある）
 
 ほかのモデルを追加・削除する（モデルの名前は Ollama のサイト https://ollama.com/library で調べる）：
 
@@ -293,6 +294,20 @@ docker compose exec ollama ollama rm llama3.2:1b       # 削除する（例）
 - 消したファイルを許可していたプロジェクトでは、許可の一覧に「（ComfyUI にありません）」と出る。チェックを外して保存する
 - ファイルで足したモデル・LoRA は `setup-models.ps1` では入れ直せない。入手元（URL）を記録しておく（「10.」）
 - 画像生成モデルを読み込むと、ComfyUI はメモリを約 8GB 使う
+- 効果音のモデル（`stable-audio-open-1.0.safetensors`）も `checkpoints` にあるが、画像生成モデルの一覧には出ない（許可もできない）
+
+### 効果音のモデル（ComfyUI）
+
+効果音は、モデルが 1 つに決まっている（Stable Audio Open 1.0 と、文章の読み取りの T5-base）。`setup-models.ps1` で次の場所に入る。管理画面での許可はなく、プロジェクトの「有効な機能」で「効果音」を選べば、メンバーはすぐに使える。
+
+| ファイル | フォルダ |
+|---|---|
+| `stable-audio-open-1.0.safetensors`（約 4.9GB） | `data\comfyui\models\checkpoints` |
+| `t5-base.safetensors`（約 0.9GB） | `data\comfyui\models\text_encoders` |
+
+- **ファイルを消さない・名前を変えない**。ないと、効果音の生成が「効果音のモデル「○○」が ComfyUI にありません」で失敗する。ファイル名を変えるときは `.env` の `SOUND_MODEL`・`SOUND_TEXT_ENCODER` も合わせ、`docker compose up -d backend` を実行する
+- 効果音のモデルを読み込むと、ComfyUI はメモリを約 6GB（最大 約 9GB）使う。画像生成と交互に使うと最大 約 13GB になり、ほかのコンテナと合わせてメモリが足りなくなることがある（`01_architecture.md` の「メモリ不足のおそれ」）
+- Stability AI Community License のモデル。会社の業務で使うときの決まりは、効果音の画面と README の説明を見る
 
 ### 画像検索のモデル（image-embedder）
 
@@ -384,7 +399,7 @@ docker compose exec ollama ollama rm llama3.2:1b       # 削除する（例）
 # DB と .env（数秒で終わる）。backups\<日時>\ にできる
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
 
-# モデルのファイルも含める（約 4.3GB、1 分ほど。モデルの追加・削除の前後に）。backups\models\<日時>\ にできる
+# モデルのファイルも含める（約 10GB、数分。モデルの追加・削除の前後に）。backups\models\<日時>\ にできる
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1 -IncludeModels -Destination backups\models -Keep 3
 ```
 

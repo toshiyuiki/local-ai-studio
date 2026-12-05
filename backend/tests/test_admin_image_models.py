@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import Project, ProjectImageModel, ProjectLora, User
 from app.services import image_models as image_models_service
 from app.services.audit import AuditActor
@@ -522,3 +523,48 @@ def test_replace_allowed_concurrent_change(
         )
 
     assert _allowed_names(db, kind, project) == ["a.safetensors"]
+
+
+# ---- 効果音のモデル（27_api_sound.md の「2.」） ----
+
+
+@pytest.fixture
+def sound_model(monkeypatch: pytest.MonkeyPatch) -> str:
+    """効果音のモデルのファイル名（SOUND_MODEL）を決める。"""
+    name = "stable-audio-open-1.0.safetensors"
+    monkeypatch.setattr(get_settings(), "sound_model", name)
+    return name
+
+
+def test_list_image_models_excludes_sound_model(
+    client: TestClient, admin: User, fake_comfyui: FakeComfyUIClient, sound_model: str
+) -> None:
+    """効果音のモデルは checkpoints にあっても、画像生成モデルの一覧に出さない。"""
+    fake_comfyui.checkpoints = ["v1-5.safetensors", sound_model]
+
+    response = client.get("/api/admin/image-models")
+
+    assert response.status_code == 200
+    assert [item["name"] for item in response.json()] == ["v1-5.safetensors"]
+
+
+def test_allow_sound_model_as_image_model(
+    client: TestClient,
+    db: Session,
+    admin: User,
+    create_project: ProjectFactory,
+    fake_comfyui: FakeComfyUIClient,
+    sound_model: str,
+) -> None:
+    """効果音のモデルは、画像生成モデルとして許可できない（ComfyUI にないものと同じ 400）。"""
+    project = create_project(image=True)
+    fake_comfyui.checkpoints = ["v1-5.safetensors", sound_model]
+
+    response = client.put(
+        f"/api/admin/projects/{project.id}/image-models",
+        json={"names": [sound_model]},
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": f"ComfyUI にないモデルは許可できません：{sound_model}"}
+    assert db.scalars(select(ProjectImageModel)).all() == []

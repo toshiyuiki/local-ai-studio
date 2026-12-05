@@ -503,6 +503,7 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 
 ### docker-compose.yml・スクリプト
 
+- backend の environment に `SOUND_MODEL`・`SOUND_TEXT_ENCODER` を足す（`.env` で変えられる。既定は上の表の値。`.env.example` にも書く）
 - comfyui に `./data/comfyui/models/text_encoders:/app/ComfyUI/models/text_encoders` のマウントを足す。comfyui のイメージ（ComfyUI v0.45.2）は変えない
 - `scripts/setup-models.ps1` に、効果音のモデル（`Comfy-Org/stable-audio-open-1.0` の `stable-audio-open-1.0.safetensors`）と T5（`google-t5/t5-base` の `model.safetensors` を `t5-base.safetensors` として）を足す。すでにファイルがあれば取らない（今のモデルと同じ）
 - バックアップ（`07_backup.md`）：`-IncludeModels` は `data/comfyui/models` をまるごと写すため、スクリプトは変えない（`text_encoders/` も入る）。モデルを含むバックアップは約 4.3GB から約 10GB になる。`07_backup.md` と `docs/operations.md` の大きさの記述も直す

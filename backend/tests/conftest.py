@@ -13,6 +13,9 @@ os.environ["IMAGE_WORKER_ENABLED"] = "false"
 # 画像の特徴を作る作業者も始めない（テストでは process_next_image を直接呼ぶ。
 # 25_api_image_search.md の「4.」）
 os.environ["IMAGE_EMBEDDING_WORKER_ENABLED"] = "false"
+# 効果音の作業者も始めない（テストでは process_next_sound_generation を直接呼ぶ。
+# 27_api_sound.md の「4.」）
+os.environ["SOUND_WORKER_ENABLED"] = "false"
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -54,6 +57,7 @@ from app.models import (
     ProjectLlmModel,
     ProjectLora,
     ProjectMember,
+    SoundGeneration,
     User,
 )
 from tests.fake_comfyui import FakeComfyUIClient
@@ -216,6 +220,7 @@ def _truncate_tables() -> None:
                 " documents, project_knowledge_bases, knowledge_bases, messages, conversations,"
                 " project_llm_models, project_image_models, project_loras, project_members,"
                 " project_image_libraries, library_images, image_libraries, model3d_items,"
+                " sound_generations,"
                 " projects, sessions, audit_logs, users"
                 " RESTART IDENTITY CASCADE"
             )
@@ -283,6 +288,7 @@ class ProjectFactory(Protocol):
         is_archived: bool = ...,
         image_search: bool = ...,
         model3d: bool = ...,
+        sound: bool = ...,
     ) -> Project: ...
 
 
@@ -299,6 +305,7 @@ def create_project(db: Session) -> ProjectFactory:
         is_archived: bool = False,
         image_search: bool = False,
         model3d: bool = False,
+        sound: bool = False,
     ) -> Project:
         created_at = datetime.now(UTC)
         project = Project(
@@ -309,6 +316,7 @@ def create_project(db: Session) -> ProjectFactory:
             rag_enabled=rag,
             image_search_enabled=image_search,
             model3d_enabled=model3d,
+            sound_enabled=sound,
             is_archived=is_archived,
             created_at=created_at,
             updated_at=created_at,
@@ -703,3 +711,51 @@ def assign_image_library(
     db.add(row)
     db.commit()
     return row
+
+
+# ---- 効果音（27_api_sound.md） ----
+
+
+def make_sound_generation(
+    db: Session,
+    project: Project,
+    user: User,
+    status: str = "queued",
+    seconds: int = 3,
+    steps: int = 25,
+    comfyui_prompt_id: str | None = None,
+    error_message: str | None = None,
+    deleted: bool = False,
+    audio: bytes | None = None,
+    commit: bool = True,
+) -> SoundGeneration:
+    """テスト用の効果音の生成を DB に作る。
+
+    started_at・finished_at は状態に合わせて入れる。audio を指定すると、音と大きさも入れる。
+    commit を False にすると、コミットせずに返す（同時の処理を確かめるため）。
+    """
+    created_at = datetime.now(UTC)
+    generation = SoundGeneration(
+        project_id=project.id,
+        user_id=user.id,
+        status=status,
+        prompt="three knocks on a wooden door",
+        negative_prompt="noise",
+        seconds=seconds,
+        steps=steps,
+        seed=42,
+        comfyui_prompt_id=comfyui_prompt_id,
+        audio=audio,
+        audio_size=len(audio) if audio is not None else None,
+        error_message=error_message,
+        created_at=created_at,
+        started_at=created_at if status != "queued" else None,
+        finished_at=created_at if status in ("completed", "error", "canceled") else None,
+        deleted_at=created_at if deleted else None,
+    )
+    db.add(generation)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return generation

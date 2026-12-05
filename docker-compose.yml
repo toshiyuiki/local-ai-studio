@@ -55,6 +55,8 @@ services:
       # モデルはホストから直接ファイルを置けるようにフォルダをマウントする
       - ./data/comfyui/models/checkpoints:/app/ComfyUI/models/checkpoints
       - ./data/comfyui/models/loras:/app/ComfyUI/models/loras
+      # 効果音の文章の読み取りのモデル（T5。27_api_sound.md の「2.」）
+      - ./data/comfyui/models/text_encoders:/app/ComfyUI/models/text_encoders
       - ./data/comfyui/output:/app/ComfyUI/output
       - ./data/comfyui/input:/app/ComfyUI/input
     ports:
@@ -124,6 +126,9 @@ services:
       FORMA_RUNNER_BASE_URL: http://forma-runner:8000
       FORMA_TIME_LIMIT_SEC: ${FORMA_TIME_LIMIT_SEC:-10}
       FORMA_MAX_OUTPUT_MB: ${FORMA_MAX_OUTPUT_MB:-10}
+      # 効果音のモデルのファイル名（ComfyUI の checkpoints・text_encoders。04_backend_base.md の「15.」）
+      SOUND_MODEL: ${SOUND_MODEL:-stable-audio-open-1.0.safetensors}
+      SOUND_TEXT_ENCODER: ${SOUND_TEXT_ENCODER:-t5-base.safetensors}
       # Windows のフォルダをマウントすると変更の通知が届かないため、ポーリングで変更を検知する
       WATCHFILES_FORCE_POLLING: "true"
     volumes:

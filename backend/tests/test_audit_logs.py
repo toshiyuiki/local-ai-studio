@@ -316,6 +316,7 @@ def test_admin_project_create_update_and_members(
                     "rag": False,
                     "image_search": False,
                     "model3d": False,
+                    "sound": False,
                 },
             },
         ),
@@ -965,8 +966,9 @@ def test_list_audit_logs_openapi_action_enum(client: TestClient) -> None:
     schema = spec["components"]["schemas"]["AuditLog"]
 
     # 24_api_usage_audit.md の「4.」の 30 種類と、25_api_image_search.md の「7.」の 6 種類
-    # （image_search.search は feature/7-image-search で足す）、26_api_model3d.md の「6.」の 3 種類
-    assert len(schema["properties"]["action"]["enum"]) == 40
+    # （image_search.search は feature/7-image-search で足す）、
+    # 26_api_model3d.md の「6.」の 3 種類、27_api_sound.md の「7.」の 3 種類
+    assert len(schema["properties"]["action"]["enum"]) == 43
     assert "auth.login_failed" in schema["properties"]["action"]["enum"]
 
 

@@ -6,7 +6,7 @@ feature_project（機能が有効なプロジェクト）。
 """
 
 from collections.abc import Callable
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.security import APIKeyCookie
@@ -16,6 +16,7 @@ from app.api.errors import FEATURE_DISABLED_DETAIL, PROJECT_NOT_FOUND_DETAIL
 from app.db.base import BIGINT_MAX
 from app.db.session import get_db
 from app.models import Project, User
+from app.models.project import Feature, feature_column
 from app.models.user import ROLE_ADMIN
 from app.services import projects as projects_service
 from app.services.auth import get_user_by_session
@@ -131,6 +132,7 @@ GeneratedImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ImageLibraryId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 LibraryImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 Model3dItemId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+SoundGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
 def get_my_project(project_id: ProjectId, user: CurrentUser, db: DbSession) -> Project:
@@ -150,7 +152,7 @@ MyProject = Annotated[Project, Depends(get_my_project)]
 
 
 def feature_project(
-    feature: Literal["chat", "image", "rag", "image_search", "model3d"],
+    feature: Feature,
 ) -> Callable[[Project], Project]:
     """機能（チャット・画像生成・RAG・画像検索・3D モデル）が有効なプロジェクトを返す
     依存関係を作る。
@@ -160,7 +162,7 @@ def feature_project(
     作った関数は、機能ごとに1つだけ作ってモジュールの値にする（FastAPI が同じリクエストの中で
     結果を使い回せるように）。
     """
-    attribute = f"{feature}_enabled"
+    attribute = feature_column(feature)
 
     def get_feature_project(project: MyProject) -> Project:
         if not getattr(project, attribute):
