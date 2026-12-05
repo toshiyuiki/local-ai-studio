@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Conversation, GeneratedImage, ImageGeneration, Message, Project, User
 from app.models.chat import KIND_CHAT, KIND_RAG, ROLE_ASSISTANT, ROLE_USER
-from app.models.image import GENERATION_STATUS_COMPLETED
+from app.models.generation import GENERATION_STATUS_COMPLETED
 
 
 @dataclass(frozen=True)

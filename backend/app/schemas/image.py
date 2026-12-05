@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+from app.models.generation import GENERATION_SEED_MAX
 from app.schemas.validators import reject_nul
 
 # プロンプト・ネガティブプロンプトの最大の長さ
@@ -16,8 +17,7 @@ IMAGE_PROMPT_MAX_LENGTH = 1000
 IMAGE_GENERATION_LORAS_MAX_COUNT = 3
 # 選べる幅と高さの組（512×512、512×768、768×512）
 IMAGE_SIZES = frozenset({(512, 512), (512, 768), (768, 512)})
-# シードの最大値
-IMAGE_SEED_MAX = 4294967295
+# シードの最大値は効果音と共通（app/models/generation.py の GENERATION_SEED_MAX）
 
 ImageGenerationStatus = Literal["queued", "running", "completed", "error", "canceled"]
 ImageSampler = Literal["lcm", "euler"]
@@ -104,7 +104,7 @@ class ImageGenerationCreateRequest(BaseModel):
     # 小数第1位で丸めて保存する
     cfg: float = Field(ge=1.0, le=10.0, allow_inf_nan=False)
     # null・省略なら backend が乱数で決める
-    seed: int | None = Field(default=None, ge=0, le=IMAGE_SEED_MAX)
+    seed: int | None = Field(default=None, ge=0, le=GENERATION_SEED_MAX)
     batch_size: int = Field(ge=1, le=4)
 
     @model_validator(mode="after")

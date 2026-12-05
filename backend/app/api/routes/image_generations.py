@@ -37,7 +37,7 @@ from app.api.file_responses import IMMUTABLE_FILE_CACHE_CONTROL
 from app.db.session import SessionLocal
 from app.models import ImageGeneration as ImageGenerationRow
 from app.models import Project, ProjectImageModel, ProjectLora
-from app.models.image import GENERATION_STATUS_QUEUED
+from app.models.generation import GENERATION_STATUS_QUEUED
 from app.schemas.image import (
     GeneratedImage,
     ImageGeneration,
@@ -49,6 +49,11 @@ from app.services import image_generations as generations_service
 from app.services import image_models as image_models_service
 from app.services.audit import AuditActor
 from app.services.comfyui_jobs import cancel_in_comfyui
+from app.services.generations import (
+    ActiveGenerationsLimitError,
+    GenerationNotCancelableError,
+    GenerationNotDeletableError,
+)
 
 _COMMON_RESPONSES: dict[int | str, dict[str, str]] = {
     401: {"description": "ログインしていない"},
@@ -196,7 +201,7 @@ def create_image_generation(
     )
     try:
         generation = generations_service.create_generation(db, project.id, user, params)
-    except generations_service.ActiveGenerationsLimitError:
+    except ActiveGenerationsLimitError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=IMAGE_GENERATIONS_LIMIT_DETAIL
         ) from None
@@ -252,7 +257,7 @@ async def cancel_image_generation(
     await run_in_threadpool(db.rollback)
     try:
         response, prompt_id = await run_in_threadpool(_cancel, project_id, actor, generation_id)
-    except generations_service.GenerationNotCancelableError:
+    except GenerationNotCancelableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=IMAGE_GENERATION_NOT_CANCELABLE_DETAIL
         ) from None
@@ -276,7 +281,7 @@ def delete_image_generation(
     """生成を削除する（削除した日時を入れるだけで、生成と画像のデータは残す）。"""
     try:
         deleted = generations_service.delete_generation(db, project.id, user, generation.id)
-    except generations_service.GenerationNotDeletableError:
+    except GenerationNotDeletableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=IMAGE_GENERATION_NOT_DELETABLE_DETAIL
         ) from None

@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx2
 
-from app.models.image import COMFYUI_PROMPT_ID_MAX_LENGTH
+from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH
 
 # 接続は 5 秒、読み込みは 30 秒（どの呼び出しもすぐ返るため。
 # 生成を待つのは、作業者の確認の繰り返しで行う）

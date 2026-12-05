@@ -14,19 +14,21 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, undefer
 
 from app.models import GeneratedImage, ImageGeneration, User
-from app.models.image import (
+from app.models.generation import (
     GENERATION_ACTIVE_STATUSES,
+    GENERATION_SEED_MAX,
     GENERATION_STATUS_CANCELED,
     GENERATION_STATUS_QUEUED,
     GENERATION_STATUS_RUNNING,
 )
 from app.services.audit import Actor, actor_user_id, record_audit
 from app.services.auth import now
-
-# 1人の待ち・生成中の生成の上限（すべてのプロジェクトを通して数える）
-ACTIVE_GENERATIONS_MAX_COUNT = 3
-# シードの最大値（省略したときは 0〜この値から乱数で決める）
-SEED_MAX = 4294967295
+from app.services.generations import (
+    ACTIVE_GENERATIONS_MAX_COUNT,
+    ActiveGenerationsLimitError,
+    GenerationNotCancelableError,
+    GenerationNotDeletableError,
+)
 
 
 @dataclass(frozen=True)
@@ -52,18 +54,6 @@ class GenerationParams:
     cfg: float
     seed: int | None
     batch_size: int
-
-
-class ActiveGenerationsLimitError(Exception):
-    """待ち・生成中の生成が上限（3 件）に達している。"""
-
-
-class GenerationNotCancelableError(Exception):
-    """待ち・生成中でない生成を取り消そうとした。"""
-
-
-class GenerationNotDeletableError(Exception):
-    """待ち・生成中の生成を削除しようとした。"""
 
 
 def _select_my_generation(
@@ -159,7 +149,7 @@ def create_generation(
     if active_count is not None and active_count >= ACTIVE_GENERATIONS_MAX_COUNT:
         db.rollback()
         raise ActiveGenerationsLimitError
-    seed = params.seed if params.seed is not None else secrets.randbelow(SEED_MAX + 1)
+    seed = params.seed if params.seed is not None else secrets.randbelow(GENERATION_SEED_MAX + 1)
     generation = ImageGeneration(
         project_id=project_id,
         user_id=user_id,

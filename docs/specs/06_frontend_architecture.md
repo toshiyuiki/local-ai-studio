@@ -48,7 +48,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 
 ## 3. ディレクトリ構成
 
-> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した。`feature/9-model3d-screen` で作ったファイル（2026-12-03）と、`refactor/9` で足し・移したファイル（2026-12-04）も反映した。`feature/10-sound-screen` で作ったファイル（2026-12-05）も反映した
+> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した。`feature/9-model3d-screen` で作ったファイル（2026-12-03）と、`refactor/9` で足し・移したファイル（2026-12-04）も反映した。`feature/10-sound-screen` で作ったファイル（2026-12-05）と、`refactor/10` で足したファイルも反映した
 
 ```
 frontend/src/
@@ -84,8 +84,8 @@ frontend/src/
 │   ├── sound/                      # 効果音：soundApi.ts（一覧・作成・取り消し・削除）、types.ts、queryKeys.ts、
 │   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（19_screen_sound.md。feature/10-sound-screen）
 │   ├── generations/
-│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定・説明の先頭 100 文字（画像生成と効果音で共通。
-│   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。そこからも書き出し直す）
+│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成と効果音で共通。
+│   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
 │   ├── clipboard/
 │   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
@@ -202,6 +202,8 @@ frontend/src/
 │   │   ├── FilterSelectView.tsx    # 絞り込みの選択欄（View のみ。型 SelectFilter）
 │   │   ├── PeriodFilterView.tsx    # 期間の選択欄と「期間を指定」の日付の入力欄（View のみ。型 PeriodFilter）
 │   │   └── usePeriodFilter.ts      # 期間の state・「期間を指定」を初めて選んだときの日付・期間の計算の結果と View に渡す値（Presenter で使う共通のフック）
+│   ├── generations/                # 画像生成と効果音の生成の一覧で共通（refactor/10）
+│   │   └── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
 │   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える）
 │   │   ├── ConversationView.tsx・ConversationMessageListView.tsx・ConversationComposerView.tsx  # 画面・メッセージの一覧・入力欄
@@ -248,7 +250,7 @@ frontend/src/
 │   │   ├── ImageGenerationListView.tsx   # 生成の一覧（削除の確認のダイアログを含む）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
 │   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
-│   │                                     #   services/generations/generationStatus.ts。
+│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts。
 │   │                                     #   取り消し・削除のエラーの文言は services/errors/operationErrors.ts）
 │   ├── image-search/               # /projects/:projectId/image-search（16_screen_image_search.md の「4.」〜「6.」）
 │   │   ├── ImageSearchPage.tsx・useImageSearchPresenter.ts・ImageSearchView.tsx

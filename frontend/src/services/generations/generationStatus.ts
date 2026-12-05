@@ -36,6 +36,20 @@ export function hasInProgressGenerations(
   return (generations ?? []).some(isInProgress);
 }
 
+/**
+ * 生成の一覧を取り直す間隔（TanStack Query の refetchInterval に渡す値）。
+ * 待ち・生成中の生成がある間だけ 2 秒ごとに取り直す。読み込みのエラーの間は止める（「再読み込み」で取り直す）
+ * @param state 一覧の問い合わせの状態（query.state）
+ */
+export function generationsRefetchInterval(state: {
+  status: string;
+  data: readonly Pick<GenerationStatusFields, 'status'>[] | undefined;
+}): number | false {
+  return state.status !== 'error' && hasInProgressGenerations(state.data)
+    ? GENERATIONS_POLL_INTERVAL_MS
+    : false;
+}
+
 /** 生成中の生成が1つでもあるか（あれば経過時間を数え直す） */
 export function hasRunningGenerations(
   generations: readonly Pick<GenerationStatusFields, 'status'>[] | undefined,

@@ -2,7 +2,8 @@
 （27_api_sound.md の「5.」、37_data_sound.md）。
 
 生成は「プロジェクト × ユーザー」に保存し、本人だけが見られる（管理者も、ほかのユーザーの生成は
-見られない）。決まりは画像生成（app/services/image_generations.py）と同じ。
+見られない）。決まりは画像生成（app/services/image_generations.py）と同じで、上限と例外は
+画像生成と共通（app/services/generations.py）。
 """
 
 import bisect
@@ -14,8 +15,9 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, undefer
 
 from app.models import SoundGeneration, User
-from app.models.image import (
+from app.models.generation import (
     GENERATION_ACTIVE_STATUSES,
+    GENERATION_SEED_MAX,
     GENERATION_STATUS_CANCELED,
     GENERATION_STATUS_COMPLETED,
     GENERATION_STATUS_QUEUED,
@@ -23,19 +25,12 @@ from app.models.image import (
 )
 from app.services.audit import Actor, actor_user_id, record_audit
 from app.services.auth import now
-from app.services.image_generations import (
+from app.services.generations import (
     ACTIVE_GENERATIONS_MAX_COUNT,
-    SEED_MAX,
     ActiveGenerationsLimitError,
     GenerationNotCancelableError,
     GenerationNotDeletableError,
 )
-
-__all__ = [
-    "ActiveGenerationsLimitError",
-    "GenerationNotCancelableError",
-    "GenerationNotDeletableError",
-]
 
 
 @dataclass(frozen=True)
@@ -131,7 +126,7 @@ def create_generation(
     if active_count is not None and active_count >= ACTIVE_GENERATIONS_MAX_COUNT:
         db.rollback()
         raise ActiveGenerationsLimitError
-    seed = params.seed if params.seed is not None else secrets.randbelow(SEED_MAX + 1)
+    seed = params.seed if params.seed is not None else secrets.randbelow(GENERATION_SEED_MAX + 1)
     generation = SoundGeneration(
         project_id=project_id,
         user_id=user_id,

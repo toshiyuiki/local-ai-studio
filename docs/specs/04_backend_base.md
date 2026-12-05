@@ -46,7 +46,7 @@
 
 ## 3. ディレクトリ構成
 
-> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
+> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。フェーズ10（効果音）で作ったファイルと `refactor/10` で足したファイル（2026-12-05）も反映した（フェーズ6〜9 のファイルは、まだ書き足していない）。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
 
 ```
 backend/
@@ -57,7 +57,8 @@ backend/
 ├── alembic/
 │   ├── env.py            # 接続先は設定値（DATABASE_URL）から読む
 │   ├── script.py.mako
-│   └── versions/         # マイグレーション（users・sessions、projects・project_members、project_llm_models、conversations・messages、knowledge_bases・documents、RAG の会話・message_sources、project_image_models・project_loras、image_generations・generated_images、audit_logs、messages のトークン数）
+│   └── versions/         # マイグレーション（users・sessions、projects・project_members、project_llm_models、conversations・messages、knowledge_bases・documents、RAG の会話・message_sources、project_image_models・project_loras、image_generations・generated_images、audit_logs、messages のトークン数、
+│                         #   projects の sound_enabled・sound_generations、sound_generations の seconds の小数化）
 ├── app/
 │   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI の HTTP クライアント）、Content-Type の確認
 │   ├── core/
@@ -68,8 +69,9 @@ backend/
 │   │   ├── session.py    # エンジン、セッション、get_db（依存関係）
 │   │   └── commit.py     # commit_or_raise（一意制約の違反を、指定した例外にしてコミットする）、
 │   │                     #   flush_or_raise（同じ扱いでフラッシュする。作った行の ID を操作ログに入れてからコミットするとき）
-│   ├── models/           # テーブルの定義（user.py、session.py、project.py、llm.py、chat.py、knowledge.py、image.py、audit.py）
-│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
+│   ├── models/           # テーブルの定義（user.py、session.py、project.py（機能の名前 Feature・FEATURES もここ）、llm.py、chat.py、knowledge.py、image.py、audit.py、
+│   │                     #   sound.py（効果音の生成。「15.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
+│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、sound.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
 │   │                     #   query.py（一覧の問い合わせの期間・ID の確認。操作ログと利用量で共通））
 │   ├── services/         # 業務の処理（auth.py、initial_admin.py、projects.py、admin_users.py、admin_projects.py、
 │   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。「10.」）、
@@ -79,6 +81,10 @@ backend/
 │   │                     #   comfyui.py（ComfyUI の呼び出し。「12.」）、image_models.py（画像生成モデル・LoRA の許可）、
 │   │                     #   image_generations.py（画像の生成・画像の取得）、image_worker.py（生成の作業者。「12.」）、
 │   │                     #   image_workflow.py（ComfyUI のワークフローの組み立て）、
+│   │                     #   comfyui_jobs.py（画像生成と効果音の作業者で共通の流れ。取り出し・ComfyUI に送って待つ・取り消し・失敗の保存。「15.」）、
+│   │                     #   generations.py（画像生成と効果音の生成で共通の、1人 3 件の上限と例外）、
+│   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
+│   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
 │   │                     #   audit.py（操作ログの記録）、usage.py（利用量の集計）。24_api_usage_audit.md の「7.」）
 │   └── api/
 │       ├── router.py     # /api 配下のルーターをまとめる
@@ -86,7 +92,7 @@ backend/
 │       │                 #   管理者のルーターを作る admin_router
 │       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理）
 │       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（503 への変換。「10.」）
-│       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（503 への変換。「12.」）
+│       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（503 への変換。「12.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
 │       ├── conversation_stream.py  # メッセージの送信の応答（NDJSON のストリーミング、応答の保存、作成中の会話の登録）。
 │       │                 #   チャットと RAG で共通の流れ（StreamReply・start_reply・ConversationStreamResponse）
 │       ├── chat_stream.py  # チャットの送信の応答（ChatReply：会話の履歴だけを送る）
@@ -99,6 +105,7 @@ backend/
 │           ├── conversations.py   # /api/projects/{id}/conversations...（kind が chat の会話だけ）
 │           ├── rag_conversations.py  # /api/projects/{id}/rag/conversations...
 │           ├── image_generations.py  # /api/projects/{id}/image-generations...・/api/projects/{id}/generated-images/{image_id}
+│           ├── sound.py           # /api/projects/{id}/sound-generations...（効果音。27_api_sound.md）
 │           ├── admin_users.py     # /api/admin/users...
 │           ├── admin_projects.py  # /api/admin/projects...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジを含む）
 │           ├── admin_llm_models.py  # /api/admin/llm-models
@@ -118,6 +125,7 @@ backend/
     ├── test_admin_llm_models.py・test_ollama_client.py・test_conversations.py・test_chat_messages.py
     ├── test_chunking.py・test_admin_knowledge_bases.py・test_project_knowledge_bases.py・test_embedding_worker.py
     ├── test_admin_image_models.py・test_comfyui_client.py・test_image_generations.py・test_image_worker.py・test_image_workflow.py
+    ├── test_sound_generations.py・test_sound_worker.py・test_sound_workflow.py
     ├── streaming.py      # ストリーミングの API を呼ぶテストの道具（AsgiCall・parse_lines。チャットと RAG で共通）
     ├── test_rag_conversations.py
     └── test_audit_logs.py・test_usage.py
@@ -500,6 +508,15 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 | `SOUND_MODEL` | 効果音のモデルのファイル名（ComfyUI の checkpoints） | `stable-audio-open-1.0.safetensors`（既定） |
 | `SOUND_TEXT_ENCODER` | 効果音の文章の読み取りのモデルのファイル名（ComfyUI の text_encoders） | `t5-base.safetensors`（既定） |
 | `SOUND_WORKER_ENABLED` | 効果音の作業者を動かすか。テストでは `false` | `true`（既定） |
+
+### 作業者と共通の処理の置き場所
+
+- 効果音の作業者は `app/services/sound_worker.py`。画像生成の作業者（`image_worker.py`）とは別の asyncio のタスクとして、lifespan で始めて終了時に止める（「12.」と同じ）
+- 2 つの作業者で共通の流れ（queued の生成の取り出し、ComfyUI に送って待つ、取り消しへの対応、失敗・中断の保存）は `app/services/comfyui_jobs.py` に置く。作業者ごとに違う部分（テーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、失敗の文）は `GenerationKind` で渡す
+- ワークフローの組み立ては `app/services/sound_workflow.py`（DB・ComfyUI に依存しない関数）
+- 画像生成と効果音の生成で共通の値は、どちらの機能でもない置き場所に置き、両方から import する（`refactor/10`）
+  - テーブルの値（状態、`comfyui_prompt_id`・`error_message` の最大の長さ、シードの最大値）：`app/models/generation.py`
+  - 作成・取り消し・削除の上限（1人 3 件）と例外：`app/services/generations.py`
 
 ### docker-compose.yml・スクリプト
 

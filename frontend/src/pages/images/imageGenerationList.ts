@@ -15,18 +15,6 @@ import { formatDecimal } from './imageGenerationForm';
 // 設定の要約、一覧の1件、送信のエラーの文言。
 // 状態の表示・経過時間・取り直すかの判定は効果音と共通（services/generations/generationStatus.ts）
 
-export {
-  ELAPSED_TICK_MS,
-  GENERATIONS_POLL_INTERVAL_MS,
-  PROMPT_PREVIEW_LENGTH,
-  formatElapsed,
-  generationStatusText,
-  hasInProgressGenerations,
-  hasRunningGenerations,
-  isInProgress,
-  previewPrompt,
-} from '../../services/generations/generationStatus';
-
 /** 生成がないときの文言 */
 export const EMPTY_GENERATIONS_MESSAGE = 'まだ画像を生成していません';
 

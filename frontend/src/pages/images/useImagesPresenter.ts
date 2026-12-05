@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ProjectFeatureViewProps } from '../../components/ProjectFeatureView';
+import { useElapsedNow } from '../../components/generations/useElapsedNow';
 import { useProjectOutletContext } from '../../layouts/ProjectLayout/projectOutletContext';
 import {
   isForbiddenError,
@@ -8,6 +9,7 @@ import {
   toLoadErrorMessage,
 } from '../../services/errors/loadErrors';
 import { toOperationErrorMessage } from '../../services/errors/operationErrors';
+import { generationsRefetchInterval } from '../../services/generations/generationStatus';
 import {
   cancelImageGeneration,
   createImageGeneration,
@@ -41,11 +43,7 @@ import {
 } from './imageGenerationForm';
 import {
   DELETE_CONFIRM_MESSAGE,
-  ELAPSED_TICK_MS,
   EMPTY_GENERATIONS_MESSAGE,
-  GENERATIONS_POLL_INTERVAL_MS,
-  hasInProgressGenerations,
-  hasRunningGenerations,
   toCreateErrorAction,
   toGenerationItem,
 } from './imageGenerationList';
@@ -131,12 +129,8 @@ export function useImagesPresenter(): ImagesPresenter {
     queryKey: imageQueryKeys.generations(projectId),
     queryFn: () => fetchImageGenerations(projectId),
     enabled,
-    // 待ち・生成中の生成がある間だけ、2 秒ごとに取り直す（画面を離れれば止まる）。
-    // 読み込みのエラーの間は止める（「再読み込み」で取り直す）
-    refetchInterval: (query) =>
-      query.state.status !== 'error' && hasInProgressGenerations(query.state.data)
-        ? GENERATIONS_POLL_INTERVAL_MS
-        : false,
+    // 待ち・生成中の生成がある間だけ、2 秒ごとに取り直す（画面を離れれば止まる。エラーの間は止める）
+    refetchInterval: (query) => generationsRefetchInterval(query.state),
   });
   const generations = generationsQuery.data ?? [];
 
@@ -147,19 +141,7 @@ export function useImagesPresenter(): ImagesPresenter {
   }, [forbidden, projectId, queryClient]);
 
   // 生成中の生成がある間、経過時間を 1 秒ごとに数え直す
-  const [now, setNow] = useState(() => Date.now());
-  const running = hasRunningGenerations(generationsQuery.data);
-  useEffect(() => {
-    if (!running) return;
-    const tick = () => setNow(Date.now());
-    // 生成中になったときに、すぐ今の時刻にする（止まっていた間の時刻を使わないため）
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, ELAPSED_TICK_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [running]);
+  const now = useElapsedNow(generationsQuery.data);
 
   /** 生成の一覧を取り直す */
   function refreshGenerations() {

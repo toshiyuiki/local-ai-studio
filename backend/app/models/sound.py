@@ -22,7 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-from app.models.image import COMFYUI_PROMPT_ID_MAX_LENGTH, GENERATION_ERROR_MESSAGE_MAX_LENGTH
+from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH, GENERATION_ERROR_MESSAGE_MAX_LENGTH
 
 
 class SoundGeneration(Base):
