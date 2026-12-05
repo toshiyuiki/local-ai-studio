@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import Project, ProjectMember, User
+from app.models.project import FEATURES, feature_column
+from app.schemas.admin import ProjectFeaturesCreate, ProjectFeaturesUpdate
+from app.schemas.project import ProjectFeatures
 from tests.conftest import (
     FORBIDDEN,
     JSON_HEADERS,
@@ -26,6 +29,7 @@ ALL_DISABLED = {
     "rag": False,
     "image_search": False,
     "model3d": False,
+    "sound": False,
 }
 
 
@@ -41,6 +45,14 @@ ADMIN_PROJECT_ENDPOINTS = [
     ("POST", "/api/admin/projects/1/members", {"user_id": 1}),
     ("DELETE", "/api/admin/projects/1/members/1", None),
 ]
+
+
+@pytest.mark.parametrize("schema", [ProjectFeatures, ProjectFeaturesCreate, ProjectFeaturesUpdate])
+def test_feature_schemas_match_features(schema: type) -> None:
+    """features の型の項目と、Project の列が、機能の一覧（FEATURES）とそろっている。"""
+    assert tuple(schema.model_fields) == FEATURES
+    for feature in FEATURES:
+        assert hasattr(Project, feature_column(feature))
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ADMIN_PROJECT_ENDPOINTS)
@@ -106,6 +118,7 @@ def test_list_projects(
             "rag": False,
             "image_search": False,
             "model3d": False,
+            "sound": False,
         },
         "is_archived": False,
         "member_count": 2,
@@ -290,6 +303,27 @@ def test_update_project_model3d_only(
     assert client.patch(url, json={"features": {"model3d": None}}).status_code == 422
 
 
+def test_create_and_update_project_sound(client: TestClient, db: Session, admin: User) -> None:
+    """features の sound を受け付ける。作成で省略したら無効、変更で送れば sound だけを変える
+    （27_api_sound.md の「3.」）。null は 422。"""
+    created = client.post(
+        "/api/admin/projects",
+        json={"name": "効果音", "features": {"chat": True, "image": False, "rag": False}},
+    )
+    assert created.status_code == 201
+    assert created.json()["features"] == {**ALL_DISABLED, "chat": True}
+    url = f"/api/admin/projects/{created.json()['id']}"
+
+    response = client.patch(url, json={"features": {"sound": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {**ALL_DISABLED, "chat": True, "sound": True}
+    saved = db.get(Project, created.json()["id"])
+    assert saved is not None
+    assert saved.sound_enabled is True
+    assert client.patch(url, json={"features": {"sound": None}}).status_code == 422
+
+
 def test_update_project_image_search_only(
     client: TestClient, admin: User, create_project: ProjectFactory
 ) -> None:
@@ -362,6 +396,7 @@ def test_update_project_all_fields(
                 "rag": True,
                 "image_search": True,
                 "model3d": True,
+                "sound": True,
             },
             "is_archived": True,
         },
@@ -377,6 +412,7 @@ def test_update_project_all_fields(
         "rag": True,
         "image_search": True,
         "model3d": True,
+        "sound": True,
     }
     assert body["is_archived"] is True
     assert body["member_count"] == 1

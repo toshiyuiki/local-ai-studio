@@ -18,6 +18,7 @@ from app.services.image_embedding_worker import run_image_embedding_worker
 from app.services.image_worker import run_image_worker
 from app.services.initial_admin import create_initial_admin
 from app.services.ollama import OllamaClient, create_http_client
+from app.services.sound_worker import run_sound_worker
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     image_embedder.ImageEmbedderClient(app.state.image_embedder_http)
                 )
             )
+        )
+    # 効果音の作業者を1つ始める（テストでは始めない。27_api_sound.md の「4.」）。
+    # 画像生成の作業者とは別のタスクにする（ComfyUI は受け取った順に1件ずつ実行する）
+    if settings.sound_worker_enabled:
+        workers.append(
+            asyncio.create_task(run_sound_worker(comfyui.ComfyUIClient(app.state.comfyui_http)))
         )
     try:
         yield

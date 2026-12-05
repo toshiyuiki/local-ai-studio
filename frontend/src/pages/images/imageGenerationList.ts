@@ -2,20 +2,18 @@ import { ApiError } from '../../api/client';
 import { formatDateTime } from '../../services/text/dateTime';
 import { generatedImageUrl } from '../../services/images/paths';
 import type { ImageGeneration } from '../../services/images/types';
+import {
+  GENERATION_STATUS_TONES,
+  generationStatusText,
+  isInProgress,
+  previewPrompt,
+} from '../../services/generations/generationStatus';
 import type { StatusTone } from '../../services/text/statusTone';
 import { formatDecimal } from './imageGenerationForm';
 
 // 画像生成の画面の生成の一覧の Model（14_screen_image.md の「3.」の「生成の一覧」）。
-// 状態の表示、設定の要約、経過時間、取り直すかの判定、送信・操作のエラーの文言
-
-/** 待ち・生成中の生成がある間、一覧を取り直す間隔（ミリ秒） */
-export const GENERATIONS_POLL_INTERVAL_MS = 2000;
-
-/** 生成中の経過時間を数え直す間隔（ミリ秒） */
-export const ELAPSED_TICK_MS = 1000;
-
-/** プロンプトを一覧に出すときの最大の文字数 */
-export const PROMPT_PREVIEW_LENGTH = 100;
+// 設定の要約、一覧の1件、送信のエラーの文言。
+// 状態の表示・経過時間・取り直すかの判定は効果音と共通（services/generations/generationStatus.ts）
 
 /** 生成がないときの文言 */
 export const EMPTY_GENERATIONS_MESSAGE = 'まだ画像を生成していません';
@@ -53,75 +51,6 @@ export type GenerationItem = {
   canReuse: boolean;
 };
 
-/** 待ち・生成中か */
-export function isInProgress(generation: Pick<ImageGeneration, 'status'>): boolean {
-  return generation.status === 'queued' || generation.status === 'running';
-}
-
-/** 待ち・生成中の生成が1つでもあるか（あれば一覧を取り直し続ける） */
-export function hasInProgressGenerations(
-  generations: readonly Pick<ImageGeneration, 'status'>[] | undefined,
-): boolean {
-  return (generations ?? []).some(isInProgress);
-}
-
-/** 生成中の生成が1つでもあるか（あれば経過時間を数え直す） */
-export function hasRunningGenerations(
-  generations: readonly Pick<ImageGeneration, 'status'>[] | undefined,
-): boolean {
-  return (generations ?? []).some((generation) => generation.status === 'running');
-}
-
-/**
- * 経過時間の表示（「38秒」）。始めた日時からの秒数（切り捨て）。
- * ブラウザとサーバーの時計のずれで負になるときは 0 秒とする
- * @param now 今の時刻（ミリ秒）
- */
-export function formatElapsed(startedAt: string, now: number): string {
-  const started = new Date(startedAt).getTime();
-  if (Number.isNaN(started)) return '';
-  const seconds = Math.max(0, Math.floor((now - started) / 1000));
-  return `${seconds}秒`;
-}
-
-/** 状態の文字の色（03_ui_policy.md の「4.」の「色」の注） */
-const STATUS_TONES: Record<ImageGeneration['status'], StatusTone | null> = {
-  queued: 'warning',
-  running: 'warning',
-  completed: 'success',
-  error: 'danger',
-  canceled: null,
-};
-
-/** 状態の表示 */
-export function generationStatusText(generation: ImageGeneration, now: number): string {
-  switch (generation.status) {
-    case 'queued':
-      return generation.queue_position === null || generation.queue_position === 0
-        ? '待ち（次に始まります）'
-        : `待ち（前に${generation.queue_position}件）`;
-    case 'running': {
-      const elapsed = generation.started_at ? formatElapsed(generation.started_at, now) : '';
-      return elapsed ? `生成中（${elapsed}）` : '生成中';
-    }
-    case 'completed':
-      return '完了';
-    case 'error':
-      return generation.error_message
-        ? `失敗しました：${generation.error_message}`
-        : '失敗しました';
-    case 'canceled':
-      return '取り消しました';
-  }
-}
-
-/** プロンプトの先頭 100 文字（超えたら「…」を付ける。絵文字なども1文字として数える） */
-export function previewPrompt(prompt: string): string {
-  const chars = Array.from(prompt);
-  if (chars.length <= PROMPT_PREVIEW_LENGTH) return prompt;
-  return `${chars.slice(0, PROMPT_PREVIEW_LENGTH).join('')}…`;
-}
-
 /**
  * 設定の要約（モデル・LoRA と強さ・サイズ・サンプラーとステップ・CFG・シード・枚数）。
  * 例：「v1-5.safetensors / LoRA：lcm-lora.safetensors（1.0） / 512×512 / lcm・4 ステップ / CFG 1.5 / シード 42 / 1枚」
@@ -154,7 +83,7 @@ export function toGenerationItem(
     id: generation.id,
     status: generation.status,
     statusText: generationStatusText(generation, now),
-    statusTone: STATUS_TONES[generation.status],
+    statusTone: GENERATION_STATUS_TONES[generation.status],
     prompt: previewPrompt(generation.prompt),
     summary: generationSummary(generation),
     createdAt: formatDateTime(generation.created_at),

@@ -11,17 +11,25 @@ import {
   projectSwitchPath,
 } from '../../../src/services/projects/features';
 
-const ALL = { chat: true, image: true, rag: true, image_search: true, model3d: true };
-const NONE = { chat: false, image: false, rag: false, image_search: false, model3d: false };
+const ALL = { chat: true, image: true, rag: true, image_search: true, model3d: true, sound: true };
+const NONE = {
+  chat: false,
+  image: false,
+  rag: false,
+  image_search: false,
+  model3d: false,
+  sound: false,
+};
 
 describe('features', () => {
-  it('有効な機能だけを、チャット → 画像生成 → RAG → 画像検索 → 3D モデルの順に返す', () => {
+  it('有効な機能だけを、チャット → 画像生成 → RAG → 画像検索 → 3D モデル → 効果音の順に返す', () => {
     expect(enabledFeatures(ALL).map((f) => f.key)).toEqual([
       'chat',
       'image',
       'rag',
       'image_search',
       'model3d',
+      'sound',
     ]);
     expect(
       enabledFeatures({
@@ -30,6 +38,7 @@ describe('features', () => {
         rag: true,
         image_search: false,
         model3d: false,
+        sound: false,
       }).map((f) => f.key),
     ).toEqual(['image', 'rag']);
     expect(enabledFeatures(NONE)).toEqual([]);
@@ -37,9 +46,18 @@ describe('features', () => {
 
   it.each([
     [ALL, 'chat'],
-    [{ chat: false, image: false, rag: true, image_search: true, model3d: false }, 'rag'],
-    [{ chat: false, image: true, rag: true, image_search: false, model3d: false }, 'image'],
-    [{ chat: false, image: false, rag: false, image_search: true, model3d: false }, 'image_search'],
+    [
+      { chat: false, image: false, rag: true, image_search: true, model3d: false, sound: false },
+      'rag',
+    ],
+    [
+      { chat: false, image: true, rag: true, image_search: false, model3d: false, sound: false },
+      'image',
+    ],
+    [
+      { chat: false, image: false, rag: false, image_search: true, model3d: false, sound: false },
+      'image_search',
+    ],
   ] as const)('最初の機能を返す（%o → %s）', (features, expected) => {
     expect(firstEnabledFeature(features)?.key).toBe(expected);
   });
@@ -54,6 +72,7 @@ describe('features', () => {
     ['rag', 'rag'],
     ['image-search', 'image_search'],
     ['model3d', 'model3d'],
+    ['sound', 'sound'],
     ['image', null],
     ['image_search', null],
     ['', null],
@@ -69,19 +88,28 @@ describe('features', () => {
     expect(projectPath(3, 'rag')).toBe('/projects/3/rag');
     expect(projectPath(3, 'image_search')).toBe('/projects/3/image-search');
     expect(projectPath(3, 'model3d')).toBe('/projects/3/model3d');
+    expect(projectPath(3, 'sound')).toBe('/projects/3/sound');
   });
 
   it('機能の名前', () => {
     expect(featureInfo('image').label).toBe('画像生成');
     expect(featureInfo('image_search').label).toBe('画像検索');
     expect(featureInfo('model3d').label).toBe('3D モデル');
+    expect(featureInfo('sound').label).toBe('効果音');
   });
 
   it('有効な機能の名前を「・」で並べる。なければ「なし」', () => {
     expect(
-      featureLabels({ chat: true, image: true, rag: false, image_search: false, model3d: false }),
+      featureLabels({
+        chat: true,
+        image: true,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+      }),
     ).toBe('チャット・画像生成');
-    expect(featureLabels(ALL)).toBe('チャット・画像生成・RAG・画像検索・3D モデル');
+    expect(featureLabels(ALL)).toBe('チャット・画像生成・RAG・画像検索・3D モデル・効果音');
     expect(featureLabels(NONE)).toBe('なし');
   });
 
@@ -102,6 +130,9 @@ describe('features', () => {
     // 3D モデルの詳細（model3d/12）からは、移った先で 3D モデルが有効なら /model3d（詳細は開かない。18_screen_model3d.md の「2.」）
     ['model3d', ALL, '/projects/5/model3d'],
     ['model3d', { ...ALL, model3d: false }, '/projects/5'],
+    // 効果音は画像生成と同じ扱い（19_screen_sound.md の「2.」）
+    ['sound', ALL, '/projects/5/sound'],
+    ['sound', { ...ALL, sound: false }, '/projects/5'],
     // 画像ライブラリの画面からは、移った先で画像検索が有効なら画像ライブラリの画面へ、無効なら /projects/{id}
     ['image-libraries', ALL, '/projects/5/image-libraries'],
     ['image-libraries', { ...ALL, image_search: false }, '/projects/5'],

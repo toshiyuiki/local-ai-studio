@@ -186,14 +186,18 @@
 | `model3d.item.create` | 3D モデルの作成（フェーズ9） | 対象 | model3d_item | `{"glb_size"}` |
 | `model3d.item.update` | 3D モデルの名前の変更（フェーズ9） | 対象 | model3d_item | `{}`（名前は入れない） |
 | `model3d.item.delete` | 3D モデルの削除（フェーズ9） | 対象 | model3d_item | `{}` |
+| `sound.generation.create` | 効果音の生成の作成（フェーズ10） | 対象 | sound_generation | `{"seconds", "steps"}` |
+| `sound.generation.cancel` | 効果音の生成の取り消し（フェーズ10） | 対象 | sound_generation | `{}` |
+| `sound.generation.delete` | 効果音の生成の削除（フェーズ10） | 対象 | sound_generation | `{}` |
 
 - 「変えた項目」は、送られてきた項目のうち、値が今と違うものだけ。何も変わらなかったら記録しない
 - 許可の設定（`*.update`）で、追加・削除がどちらもないときは記録しない
 - ログインの失敗の `login_id` は入力された値（「`34_data_usage_audit.md`」の「1.」）。ログイン ID に当たるユーザーがいれば `user_id` を入れる
 - フェーズ7の操作（`admin.project_image_libraries.update` から `image_search.search` まで）の決まりは `25_api_image_search.md` の「7.」を参照
 - フェーズ9の操作（`model3d.item.*`）の決まりは `26_api_model3d.md` の「6.」を参照（作成は保存できたときだけ記録する。名前と台本は入れない。ファイルの取得と LLM 用の説明の取得は記録しない）
-- `admin.project.create`・`admin.project.update` の `features` には、フェーズ9で `model3d` が加わる（`26_api_model3d.md` の「3.」）
-- 作業者（埋め込み・画像生成・画像の特徴）の処理は記録しない（利用者の操作ではないため。結果は `documents`・`image_generations`・`library_images` の状態で分かる）
+- フェーズ10の操作（`sound.generation.*`）の決まりは `27_api_sound.md` の「7.」を参照（説明（プロンプト）は入れない。音の取得は記録しない）
+- `admin.project.create`・`admin.project.update` の `features` には、フェーズ9で `model3d`、フェーズ10で `sound` が加わる（`26_api_model3d.md`・`27_api_sound.md` の「3.」）
+- 作業者（埋め込み・画像生成・画像の特徴・効果音）の処理は記録しない（利用者の操作ではないため。結果は `documents`・`image_generations`・`library_images`・`sound_generations` の状態で分かる）
 - 起動時の最初の管理者の作成は記録しない
 
 ### 実装で決めた点（`feature/6-audit-log`、2026-11-21）

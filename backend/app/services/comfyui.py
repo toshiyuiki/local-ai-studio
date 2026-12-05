@@ -1,15 +1,16 @@
 """ComfyUI の呼び出し（23_api_image.md の「2.」）。
 
 API には get_comfyui_client（app/api/deps.py）で渡す。テストでは偽物に差し替える。
-生成の作業者（app/services/image_worker.py）も、このクライアントで ComfyUI を呼ぶ。
+生成の作業者（app/services/image_worker.py・sound_worker.py）も、このクライアントで ComfyUI を呼ぶ。
+効果音（27_api_sound.md の「2.」）では、文章の読み取りのモデルの一覧と、音の取り出しを使う。
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx2
 
-from app.models.image import COMFYUI_PROMPT_ID_MAX_LENGTH
+from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH
 
 # 接続は 5 秒、読み込みは 30 秒（どの呼び出しもすぐ返るため。
 # 生成を待つのは、作業者の確認の繰り返しで行う）
@@ -32,7 +33,7 @@ class ComfyUIError(Exception):
 
 @dataclass(frozen=True)
 class ComfyUIImage:
-    """ComfyUI が出力した画像の場所（GET /view で取り出すときに使う）。"""
+    """ComfyUI が出力したファイル（画像・音）の場所（GET /view で取り出すときに使う）。"""
 
     filename: str
     subfolder: str
@@ -47,6 +48,8 @@ class ComfyUIPromptResult:
     succeeded: bool
     # ノードの ID ごとの、出力した画像（画像を出力しないノードは含めない）
     images: dict[str, list[ComfyUIImage]]
+    # ノードの ID ごとの、出力した音（PreviewAudio の出力の audio。音を出力しないノードは含めない）
+    audio: dict[str, list[ComfyUIImage]] = field(default_factory=dict)
 
 
 def create_http_client(base_url: str) -> httpx2.AsyncClient:
@@ -77,6 +80,13 @@ class ComfyUIClient:
         エラーは list_checkpoints と同じ。
         """
         return await self._list_models("loras")
+
+    async def list_text_encoders(self) -> list[str]:
+        """ComfyUI にある文章の読み取りのモデル（効果音の T5）のファイル名を、名前の順に返す。
+
+        エラーは list_checkpoints と同じ。
+        """
+        return await self._list_models("text_encoders")
 
     async def _list_models(self, folder: str) -> list[str]:
         """ComfyUI の GET /models/{folder}（ファイル名の配列）を読む。"""
@@ -120,10 +130,18 @@ class ComfyUIClient:
 
     async def get_image(self, image: ComfyUIImage) -> bytes:
         """出力した画像のバイト列を取り出す（GET /view）。"""
+        return await self._view(image)
+
+    async def get_audio(self, audio: ComfyUIImage) -> bytes:
+        """出力した音のバイト列を取り出す（GET /view。画像と同じ）。"""
+        return await self._view(audio)
+
+    async def _view(self, file: ComfyUIImage) -> bytes:
+        """出力したファイルのバイト列を取り出す（GET /view）。"""
         response = await self._request(
             "GET",
             "/view",
-            params={"filename": image.filename, "subfolder": image.subfolder, "type": image.type},
+            params={"filename": file.filename, "subfolder": file.subfolder, "type": file.type},
         )
         return response.content
 
@@ -182,19 +200,31 @@ def _parse_history_entry(entry: Any) -> ComfyUIPromptResult:
     if not isinstance(status, dict) or not isinstance(outputs, dict):
         raise ComfyUIError
     succeeded = status.get("status_str") == "success" and status.get("completed") is True
-    images: dict[str, list[ComfyUIImage]] = {}
+    return ComfyUIPromptResult(
+        succeeded=succeeded,
+        images=_parse_outputs(outputs, "images"),
+        audio=_parse_outputs(outputs, "audio"),
+    )
+
+
+def _parse_outputs(outputs: dict[Any, Any], key: str) -> dict[str, list[ComfyUIImage]]:
+    """ノードごとの出力から、key（images・audio）のファイルの一覧を読む。"""
+    files: dict[str, list[ComfyUIImage]] = {}
     for node_id, output in outputs.items():
-        if not isinstance(output, dict) or "images" not in output:
+        if not isinstance(output, dict) or key not in output:
             continue
-        node_images = output["images"]
-        if not isinstance(node_images, list):
+        node_files = output[key]
+        if not isinstance(node_files, list):
             raise ComfyUIError
-        images[node_id] = [_parse_image(item) for item in node_images]
-    return ComfyUIPromptResult(succeeded=succeeded, images=images)
+        files[node_id] = [_parse_image(item) for item in node_files]
+    return files
 
 
 def _parse_image(item: Any) -> ComfyUIImage:
-    """出力の画像の1件（{"filename": ..., "subfolder": ..., "type": ...}）を読む。"""
+    """出力のファイル（画像・音）の1件を読む。
+
+    {"filename": ..., "subfolder": ..., "type": ...} の形。
+    """
     if not isinstance(item, dict):
         raise ComfyUIError
     filename = item.get("filename")

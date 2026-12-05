@@ -11,12 +11,26 @@ import { createTestQueryClient } from './queryClient';
 export const PROJECT_A: MeProject = {
   id: 1,
   name: 'Aプロジェクト',
-  features: { chat: true, image: true, rag: false, image_search: false, model3d: false },
+  features: {
+    chat: true,
+    image: true,
+    rag: false,
+    image_search: false,
+    model3d: false,
+    sound: false,
+  },
 };
 export const PROJECT_B: MeProject = {
   id: 2,
   name: 'Bプロジェクト',
-  features: { chat: false, image: true, rag: true, image_search: false, model3d: false },
+  features: {
+    chat: false,
+    image: true,
+    rag: true,
+    image_search: false,
+    model3d: false,
+    sound: false,
+  },
 };
 
 /** テストで使うログイン中のユーザー（管理者。参加しているプロジェクトなし） */

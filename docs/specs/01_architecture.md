@@ -27,7 +27,7 @@
     └── backend（FastAPI） :8000
             ├── db（PostgreSQL + pgvector） :5432
             ├── ollama（LLM・埋め込み）      :11434
-            ├── comfyui（画像生成）          :8188
+            ├── comfyui（画像生成・効果音）  :8188
             ├── image-embedder（画像の特徴） :8100（フェーズ7）
             └── forma-runner（3D モデル）    :8180（フェーズ9）
 ```
@@ -38,7 +38,7 @@
 | backend | 独自ビルド（Python） | FastAPI。認証、権限チェック、Ollama・ComfyUI・DB の呼び出し |
 | db | `pgvector/pgvector` | ユーザー・プロジェクト・履歴・RAG 用ベクトル |
 | ollama | `ollama/ollama` | LLM と埋め込みモデルの実行（CPU） |
-| comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
+| comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成と、効果音（フェーズ10。`27_api_sound.md`）の生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
 | image-embedder | 独自ビルド（CPU 版 PyTorch + transformers + FastAPI） | 画像検索の特徴（CLIP・DINOv2）とサムネイルを作る小さな API（フェーズ7。`25_api_image_search.md` の「2.」）。コンテナの中のポートは 8000、開発中はホストの 8100 に公開する（backend の 8000 と重ならないように） |
 | forma-runner | 独自ビルド（Forma の CLI + Python + FastAPI） | 3D モデルの台本を Forma で計算し、GLB・プレビューの画像を作る小さな API（フェーズ9。`26_api_model3d.md` の「2.」）。台本 1 本ごとに Forma のコマンドを別のプロセスで動かし、時間・メモリに上限を付ける。コンテナの中のポートは 8000、開発中はホストの 8180 に公開する |
 
@@ -73,6 +73,15 @@
 - `scripts/setup-models.ps1` で、image-embedder のコンテナを使って Hugging Face から取得し、`data/image-embedder/hf/` に置く。image-embedder は実行中にダウンロードしない（`HF_HUB_OFFLINE=1`。Hugging Face からのダウンロードが遅く（2026-11-24 の試しで毎秒 200KB ほど）、起動が読めなくなるため）
 - モデルの版（リビジョン）は、取得したときのコミットの ID で固定する（`04_backend_base.md` の「13.」）
 
+フェーズ10（効果音）で追加するモデル（`27_api_sound.md` の「1.」）：
+
+| 用途 | モデル | 配置先 | サイズ |
+|---|---|---|---|
+| 効果音 | `stable-audio-open-1.0.safetensors`（Stable Audio Open 1.0。Stability AI Community License） | ComfyUI checkpoints | 4.85GB |
+| 効果音の文章の読み取り | `t5-base.safetensors`（`google-t5/t5-base` の `model.safetensors` の名前を変えたもの。Apache-2.0） | ComfyUI text_encoders | 0.9GB |
+
+- `scripts/setup-models.ps1` でダウンロードする。効果音のモデルは、利用の同意が要らない `Comfy-Org/stable-audio-open-1.0`（ComfyUI 向けの写し。ライセンスは元と同じ）から取る。Hugging Face からのダウンロードは遅いことがある（2026-12-05 の試しで毎秒 170KB ほど。4.85GB に数時間）ため、ブラウザなどで取得して置いてもよい
+
 ### 使用するイメージ・バージョン
 
 | サービス | バージョン |
@@ -104,7 +113,8 @@ local-ai-studio/
     ├── comfyui/
     │   ├── models/
     │   │   ├── checkpoints/  # 画像生成モデル（ホストから直接ファイルを置ける）
-    │   │   └── loras/        # LoRA（同上）
+    │   │   ├── loras/        # LoRA（同上）
+│   │   └── text_encoders/ # 効果音の文章の読み取り（T5。フェーズ10）
     │   ├── input/
     │   └── output/           # 生成した画像
     └── image-embedder/
@@ -113,6 +123,7 @@ local-ai-studio/
 
 - フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「13.」）
 - フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「14.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
+- フェーズ10で、`data/comfyui/models/text_encoders/` を足す（効果音の T5）。効果音のモデル本体は `checkpoints/` に置く。新しいコンテナは足さない
 
 - DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
   - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため
@@ -126,6 +137,24 @@ local-ai-studio/
 - 画像検索の特徴は 1 枚 0.3 秒ほど（CPU、2つのモデルの合計。2026-11-24 の試し）。image-embedder の中で1件ずつ順に処理する。2つのモデルを読み込むと、メモリを 2GB ほど使う（試しのコンテナで約 2GB。comfyui の約 8GB と合わせても、Docker に割り当てた約 16GB に収まる）。`feature/7-image-embedder` での実測（2026-11-25）：1 枚 0.36 秒（最大 0.46 秒）、`docker stats` のメモリは約 400MB（試しの約 2GB より少ない。数え方の違いとみられるが、詳しくは調べていない。余裕を見て 2GB として考える）。レビューでの測定では、待機中の常駐メモリ（VmRSS）が約 1.1GB、8000×5000 の画像を 1 枚処理したときの最大が約 2.2GB だった、起動から使えるまで約 30 秒
 - 3D モデルの計算は、ほとんど 1〜20ms（2026-12-03 の試し。`26_api_model3d.md` の「1.」）。forma-runner の中で 1 本ずつ順に処理し、1 本は 10 秒・メモリ 1GB までで止める。待機中のメモリは 1MB 未満（Forma の HTTP サーバーでの測定。forma-runner は Python の分が足される）
 - 画面では、処理中であることが分かる表示を出す（チャットは逐次表示、画像生成は進捗表示）
+
+### メモリ不足のおそれ（2026-12-05）
+
+**開発環境（Docker に約 16GB）では、複数の機能を同時に使うと、メモリが足りなくなることがある。** 機能ごとのメモリは次のとおり（実測。モデルを読み込むと、使い終わってもメモリに残る）。
+
+| 機能（コンテナ） | メモリ |
+|---|---|
+| 画像生成（comfyui） | 約 8GB |
+| 効果音（comfyui。フェーズ10） | 常駐 約 6GB、最大 約 9GB |
+| 画像生成と効果音を交互に使う（comfyui） | 最大 約 13GB（両方のモデルが残る） |
+| ボイス（フェーズ11 の予定） | 常駐 3〜4GB、最大 約 4.6GB |
+| 画像検索（image-embedder） | 常駐 約 1GB、最大 約 2GB |
+| チャット・RAG（ollama） | 使う LLM による（最軽量のモデルで 1GB 前後） |
+
+- 機能ごとには 16GB に収まるが、合計すると超える組み合わせがある（例：画像生成と効果音を交互に使ったあとにボイスを使う）
+- 足りなくなると、コンテナが止められる（OOM）か、処理が失敗する。そのときは `docker compose restart <サービス名>` でメモリを空ける（`docs/operations.md` の障害時の対応）
+- モックで、利用者は 2〜3 人のため、同時に使わない運用で受け入れる。対策（モデルの解放、Docker に割り当てるメモリを増やす、など）は、必要になったら決める
+- 試しの結果：効果音は `data/se-trial/RESULT.md`、ボイスは `data/voice-trial/RESULT.md`（Git に含めない）
 
 ## 6. 将来 GPU を使う場合
 

@@ -44,6 +44,7 @@ def test_get_project_member(
             "rag": True,
             "image_search": False,
             "model3d": False,
+            "sound": False,
         },
         "llm_models": [],
         "knowledge_bases": [],
@@ -177,6 +178,7 @@ def test_me_projects(
                 "rag": False,
                 "image_search": False,
                 "model3d": False,
+                "sound": False,
             },
         },
         {
@@ -188,6 +190,7 @@ def test_me_projects(
                 "rag": False,
                 "image_search": True,
                 "model3d": False,
+                "sound": False,
             },
         },
     ]

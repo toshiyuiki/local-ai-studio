@@ -47,6 +47,10 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   'model3d.item.create': '3D モデルの作成',
   'model3d.item.update': '3D モデルの名前の変更',
   'model3d.item.delete': '3D モデルの削除',
+  // フェーズ10（27_api_sound.md の「7.」）
+  'sound.generation.create': '効果音の生成の作成',
+  'sound.generation.cancel': '効果音の生成の取り消し',
+  'sound.generation.delete': '効果音の生成の削除',
 };
 
 /** 操作の日本語。一覧にない操作（backend が先に増やしたなど）は、action をそのまま返す */
@@ -72,6 +76,7 @@ export const AUDIT_ACTION_CATEGORIES: readonly { value: string; label: string }[
   { value: 'image.', label: '画像生成' },
   { value: 'image_search.', label: '画像検索' },
   { value: 'model3d.', label: '3D モデル' },
+  { value: 'sound.', label: '効果音' },
 ];
 
 /** 対象の種類の日本語（34_data_usage_audit.md の「1.」の target_type） */
@@ -87,6 +92,8 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   library_image: 'ライブラリの画像',
   // フェーズ9（26_api_model3d.md の「6.」）
   model3d_item: '3D モデル',
+  // フェーズ10（27_api_sound.md の「7.」）
+  sound_generation: '効果音',
 };
 
 /** 対象を「会話 #12」の形にする。ないときは空 */
