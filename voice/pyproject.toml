@@ -1,0 +1,55 @@
+[project]
+name = "local-ai-studio-voice"
+version = "0.1.0"
+description = "ローカルAIスタジオの声を作る API（Style-Bert-VITS2）"
+# Style-Bert-VITS2 2.5.0 が試しで動いた版（ほかのコンテナの 3.12 とは違う。04_backend_base.md の「16.」）
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    # AGPL-3.0。ライブラリ版（TTSModel）を使う
+    "style-bert-vits2==2.5.0",
+    # CPU 版を、下の [tool.uv.sources] の配布元から入れる
+    "torch==2.15.0",
+    # 読みの辞書のライブラリ（pyopenjtalk-dict）が numpy 1 系向けのため 2 系にしない
+    "numpy==1.26.4",
+    # 5 系は BERT を float16 で読み込み、声のモデル（float32）と型が合わずに止まるため 4 系にする
+    "transformers==4.57.6",
+    "soundfile==0.14.0",
+    # 読みの辞書のライブラリ（pyopenjtalk）が pkg_resources を使うため、それがある版にする（試しと同じ）。
+    # 新しい版（81 以降）は pkg_resources を外していて、import できない
+    "setuptools==79.0.1",
+    "fastapi==0.162.5",
+    "uvicorn[standard]==0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+    # テストの TestClient で使う HTTP クライアント（backend と同じ）
+    "httpx2==2.16.0",
+]
+
+[tool.uv]
+# アプリはパッケージとしてインストールせず、依存関係だけをインストールする
+package = false
+
+# PyTorch の CPU 版の配布元（GPU 版よりも大幅に小さい）
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
