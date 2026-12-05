@@ -131,6 +131,8 @@ class ProjectFeaturesCreate(BaseModel):
     model3d: bool = False
     # 効果音（フェーズ10で追加。省略したら無効。27_api_sound.md の「3.」）
     sound: bool = False
+    # ボイス（フェーズ11で追加。省略したら無効。28_api_voice.md の「4.」）
+    voice: bool = False
 
 
 def _all_features_disabled() -> ProjectFeaturesCreate:
@@ -170,6 +172,7 @@ class ProjectFeaturesUpdate(BaseModel):
     image_search: bool = _omittable()
     model3d: bool = _omittable()
     sound: bool = _omittable()
+    voice: bool = _omittable()
 
 
 class AdminProjectUpdateRequest(BaseModel):

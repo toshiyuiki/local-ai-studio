@@ -21,6 +21,8 @@ class ProjectFeatures(BaseModel):
     model3d: bool
     # 効果音（27_api_sound.md の「3.」）
     sound: bool
+    # ボイス（28_api_voice.md の「4.」）
+    voice: bool
 
     @classmethod
     def from_project(cls, project: Project) -> Self:

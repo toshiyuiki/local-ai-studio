@@ -11,7 +11,7 @@ from app.db.base import Base
 # プロジェクトで有効にできる AI 機能の名前（API の features の項目名）。
 # 機能を足すときは、ここと、Project の {機能}_enabled の列と、schemas の features の型
 # （ProjectFeatures・ProjectFeaturesCreate・ProjectFeaturesUpdate）に足す
-Feature = Literal["chat", "image", "rag", "image_search", "model3d", "sound"]
+Feature = Literal["chat", "image", "rag", "image_search", "model3d", "sound", "voice"]
 FEATURES: tuple[Feature, ...] = get_args(Feature)
 
 
@@ -38,6 +38,8 @@ class Project(Base):
     model3d_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     # 効果音（37_data_sound.md）
     sound_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    # ボイス（38_data_voice.md）
+    voice_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     is_archived: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

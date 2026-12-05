@@ -145,6 +145,8 @@ services:
       # 効果音のモデルのファイル名（ComfyUI の checkpoints・text_encoders。04_backend_base.md の「15.」）
       SOUND_MODEL: ${SOUND_MODEL:-stable-audio-open-1.0.safetensors}
       SOUND_TEXT_ENCODER: ${SOUND_TEXT_ENCODER:-t5-base.safetensors}
+      # voice の接続先（28_api_voice.md の「2.」）
+      VOICE_BASE_URL: http://voice:8000
       # Windows のフォルダをマウントすると変更の通知が届かないため、ポーリングで変更を検知する
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
@@ -165,6 +167,9 @@ services:
         condition: service_started
       # forma-runner も同じく、動いていなくても 3D モデル以外の画面は使えるようにする
       forma-runner:
+        condition: service_started
+      # voice も同じく、動いていなくてもボイス以外の画面は使えるようにする
+      voice:
         condition: service_started
 
   # フロントエンド（React + TypeScript + Vite の開発サーバー）

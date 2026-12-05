@@ -292,6 +292,8 @@ data/voice/
 
 - `voice` の呼び出しは `app/services/voice_client.py`（`VoiceClient`。httpx2）
 - 作業者は `app/services/voice_worker.py`、生成の保存・一覧は `app/services/voice_generations.py`、API は `app/api/routes/voice.py`
+  - 実装で決めた点（`feature/11-voice-api`）：声の一覧と生成の API は、1 つのルーター（`/projects/{project_id}` の下）に置いた。作業者が使う `comfyui_jobs.py` の共通の処理は `04_backend_base.md` の「16.」。作成の API は、`voice` に声の一覧を問い合わせる前に DB のトランザクションを終え、生成の行は新しいセッションで作る（`voice` を待つ間に DB の接続を持ち続けないため）
+  - `voice` に送る時間の上限：接続は 5 秒、声の一覧は 10 秒、生成は 600 秒。声の一覧で時間切れになったときは、接続できないときと同じく 503 にする
 - 1 人 3 件の上限・状態の値は、今の共通の置き場所（`app/services/generations.py`・`app/models/generation.py`）を使う
 - テストでは `VoiceClient` を偽物に差し替える。本物の `voice` は自動のテストでは呼ばない
 

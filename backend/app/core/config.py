@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     sound_text_encoder: str = "t5-base.safetensors"
     # 効果音の作業者を動かすか（テストでは false にする。27_api_sound.md の「4.」）
     sound_worker_enabled: bool = True
+    # voice の接続先（28_api_voice.md の「2.」）
+    voice_base_url: str = "http://voice:8000"
+    # ボイスの作業者を動かすか（テストでは false にする。28_api_voice.md の「3.」）
+    voice_worker_enabled: bool = True
 
 
 @lru_cache
