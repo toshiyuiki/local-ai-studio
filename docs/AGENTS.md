@@ -42,7 +42,7 @@ Docker Compose 上で、独自開発のアプリ（FastAPI + React）から Olla
 | `docs/progress-archive.md` | 終わった作業の記録と経緯（中身は Git に載せない） | ふだんは読まない。過去の経緯を調べるときだけ、見出しを検索して必要な所を読む |
 | `docs/operations.md` | 運用手順書（仕様書ではない）。起動・停止、管理者のパスワード、ユーザー・プロジェクトの管理、モデルの追加、ナレッジ、利用状況・操作ログ、バックアップ（タスク スケジューラ）、障害時の対応、運用ルール | 運用の手順に関わる変更（コマンド・画面・スクリプト・`.env` の変更）をしたとき。手順書も合わせて直す |
 | `docs/specs/00_overview.md` | 目的・利用者・機能・技術方針・フェーズ・未決事項 | 機能の範囲・フェーズ・未決事項を確かめるとき（概要は上の「3.」で足りる） |
-| `docs/specs/01_architecture.md` | 動作環境（CPU のみ）、コンテナ構成、使用するモデル、ディレクトリ構成（フェーズ7の image-embedder、フェーズ9の forma-runner を含む） | Docker やインフラに関わる作業のとき |
+| `docs/specs/01_architecture.md` | 動作環境（CPU のみ）、コンテナ構成、使用するモデル、ディレクトリ構成（フェーズ7の image-embedder、フェーズ9の forma-runner を含む）、メモリ不足のおそれ（機能ごとのメモリ。16GB で複数の機能を同時に使うと足りなくなる） | Docker やインフラに関わる作業のとき、メモリを多く使う機能を足すとき |
 | `docs/specs/02_dev_workflow.md` | ブランチ運用、リリースとタグ（`develop` → `main`、`vX.Y.Z`）、作業の進め方、サブエージェント、品質のルール | ブランチ作成・マージ・リリース・サブエージェントを使うとき |
 | `docs/specs/03_ui_policy.md` | UI 方針（画面の基本構成、デザインで決める項目）。フェーズ8のデザイン（暗いテーマと明るいテーマ（ユーザーメニューで切り替え）、ミントのアクセント、グラデーションの背景、すりガラスのパネル、CSS 変数、Noto Sans JP、Material Symbols のアイコン、ロゴ） | 画面を作成・変更するとき。CSS・アイコンを書くとき |
 | `docs/specs/04_backend_base.md` | バックエンドの土台（ディレクトリ構成、ライブラリとバージョン、Docker、テスト）。認証の作業での追加（argon2-cffi、最初の管理者の設定値、起動時のマイグレーション）。フェーズ3での追加（httpx2、`OLLAMA_BASE_URL`、Ollama の呼び出しの置き場所）。フェーズ4での追加（pgvector、`EMBEDDING_MODEL`、埋め込みの作業者）。フェーズ5での追加（`COMFYUI_BASE_URL`、ComfyUI の呼び出しと生成の作業者の置き場所）。フェーズ7での追加（`IMAGE_EMBEDDER_BASE_URL`・しきい値、image-embedder のライブラリとバージョン）。フェーズ9での追加（`FORMA_RUNNER_BASE_URL`・上限、forma-runner と Forma の版） | backend を作成・変更するとき |
