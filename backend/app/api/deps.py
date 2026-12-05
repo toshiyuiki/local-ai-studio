@@ -166,8 +166,8 @@ MyProject = Annotated[Project, Depends(get_my_project)]
 def feature_project(
     feature: Feature,
 ) -> Callable[[Project], Project]:
-    """機能（チャット・画像生成・RAG・画像検索・3D モデル・効果音）が有効なプロジェクトを返す
-    依存関係を作る。
+    """機能（チャット・画像生成・RAG・画像検索・3D モデル・効果音・ボイス）が有効な
+    プロジェクトを返す依存関係を作る。
 
     参加していない・アーカイブされたプロジェクトは 404（管理者も同じ。get_my_project）。
     機能が無効なら 403（過去の会話・生成も見られない）。

@@ -20,6 +20,7 @@ from tests.conftest import (
     ProjectFactory,
     UserFactory,
     login_as,
+    make_generation,
     make_sound_generation,
     make_voice_generation,
     parse_datetime,
@@ -457,6 +458,7 @@ def test_create_required(logged_in: TestClient, project: Project, field: str) ->
         {"voice": "a\x00b"},
         {"style": ""},
         {"style": "a" * 51},
+        {"style": "a\x00b"},
         {"speed": 0.4},
         {"speed": 2.1},
         {"speed": 1.05},
@@ -589,18 +591,21 @@ def test_create_limit(
     assert _count(db) == 7
 
 
-def test_create_limit_separate_from_sound(
+@pytest.mark.parametrize("other_kind", ["image", "sound"])
+def test_create_limit_separate_from_image_and_sound(
     logged_in: TestClient,
     db: Session,
     create_project: ProjectFactory,
     add_member: MemberFactory,
     member: User,
+    other_kind: str,
 ) -> None:
-    """効果音の待ちは数えない（効果音の 3 件とは別）。"""
-    project = create_project(name="両方", sound=True, voice=True)
+    """画像生成・効果音の待ちは数えない（それぞれの 3 件とは別）。"""
+    project = create_project(name="両方", image=True, sound=True, voice=True)
     add_member(project, member)
+    make_other = make_generation if other_kind == "image" else make_sound_generation
     for _ in range(3):
-        make_sound_generation(db, project, member, status="queued")
+        make_other(db, project, member, status="queued")
     make_voice_generation(db, project, member, status="queued")
     make_voice_generation(db, project, member, status="running")
 

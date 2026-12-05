@@ -1,5 +1,5 @@
-"""ComfyUI で生成する作業者の共通の処理（画像生成・効果音。23_api_image.md の「5.」、
-27_api_sound.md の「4.」）。
+"""生成の作業者の共通の処理（ComfyUI で生成する画像生成・効果音と、ボイス。
+23_api_image.md の「5.」、27_api_sound.md の「4.」、28_api_voice.md の「3.」）。
 
 作業者ごとに違う部分（生成のテーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、
 失敗の文）は GenerationKind で受け取る。2 つの生成のテーブルは、状態・prompt_id・日時の列が
@@ -50,10 +50,12 @@ GENERATION_INTERRUPTED_MESSAGE = "生成が中断されました"
 GENERATION_COMFYUI_UNAVAILABLE_MESSAGE = "ComfyUI に接続できません"
 GENERATION_TIMEOUT_MESSAGE = "時間内に生成が終わりませんでした"
 
-# 生成のテーブル（画像生成・効果音・ボイス）。ComfyUI に送る処理（_generate・process_next）は
-# 画像生成と効果音だけで使う（ボイスのテーブルには comfyui_prompt_id がない）
+# 生成のテーブル（画像生成・効果音・ボイス）。ComfyUI に依存しない処理で使う
 GenerationTable = type[ImageGeneration] | type[SoundGeneration] | type[VoiceGeneration]
 GenerationRow = ImageGeneration | SoundGeneration | VoiceGeneration
+# ComfyUI で生成するテーブル（画像生成・効果音）。ComfyUI に送る処理（GenerationKind・
+# prompt_id の保存）はこちらだけを受け取る（ボイスのテーブルには comfyui_prompt_id がない）
+ComfyUIGenerationTable = type[ImageGeneration] | type[SoundGeneration]
 
 
 class GenerationFailedError(Exception):
@@ -68,7 +70,7 @@ class GenerationFailedError(Exception):
 class GenerationKind[P, R]:
     """作業者ごとに違う部分。P はワークフローの設定、R は ComfyUI から取り出した出力。"""
 
-    table: GenerationTable
+    table: ComfyUIGenerationTable
     # ログに出す生成の呼び方（「生成」「効果音の生成」）
     label: str
     # そのほかの失敗のときの error_message
@@ -147,7 +149,7 @@ def _lock_running(db: Session, table: GenerationTable, generation_id: int) -> Ge
     return generation
 
 
-def _save_prompt_id(table: GenerationTable, generation_id: int, prompt_id: str) -> bool:
+def _save_prompt_id(table: ComfyUIGenerationTable, generation_id: int, prompt_id: str) -> bool:
     """ComfyUI の prompt_id を保存する。生成がまだ running なら True。
 
     取り消された生成にも保存する（取り消しの API と同時になったときに、どちらかが
