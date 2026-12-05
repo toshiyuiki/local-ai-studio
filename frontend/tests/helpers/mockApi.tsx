@@ -18,6 +18,7 @@ export const PROJECT_A: MeProject = {
     image_search: false,
     model3d: false,
     sound: false,
+    voice: false,
   },
 };
 export const PROJECT_B: MeProject = {
@@ -30,6 +31,7 @@ export const PROJECT_B: MeProject = {
     image_search: false,
     model3d: false,
     sound: false,
+    voice: false,
   },
 };
 

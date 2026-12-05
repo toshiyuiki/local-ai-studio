@@ -36,6 +36,7 @@ const PROJECT: ProjectResponse = {
     image_search: false,
     model3d: false,
     sound: false,
+    voice: false,
   },
   llm_models: ['gemma3:270m', 'qwen2.5:0.5b'],
   knowledge_bases: [
@@ -271,6 +272,7 @@ describe('useRagPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
     const { result } = renderPresenter('/projects/1/rag');

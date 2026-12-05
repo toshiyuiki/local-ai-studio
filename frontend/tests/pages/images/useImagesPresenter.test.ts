@@ -48,6 +48,7 @@ const PROJECT: ProjectResponse = {
     image_search: false,
     model3d: false,
     sound: false,
+    voice: false,
   },
   llm_models: [],
   knowledge_bases: [],
@@ -115,6 +116,7 @@ describe('useImagesPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
     const { result } = renderPresenter();

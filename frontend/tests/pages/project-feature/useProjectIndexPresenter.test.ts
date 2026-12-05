@@ -37,6 +37,7 @@ describe('useProjectIndexPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
 
