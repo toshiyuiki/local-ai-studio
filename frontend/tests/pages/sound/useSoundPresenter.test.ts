@@ -344,6 +344,27 @@ describe('useSoundPresenter', () => {
     expect(form(result).scrollRequest).toBe(1);
   });
 
+  it('ほかのプロジェクトへ移ったら、入力・メッセージ・削除の確認を捨て、移った先の一覧を取得する', async () => {
+    vi.mocked(fetchSoundGenerations).mockResolvedValue([soundGeneration()]);
+    vi.mocked(createSoundGeneration).mockRejectedValue(
+      new ApiError(409, 'x', { detail: '生成の待ちは 3 件までです。終わるまで待ってください' }),
+    );
+    const { result, rerender } = await renderLoaded();
+    typeAndSubmit(result, 'rain');
+    await waitFor(() => expect(form(result).sendError).not.toBeNull());
+    act(() => result.current.viewProps.list.onDelete(7));
+    expect(result.current.viewProps.list.confirm).not.toBeNull();
+
+    withProject({ id: 2 });
+    rerender();
+
+    expect(form(result).values.prompt).toBe('');
+    expect(form(result).sendError).toBeNull();
+    expect(form(result).errors.prompt).toBeNull();
+    expect(result.current.viewProps.list.confirm).toBeNull();
+    await waitFor(() => expect(fetchSoundGenerations).toHaveBeenCalledWith(2));
+  });
+
   describe('取り消し・削除', () => {
     it('取り消しは確認を出さずに送り、一覧を取り直す', async () => {
       vi.mocked(fetchSoundGenerations).mockResolvedValue([runningSoundGeneration()]);
