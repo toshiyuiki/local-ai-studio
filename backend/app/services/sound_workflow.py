@@ -27,7 +27,7 @@ NEGATIVE_NODE_ID = "4"
 LATENT_NODE_ID = "5"
 SAMPLER_NODE_ID = "6"
 DECODE_NODE_ID = "7"
-# モデルに音の長さを伝えるノードと、長さの分だけ残すノード（feature/10-sound-seconds で足した）
+# モデルに音の長さを伝えるノードと、長さの分だけ残すノード
 CONDITIONING_NODE_ID = "9"
 TRIM_NODE_ID = "10"
 # 音を出すノード（作業者は、このノードの出力の音を取り出す）
