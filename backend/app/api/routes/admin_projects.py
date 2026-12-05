@@ -137,11 +137,7 @@ def create_project(
             actor,
             body.name,
             body.description,
-            chat=body.features.chat,
-            image=body.features.image,
-            rag=body.features.rag,
-            image_search=body.features.image_search,
-            model3d=body.features.model3d,
+            features=body.features.model_dump(),
         )
     except admin_projects_service.ProjectNameTakenError:
         raise _name_taken() from None
@@ -172,8 +168,12 @@ def update_project(
     """プロジェクトを変更する。送った項目だけを変える（features も、送った機能だけ）。"""
     # メンバーの数は変更で変わらないため、変更の前に一緒に取得する
     item = _get_project_with_count_or_404(db, project_id)
-    # 省略した項目は None のまま（null は型の確認で 422 になる）
-    features = body.features
+    # 省略した項目は None のまま（null は型の確認で 422 になる）。features は送った機能だけを渡す
+    features = (
+        body.features.model_dump(include=body.features.model_fields_set)
+        if body.features is not None
+        else None
+    )
     try:
         admin_projects_service.update_project(
             db,
@@ -181,11 +181,7 @@ def update_project(
             item.project,
             name=body.name,
             description=body.description,
-            chat=features.chat if features is not None else None,
-            image=features.image if features is not None else None,
-            rag=features.rag if features is not None else None,
-            image_search=features.image_search if features is not None else None,
-            model3d=features.model3d if features is not None else None,
+            features=features,
             is_archived=body.is_archived,
         )
     except admin_projects_service.ProjectNameTakenError:

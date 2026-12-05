@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import Project, ProjectMember, User
+from app.models.project import FEATURES, feature_column
+from app.schemas.admin import ProjectFeaturesCreate, ProjectFeaturesUpdate
+from app.schemas.project import ProjectFeatures
 from tests.conftest import (
     FORBIDDEN,
     JSON_HEADERS,
@@ -41,6 +44,14 @@ ADMIN_PROJECT_ENDPOINTS = [
     ("POST", "/api/admin/projects/1/members", {"user_id": 1}),
     ("DELETE", "/api/admin/projects/1/members/1", None),
 ]
+
+
+@pytest.mark.parametrize("schema", [ProjectFeatures, ProjectFeaturesCreate, ProjectFeaturesUpdate])
+def test_feature_schemas_match_features(schema: type) -> None:
+    """features の型の項目と、Project の列が、機能の一覧（FEATURES）とそろっている。"""
+    assert tuple(schema.model_fields) == FEATURES
+    for feature in FEATURES:
+        assert hasattr(Project, feature_column(feature))
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ADMIN_PROJECT_ENDPOINTS)

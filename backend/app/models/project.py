@@ -1,11 +1,23 @@
 """プロジェクトのテーブル（projects）と、メンバーのテーブル（project_members）。"""
 
 from datetime import datetime
+from typing import Literal, get_args
 
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Identity, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+
+# プロジェクトで有効にできる AI 機能の名前（API の features の項目名）。
+# 機能を足すときは、ここと、Project の {機能}_enabled の列と、schemas の features の型
+# （ProjectFeatures・ProjectFeaturesCreate・ProjectFeaturesUpdate）に足す
+Feature = Literal["chat", "image", "rag", "image_search", "model3d"]
+FEATURES: tuple[Feature, ...] = get_args(Feature)
+
+
+def feature_column(feature: Feature) -> str:
+    """機能の名前から、Project の列の名前（{機能}_enabled）を作る。"""
+    return f"{feature}_enabled"
 
 
 class Project(Base):
