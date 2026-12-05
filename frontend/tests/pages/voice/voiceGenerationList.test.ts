@@ -67,6 +67,11 @@ describe('voiceGenerationList', () => {
     expect(running).toMatchObject({ statusText: '生成中（8秒）', audio: null, canCancel: true });
   });
 
+  it('完了でも音の長さがなければ、長さは null（括弧を出さない）', () => {
+    const item = toVoiceGenerationItem(voiceGeneration({ audio_seconds: null }), 1, NOW);
+    expect(item.audio?.duration).toBeNull();
+  });
+
   it('文章は先頭 100 文字（超えたら「…」）', () => {
     const item = toVoiceGenerationItem(voiceGeneration({ text: 'あ'.repeat(150) }), 1, NOW);
     expect(item.text).toBe(`${'あ'.repeat(100)}…`);

@@ -46,7 +46,7 @@ function VoiceGenerationItemView({
         </StatusText>
         <span className="voice-generation__date">
           {item.createdAt}
-          {item.audio && `（${item.audio.duration}）`}
+          {item.audio?.duration && `（${item.audio.duration}）`}
         </span>
       </div>
       <p className="voice-generation__text">{item.text}</p>

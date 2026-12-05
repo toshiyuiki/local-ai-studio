@@ -27,8 +27,8 @@ export type VoiceAudioItem = {
   src: string;
   /** 保存するファイル名（<a download>） */
   fileName: string;
-  /** 音の長さ（「4.2 秒」） */
-  duration: string;
+  /** 音の長さ（「4.2 秒」。長さがなければ null。完了の生成には必ずある） */
+  duration: string | null;
 };
 
 /** 一覧の1件 */
@@ -95,7 +95,7 @@ export function toVoiceGenerationItem(
         ? {
             src: voiceAudioUrl(projectId, generation.id),
             fileName: voiceFileName(generation.id),
-            duration: formatAudioSeconds(generation.audio_seconds) ?? '',
+            duration: formatAudioSeconds(generation.audio_seconds),
           }
         : null,
     canCancel: isInProgress(generation),
