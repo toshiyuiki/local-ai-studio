@@ -45,7 +45,7 @@ Docker Compose 上で、独自開発のアプリ（FastAPI + React）から Olla
 | `docs/specs/01_architecture.md` | 動作環境（CPU のみ）、コンテナ構成、使用するモデル、ディレクトリ構成（フェーズ7の image-embedder、フェーズ9の forma-runner を含む）、メモリ不足のおそれ（機能ごとのメモリ。16GB で複数の機能を同時に使うと足りなくなる） | Docker やインフラに関わる作業のとき、メモリを多く使う機能を足すとき |
 | `docs/specs/02_dev_workflow.md` | ブランチ運用、リリースとタグ（`develop` → `main`、`vX.Y.Z`）、作業の進め方、サブエージェント、品質のルール | ブランチ作成・マージ・リリース・サブエージェントを使うとき |
 | `docs/specs/03_ui_policy.md` | UI 方針（画面の基本構成、デザインで決める項目）。フェーズ8のデザイン（暗いテーマと明るいテーマ（ユーザーメニューで切り替え）、ミントのアクセント、グラデーションの背景、すりガラスのパネル、CSS 変数、Noto Sans JP、Material Symbols のアイコン、ロゴ） | 画面を作成・変更するとき。CSS・アイコンを書くとき |
-| `docs/specs/04_backend_base.md` | バックエンドの土台（ディレクトリ構成、ライブラリとバージョン、Docker、テスト）。認証の作業での追加（argon2-cffi、最初の管理者の設定値、起動時のマイグレーション）。フェーズ3での追加（httpx2、`OLLAMA_BASE_URL`、Ollama の呼び出しの置き場所）。フェーズ4での追加（pgvector、`EMBEDDING_MODEL`、埋め込みの作業者）。フェーズ5での追加（`COMFYUI_BASE_URL`、ComfyUI の呼び出しと生成の作業者の置き場所）。フェーズ7での追加（`IMAGE_EMBEDDER_BASE_URL`・しきい値、image-embedder のライブラリとバージョン）。フェーズ9での追加（`FORMA_RUNNER_BASE_URL`・上限、forma-runner と Forma の版） | backend を作成・変更するとき |
+| `docs/specs/04_backend_base.md` | バックエンドの土台（ディレクトリ構成、ライブラリとバージョン、Docker、テスト）。認証の作業での追加（argon2-cffi、最初の管理者の設定値、起動時のマイグレーション）。フェーズ3での追加（httpx2、`OLLAMA_BASE_URL`、Ollama の呼び出しの置き場所）。フェーズ4での追加（pgvector、`EMBEDDING_MODEL`、埋め込みの作業者）。フェーズ5での追加（`COMFYUI_BASE_URL`、ComfyUI の呼び出しと生成の作業者の置き場所）。フェーズ7での追加（`IMAGE_EMBEDDER_BASE_URL`・しきい値、image-embedder のライブラリとバージョン）。フェーズ9での追加（`FORMA_RUNNER_BASE_URL`・上限、forma-runner と Forma の版）。フェーズ10での追加（`SOUND_MODEL`・`SOUND_TEXT_ENCODER`、comfyui の text_encoders のマウント、setup-models.ps1） | backend を作成・変更するとき |
 | `docs/specs/05_frontend_base.md` | フロントエンドの土台（ディレクトリ構成、ライブラリとバージョン、画面の土台、Docker、テスト）。フェーズ8のフォント・アイコンのパッケージ | frontend を作成・変更するとき |
 | `docs/specs/06_frontend_architecture.md` | フロントエンドのアーキテクチャ（MVP：View・Presenter・Model の分け方、ディレクトリ構成、依存の向き、テストの分け方）。TanStack Query、API の型の自動作成、共通の UI 部品、画面のアドレスの方針。アイコンの部品（フェーズ8） | frontend のコードを作成・変更するとき |
 | `docs/specs/07_backup.md` | バックアップと復元（対象、`scripts/backup.ps1`・`restore.ps1` の使い方と処理、確かめ方）。フェーズ6の決定事項（DB と `.env` を毎回、モデルは指定時、`backups/` に 7 世代）。運用の決定事項（毎日タスク スケジューラ、モデルを含むものは `backups/models`、週 1 回 PC の外へ） | バックアップ・復元の作業や、DB・ボリュームの構成を変えるとき |
@@ -58,6 +58,7 @@ Docker Compose 上で、独自開発のアプリ（FastAPI + React）から Olla
 | `docs/specs/16_screen_image_search.md` | 画面：画像ライブラリの管理（一覧・詳細・画像の追加）、プロジェクトの「利用できる画像ライブラリ」、画像検索（同じキャラ・類似画像の切り替え、結果のグリッド）、一般ユーザーの画像ライブラリの閲覧（「8.」。フェーズ8） | 画像ライブラリ・画像検索の画面を作成・変更するとき |
 | `docs/specs/17_screen_layout.md` | 画面：画面の配置（フェーズ8）。左のメニュー（機能・画像ライブラリ・管理者の「管理画面」）、チャット・RAG の右のカラム（会話の履歴）、ヘッダーのプロジェクトの切り替え・ユーザーメニューの見た目、会話の履歴の日付での分け方、デザインの作業の分け方 | 画面の配置・サイドバー・ヘッダー・会話の一覧の置き場所を作成・変更するとき |
 | `docs/specs/18_screen_model3d.md` | 画面：3D モデル（台本の入力、LLM 用の説明のコピー、エラーのコピー、詳細（3D 表示・4 方向のプレビュー・寸法・部品の数の知らせ・GLB と STL のダウンロード）、一覧）。フェーズ9 | 3D モデルの画面を作成・変更するとき |
+| `docs/specs/19_screen_sound.md` | 画面：効果音（英語の説明の入力・例・日本語の注意、生成の一覧・再生・ダウンロード、ライセンスの説明、README に書くこと）。フェーズ10 | 効果音の画面を作成・変更するとき |
 | `docs/specs/20_api_auth_user_project.md` | API：認証（セッション・Cookie）、ユーザー管理、プロジェクト管理、メンバー | 認証・ユーザー・プロジェクトの API を作成・変更・利用するとき |
 | `docs/specs/21_api_llm_chat.md` | API：Ollama との接続、LLM の管理とプロジェクトへの許可、会話・メッセージの送信（NDJSON のストリーミング）。フェーズ3の決定事項（ストリーミング、履歴を共有しない、httpx2、Ollama のテストの方法） | LLM・チャットの API を作成・変更・利用するとき |
 | `docs/specs/22_api_rag.md` | API：ナレッジ・文書の登録・プロジェクトへの割り当て、埋め込みの作業者、RAG の会話（検索・根拠・NDJSON）。フェーズ4の決定事項（文書登録は管理者だけ、txt・md を JSON で送る、裏で埋め込む） | ナレッジ・RAG の API を作成・変更・利用するとき |
@@ -65,12 +66,14 @@ Docker Compose 上で、独自開発のアプリ（FastAPI + React）から Olla
 | `docs/specs/24_api_usage_audit.md` | API：利用量（集計・期間）、操作ログ（一覧・記録する操作の一覧・記録のしかた）。フェーズ6の決定事項（利用量の上限なし、操作ログの範囲、SSO は使わない） | 利用量・操作ログの API を作成・変更するとき、API に変更の操作を足すとき（操作ログの記録が要る） |
 | `docs/specs/25_api_image_search.md` | API：image-embedder との接続、画像ライブラリ・画像の登録・プロジェクトへの割り当て、特徴を作る作業者、画像検索、利用者の画像ライブラリの画像の一覧（「11.」。フェーズ8）。フェーズ7の決定事項（CLIP と DINOv2、しきい値、新しいコンテナ、試しの結果） | 画像ライブラリ・画像検索の API や image-embedder を作成・変更・利用するとき |
 | `docs/specs/26_api_model3d.md` | API：3D モデル（Forma）。forma-runner（台本の計算・上限・LLM 用の説明・STL への変換・イメージの作り方）、3D モデルの作成・一覧・名前の変更・削除・ファイルの取得。フェーズ9の決定事項（外部の LLM の台本を貼る、別のプロセスで時間・メモリの上限、失敗は保存しない）と試しの結果 | 3D モデルの API や forma-runner を作成・変更・利用するとき |
+| `docs/specs/27_api_sound.md` | API：効果音（ComfyUI と Stable Audio Open 1.0）。ComfyUI との接続の追加、生成の作業者・ワークフロー、効果音の生成（ジョブ・取り消し・削除・音の取得）、操作ログ。フェーズ10の決定事項（モデルは 1 つに固定、英語で入力、1〜10 秒、ステップ 25）と試しの結果 | 効果音の API を作成・変更・利用するとき |
 | `docs/specs/31_data_llm_chat.md` | データ：project_llm_models、conversations、messages のテーブル定義 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/32_data_rag.md` | データ：knowledge_bases、documents、document_chunks（pgvector）、project_knowledge_bases、message_sources、conversations への列の追加 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/33_data_image.md` | データ：project_image_models、project_loras、image_generations、generated_images（画像は bytea）のテーブル定義 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/34_data_usage_audit.md` | データ：messages へのトークン数の列の追加、audit_logs（操作ログ）のテーブル定義 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/35_data_image_search.md` | データ：projects への image_search_enabled の追加、image_libraries、library_images（画像は bytea、特徴は vector(512)・vector(768)）、project_image_libraries | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/36_data_model3d.md` | データ：projects への model3d_enabled の追加、model3d_items（台本・GLB・プレビューは bytea、寸法・部品の数など） | これらのテーブルやマイグレーションを作成・変更するとき |
+| `docs/specs/37_data_sound.md` | データ：projects への sound_enabled の追加、sound_generations（音は bytea） | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/30_data_auth_user_project.md` | データ：users、sessions、projects、project_members のテーブル定義 | これらのテーブルやマイグレーションを作成・変更するとき |
 | `docs/specs/40_auth_permission.md` | ロール、権限、プロジェクトの設定項目、データの帰属 | 認証・権限・プロジェクトに関わる機能を作るとき |
 

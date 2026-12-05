@@ -27,7 +27,7 @@
     └── backend（FastAPI） :8000
             ├── db（PostgreSQL + pgvector） :5432
             ├── ollama（LLM・埋め込み）      :11434
-            ├── comfyui（画像生成）          :8188
+            ├── comfyui（画像生成・効果音）  :8188
             ├── image-embedder（画像の特徴） :8100（フェーズ7）
             └── forma-runner（3D モデル）    :8180（フェーズ9）
 ```
@@ -38,7 +38,7 @@
 | backend | 独自ビルド（Python） | FastAPI。認証、権限チェック、Ollama・ComfyUI・DB の呼び出し |
 | db | `pgvector/pgvector` | ユーザー・プロジェクト・履歴・RAG 用ベクトル |
 | ollama | `ollama/ollama` | LLM と埋め込みモデルの実行（CPU） |
-| comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
+| comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成と、効果音（フェーズ10。`27_api_sound.md`）の生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
 | image-embedder | 独自ビルド（CPU 版 PyTorch + transformers + FastAPI） | 画像検索の特徴（CLIP・DINOv2）とサムネイルを作る小さな API（フェーズ7。`25_api_image_search.md` の「2.」）。コンテナの中のポートは 8000、開発中はホストの 8100 に公開する（backend の 8000 と重ならないように） |
 | forma-runner | 独自ビルド（Forma の CLI + Python + FastAPI） | 3D モデルの台本を Forma で計算し、GLB・プレビューの画像を作る小さな API（フェーズ9。`26_api_model3d.md` の「2.」）。台本 1 本ごとに Forma のコマンドを別のプロセスで動かし、時間・メモリに上限を付ける。コンテナの中のポートは 8000、開発中はホストの 8180 に公開する |
 
@@ -73,6 +73,15 @@
 - `scripts/setup-models.ps1` で、image-embedder のコンテナを使って Hugging Face から取得し、`data/image-embedder/hf/` に置く。image-embedder は実行中にダウンロードしない（`HF_HUB_OFFLINE=1`。Hugging Face からのダウンロードが遅く（2026-11-24 の試しで毎秒 200KB ほど）、起動が読めなくなるため）
 - モデルの版（リビジョン）は、取得したときのコミットの ID で固定する（`04_backend_base.md` の「13.」）
 
+フェーズ10（効果音）で追加するモデル（`27_api_sound.md` の「1.」）：
+
+| 用途 | モデル | 配置先 | サイズ |
+|---|---|---|---|
+| 効果音 | `stable-audio-open-1.0.safetensors`（Stable Audio Open 1.0。Stability AI Community License） | ComfyUI checkpoints | 4.85GB |
+| 効果音の文章の読み取り | `t5-base.safetensors`（`google-t5/t5-base` の `model.safetensors` の名前を変えたもの。Apache-2.0） | ComfyUI text_encoders | 0.9GB |
+
+- `scripts/setup-models.ps1` でダウンロードする。効果音のモデルは、利用の同意が要らない `Comfy-Org/stable-audio-open-1.0`（ComfyUI 向けの写し。ライセンスは元と同じ）から取る。Hugging Face からのダウンロードは遅いことがある（2026-12-05 の試しで毎秒 170KB ほど。4.85GB に数時間）ため、ブラウザなどで取得して置いてもよい
+
 ### 使用するイメージ・バージョン
 
 | サービス | バージョン |
@@ -104,7 +113,8 @@ local-ai-studio/
     ├── comfyui/
     │   ├── models/
     │   │   ├── checkpoints/  # 画像生成モデル（ホストから直接ファイルを置ける）
-    │   │   └── loras/        # LoRA（同上）
+    │   │   ├── loras/        # LoRA（同上）
+│   │   └── text_encoders/ # 効果音の文章の読み取り（T5。フェーズ10）
     │   ├── input/
     │   └── output/           # 生成した画像
     └── image-embedder/
@@ -113,6 +123,7 @@ local-ai-studio/
 
 - フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「13.」）
 - フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「14.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
+- フェーズ10で、`data/comfyui/models/text_encoders/` を足す（効果音の T5）。効果音のモデル本体は `checkpoints/` に置く。新しいコンテナは足さない
 
 - DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
   - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため

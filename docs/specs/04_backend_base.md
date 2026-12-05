@@ -482,3 +482,27 @@ backend とは別のプロジェクトとして、`forma-runner/` に置く。im
 - 起動：`forma --version` で版を確かめ（`v0.4.2` と違えば起動しない）、`forma spec` の出力と `guide_notes.md` から LLM 用の説明を作っておく
 - テスト：本物の Forma のコマンドを使う（`26_api_model3d.md` の「8.」）。コマンドは `docker compose exec forma-runner pytest` など、README.md の「テスト・静的チェック」に足す
 - バックアップ：forma-runner は保存するデータを持たない（3D モデルは DB にある）。`07_backup.md` は変えない
+
+## 15. フェーズ10（効果音）での追加
+
+> ステータス：たたき台（2026-12-05）
+
+API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデルは `01_architecture.md` の「3.」を参照。
+
+### backend に追加するライブラリ
+
+なし。ComfyUI の呼び出しは今の `ComfyUIClient`（httpx2）に足す。
+
+### backend の設定値
+
+| 環境変数 | 内容 | 値の例 |
+|---|---|---|
+| `SOUND_MODEL` | 効果音のモデルのファイル名（ComfyUI の checkpoints） | `stable-audio-open-1.0.safetensors`（既定） |
+| `SOUND_TEXT_ENCODER` | 効果音の文章の読み取りのモデルのファイル名（ComfyUI の text_encoders） | `t5-base.safetensors`（既定） |
+| `SOUND_WORKER_ENABLED` | 効果音の作業者を動かすか。テストでは `false` | `true`（既定） |
+
+### docker-compose.yml・スクリプト
+
+- comfyui に `./data/comfyui/models/text_encoders:/app/ComfyUI/models/text_encoders` のマウントを足す。comfyui のイメージ（ComfyUI v0.45.2）は変えない
+- `scripts/setup-models.ps1` に、効果音のモデル（`Comfy-Org/stable-audio-open-1.0` の `stable-audio-open-1.0.safetensors`）と T5（`google-t5/t5-base` の `model.safetensors` を `t5-base.safetensors` として）を足す。すでにファイルがあれば取らない（今のモデルと同じ）
+- バックアップ（`07_backup.md`）：`-IncludeModels` は `data/comfyui/models` をまるごと写すため、スクリプトは変えない（`text_encoders/` も入る）。モデルを含むバックアップは約 4.3GB から約 10GB になる。`07_backup.md` と `docs/operations.md` の大きさの記述も直す
