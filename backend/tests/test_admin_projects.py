@@ -30,6 +30,7 @@ ALL_DISABLED = {
     "image_search": False,
     "model3d": False,
     "sound": False,
+    "voice": False,
 }
 
 
@@ -119,6 +120,7 @@ def test_list_projects(
             "image_search": False,
             "model3d": False,
             "sound": False,
+            "voice": False,
         },
         "is_archived": False,
         "member_count": 2,
@@ -324,6 +326,27 @@ def test_create_and_update_project_sound(client: TestClient, db: Session, admin:
     assert client.patch(url, json={"features": {"sound": None}}).status_code == 422
 
 
+def test_create_and_update_project_voice(client: TestClient, db: Session, admin: User) -> None:
+    """features の voice を受け付ける。作成で省略したら無効、変更で送れば voice だけを変える
+    （28_api_voice.md の「4.」）。null は 422。"""
+    created = client.post(
+        "/api/admin/projects",
+        json={"name": "ボイス", "features": {"chat": True, "image": False, "rag": False}},
+    )
+    assert created.status_code == 201
+    assert created.json()["features"] == {**ALL_DISABLED, "chat": True}
+    url = f"/api/admin/projects/{created.json()['id']}"
+
+    response = client.patch(url, json={"features": {"voice": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {**ALL_DISABLED, "chat": True, "voice": True}
+    saved = db.get(Project, created.json()["id"])
+    assert saved is not None
+    assert saved.voice_enabled is True
+    assert client.patch(url, json={"features": {"voice": None}}).status_code == 422
+
+
 def test_update_project_image_search_only(
     client: TestClient, admin: User, create_project: ProjectFactory
 ) -> None:
@@ -397,6 +420,7 @@ def test_update_project_all_fields(
                 "image_search": True,
                 "model3d": True,
                 "sound": True,
+                "voice": True,
             },
             "is_archived": True,
         },
@@ -413,6 +437,7 @@ def test_update_project_all_fields(
         "image_search": True,
         "model3d": True,
         "sound": True,
+        "voice": True,
     }
     assert body["is_archived"] is True
     assert body["member_count"] == 1

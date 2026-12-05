@@ -24,6 +24,7 @@ from app.services.comfyui import ComfyUIClient
 from app.services.forma_runner import FormaRunnerClient
 from app.services.image_embedder import ImageEmbedderClient
 from app.services.ollama import OllamaClient
+from app.services.voice_client import VoiceClient
 
 # セッションの ID を入れる Cookie の名前
 SESSION_COOKIE_NAME = "las_session"
@@ -95,6 +96,15 @@ def get_forma_runner_client(request: Request) -> FormaRunnerClient:
     return FormaRunnerClient(request.app.state.forma_runner_http)
 
 
+def get_voice_client(request: Request) -> VoiceClient:
+    """voice を呼ぶクライアントを返す。
+
+    テストでは dependency_overrides で偽物に差し替える。
+    HTTP クライアントは、起動時の処理（app/main.py の lifespan）で1つ作ったものを使う。
+    """
+    return VoiceClient(request.app.state.voice_http)
+
+
 def admin_router(prefix: str) -> APIRouter:
     """管理者の API（/api/admin/...）のルーターを作る。
 
@@ -120,6 +130,7 @@ Ollama = Annotated[OllamaClient, Depends(get_ollama_client)]
 ComfyUI = Annotated[ComfyUIClient, Depends(get_comfyui_client)]
 ImageEmbedder = Annotated[ImageEmbedderClient, Depends(get_image_embedder_client)]
 FormaRunner = Annotated[FormaRunnerClient, Depends(get_forma_runner_client)]
+Voice = Annotated[VoiceClient, Depends(get_voice_client)]
 
 # パスの ID。DB の ID の範囲（1〜bigint の最大値）の外は 422 にする（DB のエラーを防ぐため）
 ProjectId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
@@ -133,6 +144,7 @@ ImageLibraryId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 LibraryImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 Model3dItemId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 SoundGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+VoiceGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
 def get_my_project(project_id: ProjectId, user: CurrentUser, db: DbSession) -> Project:

@@ -98,10 +98,15 @@ AuditAction = Literal[
     "sound.generation.create",
     "sound.generation.cancel",
     "sound.generation.delete",
+    # ボイス（28_api_voice.md の「7.」）
+    "voice.generation.create",
+    "voice.generation.cancel",
+    "voice.generation.delete",
 ]
 
 # 操作の対象の種類（34_data_usage_audit.md の audit_logs の target_type と、
-# 25_api_image_search.md の「7.」、26_api_model3d.md の「6.」、27_api_sound.md の「7.」）
+# 25_api_image_search.md の「7.」、26_api_model3d.md の「6.」、27_api_sound.md の「7.」、
+# 28_api_voice.md の「7.」）
 AuditTargetType = Literal[
     "user",
     "project",
@@ -113,4 +118,5 @@ AuditTargetType = Literal[
     "library_image",
     "model3d_item",
     "sound_generation",
+    "voice_generation",
 ]

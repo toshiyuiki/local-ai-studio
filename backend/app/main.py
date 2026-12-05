@@ -12,13 +12,14 @@ from fastapi.responses import JSONResponse
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.session import SessionLocal
-from app.services import comfyui, forma_runner, image_embedder
+from app.services import comfyui, forma_runner, image_embedder, voice_client
 from app.services.embedding_worker import run_embedding_worker
 from app.services.image_embedding_worker import run_image_embedding_worker
 from app.services.image_worker import run_image_worker
 from app.services.initial_admin import create_initial_admin
 from app.services.ollama import OllamaClient, create_http_client
 from app.services.sound_worker import run_sound_worker
+from app.services.voice_worker import run_voice_worker
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     # forma-runner を呼ぶ HTTP クライアントも1つ作る（26_api_model3d.md の「8.」）
     app.state.forma_runner_http = forma_runner.create_http_client(settings.forma_runner_base_url)
+    # voice を呼ぶ HTTP クライアントも1つ作る（28_api_voice.md の「9.」）
+    app.state.voice_http = voice_client.create_http_client(settings.voice_base_url)
     workers: list[asyncio.Task[None]] = []
     # 埋め込みの作業者を1つ始める（テストでは始めない。22_api_rag.md の「4.」）
     if settings.embedding_worker_enabled:
@@ -103,6 +106,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         workers.append(
             asyncio.create_task(run_sound_worker(comfyui.ComfyUIClient(app.state.comfyui_http)))
         )
+    # ボイスの作業者を1つ始める（テストでは始めない。28_api_voice.md の「3.」）。
+    # voice を待つ間にほかの作業者を待たせないよう、別のタスクにする
+    if settings.voice_worker_enabled:
+        workers.append(
+            asyncio.create_task(run_voice_worker(voice_client.VoiceClient(app.state.voice_http)))
+        )
     try:
         yield
     finally:
@@ -117,6 +126,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.comfyui_http.aclose()
         await app.state.image_embedder_http.aclose()
         await app.state.forma_runner_http.aclose()
+        await app.state.voice_http.aclose()
 
 
 async def require_json_content_type(

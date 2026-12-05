@@ -7,6 +7,9 @@
 
 DB の読み書きは、その時だけ新しい DB のセッションを開いてスレッドで実行し、ComfyUI を待つ間は
 トランザクションを持たない（04_backend_base.md の「10.」「12.」）。
+
+ComfyUI に依存しない部分（mark_interrupted・claim_next・save_completed・save_error・run_worker）は、
+ボイスの作業者（app/services/voice_worker.py。voice を呼ぶ）からも使う（28_api_voice.md の「3.」）。
 """
 
 import logging
@@ -22,7 +25,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
-from app.models import ImageGeneration, SoundGeneration
+from app.models import ImageGeneration, SoundGeneration, VoiceGeneration
 from app.models.generation import (
     GENERATION_ERROR_MESSAGE_MAX_LENGTH,
     GENERATION_STATUS_COMPLETED,
@@ -47,9 +50,10 @@ GENERATION_INTERRUPTED_MESSAGE = "生成が中断されました"
 GENERATION_COMFYUI_UNAVAILABLE_MESSAGE = "ComfyUI に接続できません"
 GENERATION_TIMEOUT_MESSAGE = "時間内に生成が終わりませんでした"
 
-# 生成のテーブル（画像生成か効果音）
-GenerationTable = type[ImageGeneration] | type[SoundGeneration]
-GenerationRow = ImageGeneration | SoundGeneration
+# 生成のテーブル（画像生成・効果音・ボイス）。ComfyUI に送る処理（_generate・process_next）は
+# 画像生成と効果音だけで使う（ボイスのテーブルには comfyui_prompt_id がない）
+GenerationTable = type[ImageGeneration] | type[SoundGeneration] | type[VoiceGeneration]
+GenerationRow = ImageGeneration | SoundGeneration | VoiceGeneration
 
 
 class GenerationFailedError(Exception):
@@ -82,7 +86,7 @@ class GenerationKind[P, R]:
 
 
 @dataclass(frozen=True)
-class _ClaimedGeneration[P]:
+class ClaimedGeneration[P]:
     """生成中にした生成（スレッドの外へ渡すため、必要な値だけを写す）。"""
 
     id: int
@@ -109,12 +113,14 @@ def mark_interrupted(table: GenerationTable) -> int:
         return result.rowcount
 
 
-def _claim_next[P](kind: "GenerationKind[P, Any]") -> _ClaimedGeneration[P] | None:
+def claim_next[P](
+    table: GenerationTable, to_params: Callable[[Any], P]
+) -> ClaimedGeneration[P] | None:
     """queued の生成を ID の古い順に1件取り出し、running にする（なければ None）。
 
     行をロックして取り出す。ほかの処理（取り消しなど）がロックしている行は飛ばす。
+    to_params は、生成の行から作業者が使う値を作る（DB のセッションの中で呼ぶ）。
     """
-    table = kind.table
     with SessionLocal() as db:
         generation = db.scalars(
             select(table)
@@ -128,7 +134,7 @@ def _claim_next[P](kind: "GenerationKind[P, Any]") -> _ClaimedGeneration[P] | No
         generation.status = GENERATION_STATUS_RUNNING
         generation.started_at = now()
         db.commit()
-        return _ClaimedGeneration(id=generation.id, params=kind.to_params(generation))
+        return ClaimedGeneration(id=generation.id, params=to_params(generation))
 
 
 def _lock_running(db: Session, table: GenerationTable, generation_id: int) -> GenerationRow | None:
@@ -164,24 +170,29 @@ def _is_running(table: GenerationTable, generation_id: int) -> bool:
         return status == GENERATION_STATUS_RUNNING
 
 
-def _save_completed[R](kind: "GenerationKind[Any, R]", generation_id: int, outputs: R) -> bool:
-    """出力を保存し、completed にする。
+def save_completed[R](
+    table: GenerationTable,
+    generation_id: int,
+    outputs: R,
+    store_outputs: Callable[[Session, Any, R, datetime], None],
+) -> bool:
+    """出力を保存し、completed にする。store_outputs が出力を生成の行に保存する。
 
     取り消されていた（running でない）ときは、何も保存せずに False を返す。
     """
     with SessionLocal() as db:
-        generation = _lock_running(db, kind.table, generation_id)
+        generation = _lock_running(db, table, generation_id)
         if generation is None:
             return False
         saved_at = now()
-        kind.store_outputs(db, generation, outputs, saved_at)
+        store_outputs(db, generation, outputs, saved_at)
         generation.status = GENERATION_STATUS_COMPLETED
         generation.finished_at = saved_at
         db.commit()
         return True
 
 
-def _save_error(table: GenerationTable, generation_id: int, message: str) -> bool:
+def save_error(table: GenerationTable, generation_id: int, message: str) -> bool:
     """error にし、error_message に理由を入れる。
 
     取り消されていた（running でない）ときは、何もせずに False を返す。
@@ -223,7 +234,7 @@ async def _delete_history(
 async def _generate[P, R](
     comfyui: ComfyUIClient,
     kind: GenerationKind[P, R],
-    claimed: _ClaimedGeneration[P],
+    claimed: ClaimedGeneration[P],
     poll_seconds: float,
     deadline: float,
 ) -> R | None:
@@ -277,14 +288,16 @@ async def process_next(
     DB のエラーで error にもできないときは、例外を呼び出し側（ループ）に投げる
     （生成は running のまま残り、次の起動で error になる）。
     """
-    claimed = await run_in_threadpool(_claim_next, kind)
+    claimed = await run_in_threadpool(claim_next, kind.table, kind.to_params)
     if claimed is None:
         return False
     deadline = time.monotonic() + timeout_seconds
     try:
         outputs = await _generate(comfyui, kind, claimed, poll_seconds, deadline)
         if outputs is not None:
-            await run_in_threadpool(_save_completed, kind, claimed.id, outputs)
+            await run_in_threadpool(
+                save_completed, kind.table, claimed.id, outputs, kind.store_outputs
+            )
         return True
     except GenerationFailedError as error:
         message = error.message
@@ -294,7 +307,7 @@ async def process_next(
         # ComfyUI のエラーの応答・想定しない応答・保存の段階の DB のエラーなど
         logger.exception("%s（ID %s）で、エラーが発生しました", kind.label, claimed.id)
         message = kind.failed_message
-    await run_in_threadpool(_save_error, kind.table, claimed.id, message)
+    await run_in_threadpool(save_error, kind.table, claimed.id, message)
     return True
 
 

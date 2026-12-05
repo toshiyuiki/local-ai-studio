@@ -16,6 +16,9 @@ os.environ["IMAGE_EMBEDDING_WORKER_ENABLED"] = "false"
 # 効果音の作業者も始めない（テストでは process_next_sound_generation を直接呼ぶ。
 # 27_api_sound.md の「4.」）
 os.environ["SOUND_WORKER_ENABLED"] = "false"
+# ボイスの作業者も始めない（テストでは process_next_voice_generation を直接呼ぶ。
+# 28_api_voice.md の「3.」）
+os.environ["VOICE_WORKER_ENABLED"] = "false"
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -36,6 +39,7 @@ from app.api.deps import (
     get_forma_runner_client,
     get_image_embedder_client,
     get_ollama_client,
+    get_voice_client,
 )
 from app.core.config import get_settings
 from app.core.security import hash_password
@@ -59,6 +63,7 @@ from app.models import (
     ProjectMember,
     SoundGeneration,
     User,
+    VoiceGeneration,
 )
 from tests.fake_comfyui import FakeComfyUIClient
 from tests.fake_forma_runner import FakeFormaRunnerClient
@@ -71,6 +76,7 @@ from tests.fake_image_embedder import (
     unit_vector,
 )
 from tests.fake_ollama import FakeOllamaClient
+from tests.fake_voice import FakeVoiceClient
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -200,6 +206,17 @@ def fake_forma_runner(client: TestClient) -> FakeFormaRunnerClient:
     return fake
 
 
+@pytest.fixture
+def fake_voice(client: TestClient) -> FakeVoiceClient:
+    """voice の呼び出しを偽物に差し替える。
+
+    差し替えは client のフィクスチャが元に戻す。ボイスの API のテストで使う。
+    """
+    fake = FakeVoiceClient()
+    app.dependency_overrides[get_voice_client] = lambda: fake
+    return fake
+
+
 @pytest.fixture(autouse=True)
 def fixed_forma_limits(monkeypatch: pytest.MonkeyPatch) -> None:
     """3D モデルの上限（エラーの文に出る秒数・MB）を既定の 10 にそろえる。
@@ -220,7 +237,7 @@ def _truncate_tables() -> None:
                 " documents, project_knowledge_bases, knowledge_bases, messages, conversations,"
                 " project_llm_models, project_image_models, project_loras, project_members,"
                 " project_image_libraries, library_images, image_libraries, model3d_items,"
-                " sound_generations,"
+                " sound_generations, voice_generations,"
                 " projects, sessions, audit_logs, users"
                 " RESTART IDENTITY CASCADE"
             )
@@ -289,6 +306,7 @@ class ProjectFactory(Protocol):
         image_search: bool = ...,
         model3d: bool = ...,
         sound: bool = ...,
+        voice: bool = ...,
     ) -> Project: ...
 
 
@@ -306,6 +324,7 @@ def create_project(db: Session) -> ProjectFactory:
         image_search: bool = False,
         model3d: bool = False,
         sound: bool = False,
+        voice: bool = False,
     ) -> Project:
         created_at = datetime.now(UTC)
         project = Project(
@@ -317,6 +336,7 @@ def create_project(db: Session) -> ProjectFactory:
             image_search_enabled=image_search,
             model3d_enabled=model3d,
             sound_enabled=sound,
+            voice_enabled=voice,
             is_archived=is_archived,
             created_at=created_at,
             updated_at=created_at,
@@ -758,4 +778,45 @@ def make_sound_generation(
         db.commit()
     else:
         db.flush()
+    return generation
+
+
+def make_voice_generation(
+    db: Session,
+    project: Project,
+    user: User,
+    status: str = "queued",
+    voice: str = "jvnv-F1-jp",
+    style: str = "Neutral",
+    error_message: str | None = None,
+    deleted: bool = False,
+    audio: bytes | None = None,
+    audio_seconds: float | None = None,
+) -> VoiceGeneration:
+    """テスト用のボイスの生成を DB に作る。
+
+    started_at・finished_at は状態に合わせて入れる。audio を指定すると、音と大きさも入れる。
+    """
+    created_at = datetime.now(UTC)
+    generation = VoiceGeneration(
+        project_id=project.id,
+        user_id=user.id,
+        status=status,
+        text="本日の会議は午後三時からです。",
+        voice=voice,
+        style=style,
+        speed=1.0,
+        style_weight=1.0,
+        pitch=1.0,
+        audio=audio,
+        audio_size=len(audio) if audio is not None else None,
+        audio_seconds=audio_seconds if audio_seconds is not None else (4.2 if audio else None),
+        error_message=error_message,
+        created_at=created_at,
+        started_at=created_at if status != "queued" else None,
+        finished_at=created_at if status in ("completed", "error", "canceled") else None,
+        deleted_at=created_at if deleted else None,
+    )
+    db.add(generation)
+    db.commit()
     return generation
