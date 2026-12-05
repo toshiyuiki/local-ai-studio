@@ -161,3 +161,12 @@ powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -BackupPath backups
 | image-embedder が動いているときの `up -d --no-deps --force-recreate image-embedder` | コンテナが作り直され、「モデルを読み込みます」は 1 回、`/health` が `ok` |
 
 - モデルがなく起動に失敗し続けている（`Restarting`）PC での復元は、この形では試していない。`--force-recreate` はそのコンテナも止めて作り直すので、上の 2026-11-25 の結果と同じく戻せる見込み（`feature/8-restore-embedder` のレビュー）
+
+## 7. フェーズ11（ボイス）での追加（`feature/11-voice-operations` で実装）
+
+> ステータス：たたき台（2026-12-05）
+
+- `-IncludeModels` のとき、`data/voice`（BERT と声。`01_architecture.md` の「3.」）を `voice-models/` へ写す（ComfyUI のモデルと同じく、ホストのフォルダをそのまま写す。シンボリックリンクはない）。フォルダがなければ警告を出し、空の `voice-models/` を作る
+- 復元：`-IncludeModels` で `voice-models/` があれば、`data/voice` へ写し（同じ名前のファイルは上書き。バックアップにないファイルは消さない）、`docker compose restart voice` で起動し直す。`voice-models/` がないとき（フェーズ11より前に取ったバックアップ）は、警告を出してボイスのモデルは戻さない（ほかは戻す）
+- voice のコンテナは動いていなくてよい（ホストのフォルダを写すだけのため）
+- モデルを含むバックアップは約 1.8GB 大きくなる（約 10GB から約 12GB）。`docs/operations.md` の大きさの記述も直す

@@ -524,3 +524,52 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 - comfyui に `./data/comfyui/models/text_encoders:/app/ComfyUI/models/text_encoders` のマウントを足す。comfyui のイメージ（ComfyUI v0.45.2）は変えない
 - `scripts/setup-models.ps1` に、効果音のモデル（`Comfy-Org/stable-audio-open-1.0` の `stable-audio-open-1.0.safetensors`）と T5（`google-t5/t5-base` の `model.safetensors` を `t5-base.safetensors` として）を足す。すでにファイルがあれば取らない（今のモデルと同じ）
 - バックアップ（`07_backup.md`）：`-IncludeModels` は `data/comfyui/models` をまるごと写すため、スクリプトは変えない（`text_encoders/` も入る）。モデルを含むバックアップは約 4.3GB から約 10GB になる。`07_backup.md` と `docs/operations.md` の大きさの記述も直す
+
+## 16. フェーズ11（ボイス）での追加
+
+> ステータス：たたき台（2026-12-05）
+
+API の仕様は `28_api_voice.md`、テーブルは `38_data_voice.md`、コンテナとモデルは `01_architecture.md` を参照。
+
+### backend に追加するライブラリ
+
+なし。`voice` の呼び出しは httpx2 で行う。base64 は Python の標準ライブラリで戻す。
+
+### backend の設定値
+
+| 環境変数 | 内容 | 値の例 |
+|---|---|---|
+| `VOICE_BASE_URL` | `voice` の接続先 | `http://voice:8000`（既定） |
+| `VOICE_WORKER_ENABLED` | ボイスの作業者を動かすか。テストでは `false` | `true`（既定） |
+
+- docker-compose.yml の `backend` の `depends_on` に `voice`（`condition: service_started`）を加える。`voice` が動いていなくても、ボイス以外の画面は使えるようにする
+- 作業者は `app/services/voice_worker.py`。画像生成・効果音の作業者とは別の asyncio のタスクとして、lifespan で始めて終了時に止める
+- 置き場所は `28_api_voice.md` の「9.」
+
+### `voice`（新しいコンテナ）
+
+backend とは別のプロジェクトとして、`voice/` に置く。image-embedder・forma-runner と同じ作りにする。
+
+| 項目 | 採用 | バージョン | 補足 |
+|---|---|---|---|
+| ベースイメージ | `python` | `3.11-slim-bookworm` | 試しで Style-Bert-VITS2 2.5.0 が動いた版（ほかのコンテナの 3.12 とは違う） |
+| パッケージ管理 | uv | 0.13.8 | backend と同じ。PyTorch は CPU 版の配布元（`https://download.pytorch.org/whl/cpu`）から入れる |
+| 声の生成 | style-bert-vits2 | 2.5.0 | AGPL-3.0。ライブラリ版（`TTSModel`）を使う |
+| 機械学習 | torch | 2.15.0（CPU 版） | ComfyUI・image-embedder と同じ |
+| 数値計算 | numpy | 1.26.4（`<2`） | 読みの辞書のライブラリ（pyopenjtalk-dict）が numpy 1 系向けのため（`28_api_voice.md` の「1.」の試しの結果） |
+| BERT の読み込み | transformers | 4.57.6（`<5`） | 5 系は BERT を float16 で読み込み、声のモデルと型が合わないため |
+| FLAC への変換 | soundfile | 0.14.0 | 試しで使った版 |
+| Web フレームワーク | FastAPI | 0.162.5 | backend と同じ |
+| サーバー | Uvicorn | 0.54.0 | backend と同じ。1 プロセスで動かす |
+| テスト・静的チェック | pytest・Ruff | 9.2.0・0.17.5 | backend と同じ。テストの TestClient に httpx2（2.16.0）も使う |
+
+- 上の表にない依存（pyopenjtalk-dict・pyworld など）は、style-bert-vits2 が求める版を `uv.lock` で固定する
+- ディレクトリ・API・イメージの作り方は `28_api_voice.md` の「2.」「9.」
+- 設定値（環境変数）：`VOICE_BERT_DIR`（既定 `/models/bert`）、`VOICE_MODELS_DIR`（既定 `/models/voices`）、`TORCH_NUM_THREADS`（既定 8。試しと同じ）、`HF_HUB_OFFLINE=1`（実行中にモデルを取りに行かない）。設定値は `app/config.py`（image-embedder と同じく標準ライブラリで読む）
+- docker-compose.yml：`./data/voice:/models:ro` をマウントし、ポート 8190 をホストに公開する（開発中の確認用）
+- テスト：コマンドは `docker compose exec voice pytest` など、README.md の「テスト・静的チェック」に足す
+
+### スクリプト・バックアップ
+
+- `scripts/setup-models.ps1` に、BERT（`ku-nlp/deberta-v2-large-japanese-char-wwm` の `config.json`・`model.safetensors`・`special_tokens_map.json`・`tokenizer_config.json`・`vocab.txt`）と声（`litagin/style_bert_vits2_jvnv` の `jvnv-F1-jp/`・`jvnv-M1-jp/` の 3 つずつのファイル）を足す。今のモデルと同じく Hugging Face の URL から取り、すでにファイルがあれば取らない。URL は `resolve/main` ではなく、コミットの ID（`01_architecture.md` の「3.」）で固定する
+- バックアップ（`07_backup.md` の「7.」）：`-IncludeModels` のときに `data/voice` も写す
