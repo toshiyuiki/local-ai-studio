@@ -27,7 +27,7 @@ from app.api.file_responses import IMMUTABLE_FILE_CACHE_CONTROL
 from app.db.session import SessionLocal
 from app.models import Project
 from app.models import SoundGeneration as SoundGenerationRow
-from app.models.image import GENERATION_STATUS_QUEUED
+from app.models.generation import GENERATION_STATUS_QUEUED
 from app.schemas.sound import (
     SoundGeneration,
     SoundGenerationCancelRequest,
@@ -36,6 +36,11 @@ from app.schemas.sound import (
 from app.services import sound_generations as generations_service
 from app.services.audit import AuditActor
 from app.services.comfyui_jobs import cancel_in_comfyui
+from app.services.generations import (
+    ActiveGenerationsLimitError,
+    GenerationNotCancelableError,
+    GenerationNotDeletableError,
+)
 from app.services.sound_worker import SOUND_GENERATION_KIND
 
 _COMMON_RESPONSES: dict[int | str, dict[str, str]] = {
@@ -137,7 +142,7 @@ def create_sound_generation(
     )
     try:
         generation = generations_service.create_generation(db, project.id, user, params)
-    except generations_service.ActiveGenerationsLimitError:
+    except ActiveGenerationsLimitError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=SOUND_GENERATIONS_LIMIT_DETAIL
         ) from None
@@ -193,7 +198,7 @@ async def cancel_sound_generation(
     await run_in_threadpool(db.rollback)
     try:
         response, prompt_id = await run_in_threadpool(_cancel, project_id, actor, generation_id)
-    except generations_service.GenerationNotCancelableError:
+    except GenerationNotCancelableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=SOUND_GENERATION_NOT_CANCELABLE_DETAIL
         ) from None
@@ -217,7 +222,7 @@ def delete_sound_generation(
     """生成を削除する（削除した日時を入れるだけで、行と音は残す）。"""
     try:
         deleted = generations_service.delete_generation(db, project.id, user, generation.id)
-    except generations_service.GenerationNotDeletableError:
+    except GenerationNotDeletableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=SOUND_GENERATION_NOT_DELETABLE_DETAIL
         ) from None

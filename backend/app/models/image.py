@@ -24,27 +24,15 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH, GENERATION_ERROR_MESSAGE_MAX_LENGTH
 
 # 画像生成モデル・LoRA の名前（ComfyUI のファイル名）の最大の長さ
 IMAGE_MODEL_NAME_MAX_LENGTH = 200
 LORA_NAME_MAX_LENGTH = 200
 
-# 生成の状態（33_data_image.md の image_generations の status）
-GENERATION_STATUS_QUEUED = "queued"
-GENERATION_STATUS_RUNNING = "running"
-GENERATION_STATUS_COMPLETED = "completed"
-GENERATION_STATUS_ERROR = "error"
-GENERATION_STATUS_CANCELED = "canceled"
-# 待ち・生成中（取り消せる・削除できない・1人 3 件までと数える状態）
-GENERATION_ACTIVE_STATUSES = (GENERATION_STATUS_QUEUED, GENERATION_STATUS_RUNNING)
-
 # サンプラー
 SAMPLER_LCM = "lcm"
 SAMPLER_EULER = "euler"
-
-# ComfyUI の prompt_id・error_message の最大の長さ
-COMFYUI_PROMPT_ID_MAX_LENGTH = 64
-GENERATION_ERROR_MESSAGE_MAX_LENGTH = 200
 
 
 class ProjectImageModel(Base):

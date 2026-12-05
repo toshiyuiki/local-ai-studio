@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
+from app.models.generation import GENERATION_SEED_MAX
 from app.schemas.validators import reject_nul
 
 # 説明・除きたい音の最大の長さ
@@ -20,8 +21,7 @@ _SECONDS_TOLERANCE = 1e-6
 SOUND_STEPS_MIN = 10
 SOUND_STEPS_MAX = 50
 SOUND_STEPS_DEFAULT = 25
-# シードの最大値
-SOUND_SEED_MAX = 4294967295
+# シードの最大値は画像生成と共通（app/models/generation.py の GENERATION_SEED_MAX）
 
 # 画像生成と同じ値
 SoundGenerationStatus = Literal["queued", "running", "completed", "error", "canceled"]
@@ -92,7 +92,7 @@ class SoundGenerationCreateRequest(BaseModel):
     seconds: SoundSeconds
     steps: int = Field(default=SOUND_STEPS_DEFAULT, ge=SOUND_STEPS_MIN, le=SOUND_STEPS_MAX)
     # null・省略なら backend が乱数で決める
-    seed: int | None = Field(default=None, ge=0, le=SOUND_SEED_MAX)
+    seed: int | None = Field(default=None, ge=0, le=GENERATION_SEED_MAX)
 
 
 class SoundGenerationCancelRequest(BaseModel):

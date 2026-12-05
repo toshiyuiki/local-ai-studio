@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import ImageGeneration, SoundGeneration
-from app.models.image import (
+from app.models.generation import (
     GENERATION_ERROR_MESSAGE_MAX_LENGTH,
     GENERATION_STATUS_COMPLETED,
     GENERATION_STATUS_ERROR,

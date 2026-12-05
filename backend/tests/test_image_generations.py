@@ -15,11 +15,8 @@ from sqlalchemy.orm import Session
 from app.db.session import SessionLocal
 from app.models import GeneratedImage, ImageGeneration, Project, User
 from app.services.audit import AuditActor
-from app.services.image_generations import (
-    ActiveGenerationsLimitError,
-    GenerationParams,
-    create_generation,
-)
+from app.services.generations import ActiveGenerationsLimitError
+from app.services.image_generations import GenerationParams, create_generation
 from tests.conftest import (
     CHAT_DISABLED,
     JSON_HEADERS,
