@@ -29,7 +29,8 @@
             ├── ollama（LLM・埋め込み）      :11434
             ├── comfyui（画像生成・効果音）  :8188
             ├── image-embedder（画像の特徴） :8100（フェーズ7）
-            └── forma-runner（3D モデル）    :8180（フェーズ9）
+            ├── forma-runner（3D モデル）    :8180（フェーズ9）
+            └── voice（ボイス）              :8190（フェーズ11）
 ```
 
 | サービス | イメージ | 役割 |
@@ -41,8 +42,9 @@
 | comfyui | 独自ビルド（CPU 版 PyTorch + ComfyUI） | 画像生成と、効果音（フェーズ10。`27_api_sound.md`）の生成（`--cpu` オプションで起動）。公式の Docker イメージがないため、Dockerfile を用意する |
 | image-embedder | 独自ビルド（CPU 版 PyTorch + transformers + FastAPI） | 画像検索の特徴（CLIP・DINOv2）とサムネイルを作る小さな API（フェーズ7。`25_api_image_search.md` の「2.」）。コンテナの中のポートは 8000、開発中はホストの 8100 に公開する（backend の 8000 と重ならないように） |
 | forma-runner | 独自ビルド（Forma の CLI + Python + FastAPI） | 3D モデルの台本を Forma で計算し、GLB・プレビューの画像を作る小さな API（フェーズ9。`26_api_model3d.md` の「2.」）。台本 1 本ごとに Forma のコマンドを別のプロセスで動かし、時間・メモリに上限を付ける。コンテナの中のポートは 8000、開発中はホストの 8180 に公開する |
+| voice | 独自ビルド（CPU 版 PyTorch + Style-Bert-VITS2 + FastAPI） | 日本語の文章から声を作る小さな API（フェーズ11。`28_api_voice.md` の「2.」）。声のモデルは `data/voice` に置く。コンテナの中のポートは 8000、開発中はホストの 8190 に公開する |
 
-- 利用者がアクセスするのは frontend と backend だけ。ollama・comfyui・image-embedder・forma-runner・db は backend からのみ呼び出す
+- 利用者がアクセスするのは frontend と backend だけ。ollama・comfyui・image-embedder・forma-runner・voice・db は backend からのみ呼び出す
 - 開発中は、動作確認のために ollama・comfyui・db のポートもホストに公開する
 - イメージのバージョンは固定する（`latest` タグは使わない）
 
@@ -82,6 +84,17 @@
 
 - `scripts/setup-models.ps1` でダウンロードする。効果音のモデルは、利用の同意が要らない `Comfy-Org/stable-audio-open-1.0`（ComfyUI 向けの写し。ライセンスは元と同じ）から取る。Hugging Face からのダウンロードは遅いことがある（2026-12-05 の試しで毎秒 170KB ほど。4.85GB に数時間）ため、ブラウザなどで取得して置いてもよい
 
+フェーズ11（ボイス）で追加するモデル（`28_api_voice.md` の「1.」）：
+
+| 用途 | モデル | 配置先 | サイズ |
+|---|---|---|---|
+| ボイスの文章の読み取り | `ku-nlp/deberta-v2-large-japanese-char-wwm`（BERT。CC BY-SA 4.0） | `data/voice/bert` | 1.32GB |
+| 声（女性） | `litagin/style_bert_vits2_jvnv` の `jvnv-F1-jp`（JP-Extra 版。CC BY-SA 4.0） | `data/voice/voices/jvnv-F1-jp` | 251MB |
+| 声（男性） | 同じリポジトリの `jvnv-M1-jp`（同上） | `data/voice/voices/jvnv-M1-jp` | 約 250MB |
+
+- `scripts/setup-models.ps1` でダウンロードする。版は取得したときのコミットの ID で固定する（BERT `547b0e8b044fba3f9b84d0ab9f990440bd130c8b`、jvnv `205830ca1d49e666ddfbf2a755f0108e9cade4dd`。2026-12-05 に確かめた）。すでにファイルがあれば取らない
+- ほかの声は、`data/voice/voices/<名前>/` に置けば使える（`28_api_voice.md` の「2.」の「声の置き方」）
+
 ### 使用するイメージ・バージョン
 
 | サービス | バージョン |
@@ -91,6 +104,7 @@
 | comfyui | ComfyUI v0.45.2 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.12-slim-bookworm` |
 | image-embedder | PyTorch 2.15.0（CPU 版）+ transformers 5.22.2、ベースは `python:3.12-slim-bookworm`（フェーズ7。ComfyUI と同じ版で、試しで動いた組み合わせ。詳細は `04_backend_base.md` の「13.」） |
 | forma-runner | Forma `v0.4.2`（コミット `2d6fa78`。ソースからビルド。ビルドは `rust:1.83-alpine`）+ image-embedder と同じ Python・FastAPI、ベースは `python:3.12-slim-bookworm`（フェーズ9。詳細は `04_backend_base.md` の「14.」） |
+| voice | Style-Bert-VITS2 2.5.0 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.11-slim-bookworm`（フェーズ11。試しで動いた組み合わせ。詳細は `04_backend_base.md` の「16.」） |
 
 ## 4. ディレクトリ構成（案）
 
@@ -117,13 +131,17 @@ local-ai-studio/
 │   │   └── text_encoders/ # 効果音の文章の読み取り（T5。フェーズ10）
     │   ├── input/
     │   └── output/           # 生成した画像
-    └── image-embedder/
-        └── hf/               # 画像検索のモデル（Hugging Face のキャッシュ。フェーズ7）
+    ├── image-embedder/
+    │   └── hf/               # 画像検索のモデル（Hugging Face のキャッシュ。フェーズ7）
+    └── voice/                # ボイスのモデル（フェーズ11）
+        ├── bert/             # BERT
+        └── voices/           # 声（フォルダ 1 つが 1 つの声）
 ```
 
 - フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「13.」）
 - フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「14.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
 - フェーズ10で、`data/comfyui/models/text_encoders/` を足す（効果音の T5）。効果音のモデル本体は `checkpoints/` に置く。新しいコンテナは足さない
+- フェーズ11で、`voice/`（ボイスを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に、`data/voice/`（BERT と声）を足す（`04_backend_base.md` の「16.」）
 
 - DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
   - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため
@@ -147,7 +165,7 @@ local-ai-studio/
 | 画像生成（comfyui） | 約 8GB |
 | 効果音（comfyui。フェーズ10） | 常駐 約 6GB、最大 約 9GB |
 | 画像生成と効果音を交互に使う（comfyui） | 最大 約 13GB（両方のモデルが残る） |
-| ボイス（フェーズ11 の予定） | 常駐 3〜4GB、最大 約 4.6GB |
+| ボイス（voice。フェーズ11） | 常駐 3〜4GB、最大 約 4.6GB（使うまでは読み込まない。声を複数使うと、声ごとに増える） |
 | 画像検索（image-embedder） | 常駐 約 1GB、最大 約 2GB |
 | チャット・RAG（ollama） | 使う LLM による（最軽量のモデルで 1GB 前後） |
 
