@@ -31,6 +31,7 @@ import Model3dPage from './pages/model3d/Model3dPage';
 import ProjectIndexPage from './pages/project-feature/ProjectIndexPage';
 import ProjectSelectPage from './pages/project-select/ProjectSelectPage';
 import RagPage from './pages/rag/RagPage';
+import SoundPage from './pages/sound/SoundPage';
 import AccountUsagePage from './pages/usage/AccountUsagePage';
 import AdminUsagePage from './pages/usage/AdminUsagePage';
 
@@ -83,6 +84,8 @@ function AppRoutes() {
           <Route path="image-libraries" element={<ImageLibrariesPage />} />
           {/* 3D モデルも一覧と詳細（model3d/:itemId）を1つのルートにし、詳細を開いても入力を残す（18_screen_model3d.md の「1.」） */}
           <Route path="model3d/:itemId?" element={<Model3dPage />} />
+          {/* 効果音（19_screen_sound.md の「1.」。生成ごとのアドレスは付けない） */}
+          <Route path="sound" element={<SoundPage />} />
         </Route>
         {/* 管理画面（管理のメニュー） */}
         <Route path="admin" element={<AdminLayout />}>

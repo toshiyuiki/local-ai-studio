@@ -101,6 +101,7 @@ describe('useAuditLogListPresenter', () => {
       '画像生成',
       '画像検索',
       '3D モデル',
+      '効果音',
     ]);
     // アーカイブしたプロジェクトも選べる
     expect(project.options.map((option) => option.label)).toEqual([

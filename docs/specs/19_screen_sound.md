@@ -1,6 +1,6 @@
 # 19. 画面：効果音
 
-> ステータス：たたき台（2026-12-05 作成）
+> ステータス：実装済み（2026-12-05 作成。`feature/10-sound-screen` で実装し、実装で決めた点を「4.」に書いた）
 
 フェーズ10で作る画面。API は `27_api_sound.md` を参照。画像生成の画面（`14_screen_image.md` の「3.」）と同じ作りにし、違う点を中心に書く。
 
@@ -103,6 +103,14 @@
 - ライブラリは足さない（再生はブラウザの `<audio>`）
 - `api/generated/` は backend の OpenAPI から作り直す（`npm run generate:api`）
 - 細かいファイル名は実装のときに決め、`06_frontend_architecture.md` の「3.」を更新する
+
+実装で決めた点（`feature/10-sound-screen`、2026-12-05）：
+
+- 画像生成と同じ部分のうち、状態の表示・色・経過時間・取り直すかの判定・説明の先頭 100 文字は、`services/generations/generationStatus.ts` に移して共通にした（`pages/images/imageGenerationList.ts` からも書き出し直す）。2 秒ごとの取り直し・経過時間の数え直し・取り消し・削除の Presenter の処理と、一覧の表示（View）は、画像の代わりに音を出すため、共通にしなかった
+- 日本語の文字の判定は、ひらがな・カタカナ（半角を含む）・漢字（Unicode の Script が Hiragana・Katakana・Han）。全角の記号・数字だけなら注意を出さない
+- 日本語の注意は `warning` のアイコンを付けて出し、読み上げのために入力欄の説明（`aria-describedby`）にする。「作りたい音」の注意は、例のボタンの下に出す（「3.」の図と同じ）
+- 例のボタンは控えめなボタン（`ghost`）
+- ライセンスの説明は `<footer>` にし、文言は `pages/sound/soundLicense.ts` に置く
 
 ## 5. README（`feature/10-sound-screen` で足す）
 

@@ -41,6 +41,7 @@ const FEATURE_ICONS: Record<FeatureKey, NonNullable<SidebarItem['icon']>> = {
   rag: 'menu_book',
   image_search: 'image_search',
   model3d: 'view_in_ar',
+  sound: 'graphic_eq',
 };
 
 /** 左のメニューの「管理画面」（管理者だけ。区切りの線のあとに出す） */
@@ -54,7 +55,7 @@ const ADMIN_ITEM: SidebarItem = {
 /**
  * 左のメニューの項目（17_screen_layout.md の「3.」）。
  * 有効な機能（並びは FEATURES の順）、画像検索が有効なときの「画像ライブラリ」（「画像検索」のすぐ後ろ。
- * 3D モデルはその後ろ。18_screen_model3d.md の「2.」）、管理者だけの「管理画面」。
+ * 3D モデルはその後ろ。18_screen_model3d.md の「2.」。効果音は 3D モデルの後ろ。19_screen_sound.md の「2.」）、管理者だけの「管理画面」。
  * プロジェクトを読み込めていない（取得中・エラー）ときは、機能の項目を出さない（「管理画面」は出す）
  */
 function sidebarItems(project: ProjectResponse | null, isAdmin: boolean): SidebarItem[] {

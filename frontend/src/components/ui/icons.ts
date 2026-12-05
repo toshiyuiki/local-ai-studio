@@ -26,6 +26,8 @@ import errorIcon from '@material-symbols/svg-400/rounded/error.svg';
 import folderIcon from '@material-symbols/svg-400/rounded/folder.svg';
 import folderIconFill from '@material-symbols/svg-400/rounded/folder-fill.svg';
 import folderOpenIcon from '@material-symbols/svg-400/rounded/folder_open.svg';
+import graphicEqIcon from '@material-symbols/svg-400/rounded/graphic_eq.svg';
+import graphicEqIconFill from '@material-symbols/svg-400/rounded/graphic_eq-fill.svg';
 import groupIcon from '@material-symbols/svg-400/rounded/group.svg';
 import groupIconFill from '@material-symbols/svg-400/rounded/group-fill.svg';
 import historyIcon from '@material-symbols/svg-400/rounded/history.svg';
@@ -79,6 +81,7 @@ export const ICONS = {
   error: { outline: errorIcon },
   folder: { outline: folderIcon, fill: folderIconFill },
   folder_open: { outline: folderOpenIcon },
+  graphic_eq: { outline: graphicEqIcon, fill: graphicEqIconFill },
   group: { outline: groupIcon, fill: groupIconFill },
   history: { outline: historyIcon, fill: historyIconFill },
   image_search: { outline: imageSearchIcon, fill: imageSearchIconFill },
