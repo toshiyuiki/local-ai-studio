@@ -640,23 +640,27 @@ describe('useImagesPresenter（送っている途中の切り替え）', () => {
     expect(form(result).submitting).toBe(false);
   });
 
-  it('生成の送信の途中に切り替えたら、失敗しても移った先にエラーを出さない（403 は送ったプロジェクトの情報を取り直す）', async () => {
-    const create = deferred<ReturnType<typeof queuedGeneration>>();
-    vi.mocked(createImageGeneration).mockReturnValue(create.promise);
-    const rendered = await renderLoaded();
-    const { result, invalidate } = rendered;
-    typeAndSubmit(result);
-    await waitFor(() => expect(form(result).submitting).toBe(true));
-    await switchToProject2(rendered);
+  it.each([
+    [400, 'この LoRA はこのプロジェクトでは使えません：x'],
+    [403, 'この機能はこのプロジェクトでは使えません'],
+  ])(
+    '生成の送信の途中に切り替えたら、%d で失敗しても移った先にエラーを出さず、送ったプロジェクトの情報を取り直す',
+    async (status, detail) => {
+      const create = deferred<ReturnType<typeof queuedGeneration>>();
+      vi.mocked(createImageGeneration).mockReturnValue(create.promise);
+      const rendered = await renderLoaded();
+      const { result, invalidate } = rendered;
+      typeAndSubmit(result);
+      await waitFor(() => expect(form(result).submitting).toBe(true));
+      await switchToProject2(rendered);
 
-    await act(async () =>
-      create.reject(new ApiError(403, 'x', { detail: 'この機能はこのプロジェクトでは使えません' })),
-    );
+      await act(async () => create.reject(new ApiError(status, 'x', { detail })));
 
-    expect(form(result).sendError).toBeNull();
-    expect(invalidatedKeys(invalidate)).toContainEqual(projectQueryKeys.detail(1));
-    expect(invalidatedKeys(invalidate)).not.toContainEqual(projectQueryKeys.detail(2));
-  });
+      expect(form(result).sendError).toBeNull();
+      expect(invalidatedKeys(invalidate)).toContainEqual(projectQueryKeys.detail(1));
+      expect(invalidatedKeys(invalidate)).not.toContainEqual(projectQueryKeys.detail(2));
+    },
+  );
 
   it('取り消しの途中に切り替えたら、移った先のボタンを押せなくしない。失敗しても移った先にエラーを出さない', async () => {
     vi.mocked(fetchImageGenerations).mockResolvedValue([runningGeneration()]);

@@ -165,7 +165,7 @@ export function useImagesPresenter(): ImagesPresenter {
     onSuccess: (_, { projectId: sentProjectId }) =>
       refreshGenerationsOf(queryClient, sentProjectId),
     onError: (error, { projectId: sentProjectId }) => {
-      // 403（画像生成が無効になった・選択肢が変わった）は、送ったプロジェクトの情報を取り直す
+      // 400（モデル・LoRA が使えなくなった）・403（画像生成が無効になった）は、送ったプロジェクトの情報を取り直す
       if (toCreateErrorAction(error).refetchProject) refreshProject(queryClient, sentProjectId);
     },
   });
