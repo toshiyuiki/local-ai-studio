@@ -619,7 +619,7 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 | httpx2 の例外 | 変える先 | 例 |
 |---|---|---|
 | `TransportError`（とその子） | 接続できない（`*UnavailableError`） | 接続の失敗、タイムアウト、通信の途切れ |
-| それ以外の `HTTPError` | 想定しない応答（`ComfyUIError`・`ImageEmbedderError`・`FormaRunnerError`・`VoiceServiceError`） | 応答の圧縮が壊れている（`DecodingError`）、リダイレクトが多すぎる（`TooManyRedirects`） |
+| それ以外の `HTTPError` | 想定しない応答（`OllamaChatError`・`OllamaEmbedError`・`ComfyUIError`・`ImageEmbedderError`・`FormaRunnerError`・`VoiceServiceError`） | 応答の圧縮が壊れている（`DecodingError`）、リダイレクトが多すぎる（`TooManyRedirects`） |
 
 - サービスごとに決めた区別は今までどおりにする。voice の時間切れ（`28_api_voice.md` の「9.」）、ComfyUI の一覧は何でも 503（`23_api_image.md` の「3.」）、Ollama の一覧・チャット・埋め込み（`21_api_llm_chat.md`・`22_api_rag.md`）
 - 想定しない応答は、API では 503（各サービスの「接続できません」の文。backend のログに出す）、作業者ではサービスごとの「想定しない応答」の扱いになる。各 API 仕様の「想定しない応答は 503」に合わせるため
@@ -628,7 +628,7 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 ### 外部サービスの呼び出しの共通の処理の置き場所（`refactor/13`）
 
 - API から呼ぶとき：`app/api/external_service.py` の `call_service_or_503`（呼ぶ前に DB のトランザクションを終え（「10.」）、接続できない・想定しない応答を 503 に変える。想定しない応答は、サービスごとのファイルのロガーに出す）。サービスごとの `call_ollama_or_503`・`call_comfyui_or_503`・`call_image_embedder_or_503`・`call_forma_runner_or_503`・`call_voice_or_503`（`app/api/<サービス>.py`）がこれを使い、400 への変換（image-embedder・forma-runner）はそれぞれで行う
-- クライアントの応答の確かめ：`app/services/http_service.py`（エラーの応答・JSON・400 の `{code, message}` の detail・base64・整数・有限の数・埋め込みの値（float32 に入るか・すべて 0 でないか。「18.」）の確かめ）。投げる例外は、サービスごとの想定しない応答の例外を引数で渡す。送信の例外の変換（上の表）は、サービスごとの区別があるため各クライアントに置く（フェーズ14 の `refactor/14` で、区別のない所は共通の処理を使うように変えた。「18.」の最後）
+- クライアントの応答の確かめ：`app/services/http_service.py`（エラーの応答・JSON・400 の `{code, message}` の detail・base64・整数・有限の数・埋め込みの値（float32 に入るか・すべて 0 でないか。「18.」）の確かめ）。投げる例外は、サービスごとの想定しない応答の例外を引数で渡す。送信の例外の変換（上の表）は、サービスごとの区別がある所（Ollama・ComfyUI の一覧、voice）は各クライアントに置き、ほかは `http_service.py` の `map_send_errors` を使う（フェーズ14 の `refactor/14` から。「18.」の最後）
 
 ## 18. フェーズ14（外部サービスの応答の数の確かめ）での追加
 

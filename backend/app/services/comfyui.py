@@ -174,7 +174,8 @@ class ComfyUIClient:
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
         """ComfyUI を呼ぶ。
 
-        接続できない・タイムアウトは ComfyUIUnavailableError、エラーの応答は ComfyUIError。
+        接続できない・タイムアウトは ComfyUIUnavailableError、エラーの応答と、ほかの httpx2 の例外
+        （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ComfyUIError。
         """
         # エラーの応答（raise_for_status の HTTPStatusError）も、中に入れて ComfyUIError にする
         with map_send_errors(ComfyUIUnavailableError, ComfyUIError):

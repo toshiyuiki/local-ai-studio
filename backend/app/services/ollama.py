@@ -140,7 +140,8 @@ class OllamaClient:
         入れない）。
         - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
         - モデルが Ollama にない（404）：OllamaModelNotFoundError
-        - そのほかのエラーの応答・途中のエラー・想定しない形の応答：OllamaChatError
+        - そのほかのエラーの応答・途中のエラー・想定しない形の応答・ほかの httpx2 の例外
+          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）：OllamaChatError
 
         呼び出し側が途中でやめたとき（aclose・キャンセル）は、Ollama への要求も閉じる
         （Ollama は接続が切れると、応答の作成を止める）。
@@ -182,7 +183,8 @@ class OllamaClient:
 
         - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
         - モデルが Ollama にない（404）：OllamaEmbedModelNotFoundError
-        - そのほかのエラーの応答・想定しない形の応答（件数の違いなど）：OllamaEmbedError
+        - そのほかのエラーの応答・想定しない形の応答（件数の違いなど）・ほかの httpx2 の例外
+          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）：OllamaEmbedError
 
         次元（ベクトルの長さ）の確認は呼び出し側で行う。512 トークンを超える入力は、
         Ollama が後ろを切り捨てる（/api/embed の既定の動き。22_api_rag.md の「2.」）。

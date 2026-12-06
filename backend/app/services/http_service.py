@@ -2,7 +2,8 @@
 
 外部サービスのクライアント（app/services/ollama.py・comfyui.py・image_embedder.py・
 forma_runner.py・voice_client.py）から使う。投げる例外のクラスは、サービスごとのもの
-（想定しない応答の例外。Ollama の埋め込みでは OllamaEmbedError）を引数で受け取る。
+（想定しない応答の例外。Ollama の埋め込みでは OllamaEmbedError。map_send_errors では
+接続できない例外も）を引数で受け取る。
 """
 
 import base64
