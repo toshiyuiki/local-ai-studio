@@ -11,7 +11,6 @@
 生成は作業者（app/services/voice_worker.py）が順に処理する。API は待ちに入れてすぐ返す。
 """
 
-import logging
 from collections.abc import Sequence
 from typing import Annotated
 
@@ -27,9 +26,9 @@ from app.api.errors import (
     VOICE_GENERATIONS_LIMIT_DETAIL,
     VOICE_NOT_FOUND_DETAIL,
     VOICE_STYLE_NOT_FOUND_DETAIL,
-    VOICE_UNAVAILABLE_DETAIL,
 )
 from app.api.file_responses import IMMUTABLE_FILE_CACHE_CONTROL
+from app.api.voice import call_voice_or_503
 from app.db.session import SessionLocal
 from app.models import Project
 from app.models import VoiceGeneration as VoiceGenerationRow
@@ -47,14 +46,6 @@ from app.services.generations import (
     GenerationNotCancelableError,
     GenerationNotDeletableError,
 )
-from app.services.voice_client import (
-    VoiceClient,
-    VoiceEntry,
-    VoiceServiceError,
-    VoiceUnavailableError,
-)
-
-logger = logging.getLogger(__name__)
 
 _COMMON_RESPONSES: dict[int | str, dict[str, str]] = {
     401: {"description": "ログインしていない"},
@@ -123,28 +114,10 @@ def _generation_response(db: DbSession, generation: VoiceGenerationRow) -> Voice
     return _to_response(generation, active_ids)
 
 
-async def _list_voices_or_503(voice: VoiceClient, db: DbSession) -> list[VoiceEntry]:
-    """voice の声の一覧を返す。接続できない・想定しない応答は 503。
-
-    voice を待つ間に DB の接続をトランザクションの途中のまま持ち続けないよう、
-    呼ぶ前にトランザクションを終える（04_backend_base.md の「10.」）。
-    """
-    await run_in_threadpool(db.rollback)
-    try:
-        return await voice.list_voices()
-    except VoiceUnavailableError:
-        pass
-    except VoiceServiceError:
-        logger.exception("voice から想定しない応答が返りました")
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=VOICE_UNAVAILABLE_DETAIL
-    )
-
-
 @router.get("/voices", response_model=list[VoiceInfo], responses={503: _UNAVAILABLE_RESPONSE})
 async def list_voices(project: VoiceProject, voice: Voice, db: DbSession) -> list[VoiceInfo]:
     """使える声の一覧（voice の GET /voices をそのまま返す）。"""
-    voices = await _list_voices_or_503(voice, db)
+    voices = await call_voice_or_503(voice.list_voices, db)
     return [VoiceInfo(name=entry.name, styles=entry.styles) for entry in voices]
 
 
@@ -191,7 +164,7 @@ async def create_voice_generation(
     """
     project_id = project.id
     actor = AuditActor.of(user)
-    voices = await _list_voices_or_503(voice, db)
+    voices = await call_voice_or_503(voice.list_voices, db)
     entry = next((v for v in voices if v.name == body.voice), None)
     if entry is None:
         raise HTTPException(

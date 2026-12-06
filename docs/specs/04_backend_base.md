@@ -87,16 +87,22 @@ backend/
 │   │                     #   generations.py（画像生成・効果音・ボイスの生成で共通の、1人 3 件の上限と例外）、
 │   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
 │   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
+│   │                     #   image_embedder.py（image-embedder の呼び出し。「13.」）、forma_runner.py（forma-runner の呼び出し。「14.」）、
 │   │                     #   voice_client.py（voice の呼び出し。「16.」）、voice_generations.py（ボイスの生成・音の取得）、
 │   │                     #   voice_worker.py（ボイスの作業者）、
+│   │                     #   http_service.py（外部サービスのクライアントで共通の、応答の確かめ。「17.」）、
 │   │                     #   audit.py（操作ログの記録）、usage.py（利用量の集計）。24_api_usage_audit.md の「7.」）
 │   └── api/
 │       ├── router.py     # /api 配下のルーターをまとめる
-│       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client・get_voice_client、
+│       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client・get_image_embedder_client・get_forma_runner_client・get_voice_client、
 │       │                 #   管理者のルーターを作る admin_router
 │       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、効果音、ボイス）
-│       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（503 への変換。「10.」）
-│       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（503 への変換。「12.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
+│       ├── external_service.py  # API から外部サービスを呼ぶときの共通の処理（call_service_or_503：呼ぶ前にトランザクションを終え、503 に変える。「10.」「17.」）
+│       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（call_ollama_or_503。503 への変換。「10.」）
+│       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（call_comfyui_or_503。503 への変換。「12.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
+│       ├── image_embedder.py  # API から image-embedder を呼ぶときの共通の処理（call_image_embedder_or_503。503・400 への変換。「13.」）
+│       ├── forma_runner.py    # API から forma-runner を呼ぶときの共通の処理（call_forma_runner_or_503。503・400 への変換。「14.」）
+│       ├── voice.py      # API から voice を呼ぶときの共通の処理（call_voice_or_503。503 への変換。「16.」）
 │       ├── conversation_stream.py  # メッセージの送信の応答（NDJSON のストリーミング、応答の保存、作成中の会話の登録）。
 │       │                 #   チャットと RAG で共通の流れ（StreamReply・start_reply・ConversationStreamResponse）
 │       ├── chat_stream.py  # チャットの送信の応答（ChatReply：会話の履歴だけを送る）
@@ -125,7 +131,12 @@ backend/
     ├── fake_ollama.py    # Ollama の偽物（21_api_llm_chat.md の「7.」）
     ├── fake_comfyui.py   # ComfyUI の偽物（23_api_image.md の「9.」）
     ├── fake_voice.py     # voice の偽物（28_api_voice.md の「9.」）
+    ├── fake_image_embedder.py  # image-embedder の偽物（25_api_image_search.md）
+    ├── fake_forma_runner.py    # forma-runner の偽物（26_api_model3d.md）
+    ├── http_errors.py    # 接続の失敗でない httpx2 の例外を起こす MockTransport の応答（「17.」）
     ├── test_health.py
+    ├── test_external_service.py
+    ├── test_image_embedder_client.py・test_forma_runner_client.py
     ├── test_auth.py・test_csrf.py・test_initial_admin.py・test_db_commit.py
     ├── test_projects.py・test_admin_users.py・test_admin_projects.py
     ├── test_admin_llm_models.py・test_ollama_client.py・test_conversations.py・test_chat_messages.py
@@ -600,3 +611,8 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 - サービスごとに決めた区別は今までどおりにする。voice の時間切れ（`28_api_voice.md` の「9.」）、ComfyUI の一覧は何でも 503（`23_api_image.md` の「3.」）、Ollama の一覧・チャット・埋め込み（`21_api_llm_chat.md`・`22_api_rag.md`）
 - 想定しない応答は、API では 503（各サービスの「接続できません」の文。backend のログに出す）、作業者ではサービスごとの「想定しない応答」の扱いになる。各 API 仕様の「想定しない応答は 503」に合わせるため
 - 決めた理由：image-embedder・forma-runner・voice のクライアントは `TransportError` しか捕まえていなかった。そのため、`DecodingError` などは httpx2 の例外のまま API まで上がり、503 ではなく 500 になっていた。ComfyUI と Ollama は、すでに `HTTPError` まで捕まえている（2026-12-06）
+
+### 外部サービスの呼び出しの共通の処理の置き場所（`refactor/13`）
+
+- API から呼ぶとき：`app/api/external_service.py` の `call_service_or_503`（呼ぶ前に DB のトランザクションを終え（「10.」）、接続できない・想定しない応答を 503 に変える。想定しない応答は、サービスごとのファイルのロガーに出す）。サービスごとの `call_ollama_or_503`・`call_comfyui_or_503`・`call_image_embedder_or_503`・`call_forma_runner_or_503`・`call_voice_or_503`（`app/api/<サービス>.py`）がこれを使い、400 への変換（image-embedder・forma-runner）はそれぞれで行う
+- クライアントの応答の確かめ：`app/services/http_service.py`（エラーの応答・JSON・400 の `{code, message}` の detail・base64・整数・有限の数の確かめ）。投げる例外は、サービスごとの想定しない応答の例外を引数で渡す。送信の例外の変換（上の表）は、サービスごとの区別があるため各クライアントに置く

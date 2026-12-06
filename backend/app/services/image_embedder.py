@@ -5,8 +5,6 @@ API には get_image_embedder_client（app/api/deps.py）で渡す。テスト�
 """
 
 import base64
-import binascii
-import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,6 +14,12 @@ from app.models.image_library import (
     CHARACTER_EMBEDDING_DIMENSIONS,
     LIBRARY_IMAGE_MODEL_MAX_LENGTH,
     SIMILAR_EMBEDDING_DIMENSIONS,
+)
+from app.services.http_service import (
+    decode_base64,
+    is_positive_int,
+    parse_finite_number,
+    read_json,
 )
 
 # 接続は 5 秒、読み込みは 60 秒（1 枚 1 秒ほどだが、作業者と検索が重なると待つことがあるため）
@@ -90,12 +94,7 @@ class ImageEmbedderClient:
             raise ImageEmbedderError from error
         if response.status_code == httpx2.codes.BAD_REQUEST:
             _raise_bad_request(response)
-        try:
-            response.raise_for_status()
-            data = response.json()
-        except (httpx2.HTTPError, ValueError) as error:
-            raise ImageEmbedderError from error
-        return _parse_embedding(data)
+        return _parse_embedding(read_json(response, ImageEmbedderError))
 
 
 def _raise_bad_request(response: httpx2.Response) -> None:
@@ -111,25 +110,14 @@ def _raise_bad_request(response: httpx2.Response) -> None:
     raise ImageEmbedderError
 
 
-def _is_positive_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
-
-
 def _parse_vector(value: Any, dimensions: int) -> list[float]:
-    """特徴の配列を読む。数の配列で、長さが dimensions でなければ ImageEmbedderError。
+    """特徴の配列を読む。有限の数の配列で、長さが dimensions でなければ ImageEmbedderError。
 
     すべて 0 の特徴も ImageEmbedderError にする（コサイン距離が NaN になり、並べられないため）。
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError
-    vector: list[float] = []
-    for item in value:
-        if isinstance(item, bool) or not isinstance(item, int | float):
-            raise ImageEmbedderError
-        number = float(item)
-        if not math.isfinite(number):
-            raise ImageEmbedderError
-        vector.append(number)
+    vector = [parse_finite_number(item, ImageEmbedderError) for item in value]
     if not any(vector):
         raise ImageEmbedderError
     return vector
@@ -146,27 +134,19 @@ def _parse_embedding(data: Any) -> ImageEmbedding:
     if not isinstance(data, dict):
         raise ImageEmbedderError
     width, height = data.get("width"), data.get("height")
-    image_format, thumbnail = data.get("format"), data.get("thumbnail")
-    models = data.get("models")
+    image_format, models = data.get("format"), data.get("models")
     if (
-        not _is_positive_int(width)
-        or not _is_positive_int(height)
+        not is_positive_int(width)
+        or not is_positive_int(height)
         or not isinstance(image_format, str)
-        or not isinstance(thumbnail, str)
         or not isinstance(models, dict)
     ):
-        raise ImageEmbedderError
-    try:
-        thumbnail_bytes = base64.b64decode(thumbnail, validate=True)
-    except (binascii.Error, ValueError) as error:
-        raise ImageEmbedderError from error
-    if not thumbnail_bytes:
         raise ImageEmbedderError
     return ImageEmbedding(
         width=width,
         height=height,
         format=image_format,
-        thumbnail=thumbnail_bytes,
+        thumbnail=decode_base64(data.get("thumbnail"), ImageEmbedderError),
         character=_parse_vector(data.get("character"), CHARACTER_EMBEDDING_DIMENSIONS),
         similar=_parse_vector(data.get("similar"), SIMILAR_EMBEDDING_DIMENSIONS),
         character_model=_parse_model_name(models.get("character")),

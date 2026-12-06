@@ -11,6 +11,7 @@ from typing import Any
 import httpx2
 
 from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH
+from app.services.http_service import parse_json
 
 # 接続は 5 秒、読み込みは 30 秒（どの呼び出しもすぐ返るため。
 # 生成を待つのは、作業者の確認の繰り返しで行う）
@@ -184,11 +185,7 @@ class ComfyUIClient:
 
     async def _request_json(self, method: str, path: str, **kwargs: Any) -> Any:
         """ComfyUI を呼び、応答の JSON を返す。JSON でなければ ComfyUIError。"""
-        response = await self._request(method, path, **kwargs)
-        try:
-            return response.json()
-        except ValueError as error:
-            raise ComfyUIError from error
+        return parse_json(await self._request(method, path, **kwargs), ComfyUIError)
 
 
 def _parse_history_entry(entry: Any) -> ComfyUIPromptResult:
