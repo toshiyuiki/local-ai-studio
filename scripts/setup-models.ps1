@@ -5,6 +5,22 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
+# モデルのファイルを 1 つダウンロードする（ComfyUI・voice で共通）。$Label はメッセージの先頭に出す名前。
+# 取得済みのファイルはダウンロードしない
+function Save-ModelFile([string]$Label, [string]$Path, [string]$Url) {
+    if (Test-Path $Path) {
+        Write-Host "[$Label] $Path は取得済みのためスキップします"
+        return
+    }
+    New-Item -ItemType Directory -Force (Split-Path $Path -Parent) | Out-Null
+    Write-Host "[$Label] $Path をダウンロードします"
+    # 途中で失敗したファイルが残らないよう、一時ファイルに保存してから名前を変える
+    $tmp = "$Path.part"
+    curl.exe -L --fail -o $tmp $Url
+    if ($LASTEXITCODE -ne 0) { throw "[$Label] $Path のダウンロードに失敗しました" }
+    Move-Item $tmp $Path
+}
+
 # ---- Ollama のモデル（LLM 2種類 + 埋め込み）----
 $ollamaModels = @(
     'qwen2.5:0.5b',          # LLM（チャット）
@@ -43,17 +59,7 @@ $comfyModels = @(
 )
 
 foreach ($m in $comfyModels) {
-    if (Test-Path $m.Path) {
-        Write-Host "[ComfyUI] $($m.Path) は取得済みのためスキップします"
-        continue
-    }
-    New-Item -ItemType Directory -Force (Split-Path $m.Path -Parent) | Out-Null
-    Write-Host "[ComfyUI] $($m.Path) をダウンロードします"
-    # 途中で失敗したファイルが残らないよう、一時ファイルに保存してから名前を変える
-    $tmp = "$($m.Path).part"
-    curl.exe -L --fail -o $tmp $m.Url
-    if ($LASTEXITCODE -ne 0) { throw "[ComfyUI] $($m.Path) のダウンロードに失敗しました" }
-    Move-Item $tmp $m.Path
+    Save-ModelFile 'ComfyUI' $m.Path $m.Url
 }
 
 # ---- image-embedder のモデル（画像検索の CLIP・DINOv2。約 950MB）----
@@ -88,17 +94,7 @@ foreach ($v in $voices) {
 }
 
 foreach ($m in $voiceFiles) {
-    if (Test-Path $m.Path) {
-        Write-Host "[voice] $($m.Path) は取得済みのためスキップします"
-        continue
-    }
-    New-Item -ItemType Directory -Force (Split-Path $m.Path -Parent) | Out-Null
-    Write-Host "[voice] $($m.Path) をダウンロードします"
-    # 途中で失敗したファイルが残らないよう、一時ファイルに保存してから名前を変える
-    $tmp = "$($m.Path).part"
-    curl.exe -L --fail -o $tmp $m.Url
-    if ($LASTEXITCODE -ne 0) { throw "[voice] $($m.Path) のダウンロードに失敗しました" }
-    Move-Item $tmp $m.Path
+    Save-ModelFile 'voice' $m.Path $m.Url
 }
 
 Write-Host 'モデルのダウンロードが完了しました'
