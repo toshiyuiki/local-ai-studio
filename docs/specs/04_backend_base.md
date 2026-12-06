@@ -46,7 +46,7 @@
 
 ## 3. ディレクトリ構成
 
-> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。フェーズ10（効果音）で作ったファイルと `refactor/10` で足したファイル（2026-12-05）も反映した（フェーズ7〜9 のファイルは、まだ書き足していない）。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
+> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。フェーズ10（効果音）で作ったファイルと `refactor/10` で足したファイル（2026-12-05）も反映した。フェーズ7〜9（画像検索・3D モデル）のファイルは、フェーズ14 で書き足した（2026-12-06）。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
 
 ```
 backend/
@@ -58,6 +58,7 @@ backend/
 │   ├── env.py            # 接続先は設定値（DATABASE_URL）から読む
 │   ├── script.py.mako
 │   └── versions/         # マイグレーション（users・sessions、projects・project_members、project_llm_models、conversations・messages、knowledge_bases・documents、RAG の会話・message_sources、project_image_models・project_loras、image_generations・generated_images、audit_logs、messages のトークン数、
+│                         #   projects の image_search_enabled・image_libraries・library_images・project_image_libraries、projects の model3d_enabled・model3d_items、
 │                         #   projects の sound_enabled・sound_generations、sound_generations の seconds の小数化、projects の voice_enabled・voice_generations）
 ├── app/
 │   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI の HTTP クライアント）、Content-Type の確認
@@ -70,8 +71,9 @@ backend/
 │   │   └── commit.py     # commit_or_raise（一意制約の違反を、指定した例外にしてコミットする）、
 │   │                     #   flush_or_raise（同じ扱いでフラッシュする。作った行の ID を操作ログに入れてからコミットするとき）
 │   ├── models/           # テーブルの定義（user.py、session.py、project.py（機能の名前 Feature・FEATURES もここ）、llm.py、chat.py、knowledge.py、image.py、audit.py、
+│   │                     #   image_library.py（画像ライブラリ・ライブラリの画像・プロジェクトへの割り当て）、model3d.py（3D モデル）、
 │   │                     #   sound.py（効果音の生成。「15.」）、voice.py（ボイスの生成。「16.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
-│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
+│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、image_search.py、model3d.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
 │   │                     #   query.py（一覧の問い合わせの期間・ID の確認。操作ログと利用量で共通））
 │   ├── services/         # 業務の処理（auth.py、initial_admin.py、projects.py、admin_users.py、admin_projects.py、
 │   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。「10.」）、
@@ -88,6 +90,9 @@ backend/
 │   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
 │   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
 │   │                     #   image_embedder.py（image-embedder の呼び出し。「13.」）、forma_runner.py（forma-runner の呼び出し。「14.」）、
+│   │                     #   image_libraries.py（画像ライブラリ・画像・割り当ての管理、利用者の画像の一覧）、image_files.py（画像の大きさと形式の確認）、
+│   │                     #   image_embedding_worker.py（画像の特徴を作る作業者。「13.」）、image_search.py（画像検索・ライブラリの画像の取得）、
+│   │                     #   model3d_items.py（3D モデルの保存・一覧・名前の変更・削除）、
 │   │                     #   voice_client.py（voice の呼び出し。「16.」）、voice_generations.py（ボイスの生成・音の取得）、
 │   │                     #   voice_worker.py（ボイスの作業者）、
 │   │                     #   http_service.py（外部サービスのクライアントで共通の、応答の確かめ。「17.」）、
@@ -103,6 +108,8 @@ backend/
 │       ├── image_embedder.py  # API から image-embedder を呼ぶときの共通の処理（call_image_embedder_or_503。503・400 への変換。「13.」）
 │       ├── forma_runner.py    # API から forma-runner を呼ぶときの共通の処理（call_forma_runner_or_503。503・400 への変換。「14.」）
 │       ├── voice.py      # API から voice を呼ぶときの共通の処理（call_voice_or_503。503 への変換。「16.」）
+│       ├── library_images.py  # ライブラリの画像（サムネイル・元の画像）の返し方（管理者の API と画像検索の API で共通）
+│       ├── file_responses.py  # ファイル（生成画像・ライブラリの画像・3D モデル）のバイト列を返す API で共通の値
 │       ├── conversation_stream.py  # メッセージの送信の応答（NDJSON のストリーミング、応答の保存、作成中の会話の登録）。
 │       │                 #   チャットと RAG で共通の流れ（StreamReply・start_reply・ConversationStreamResponse）
 │       ├── chat_stream.py  # チャットの送信の応答（ChatReply：会話の履歴だけを送る）
@@ -115,6 +122,8 @@ backend/
 │           ├── conversations.py   # /api/projects/{id}/conversations...（kind が chat の会話だけ）
 │           ├── rag_conversations.py  # /api/projects/{id}/rag/conversations...
 │           ├── image_generations.py  # /api/projects/{id}/image-generations...・/api/projects/{id}/generated-images/{image_id}
+│           ├── image_search.py    # /api/projects/{id}/image-search・library-images/{image_id}/...・image-libraries/{library_id}/images（25_api_image_search.md）
+│           ├── model3d.py         # /api/projects/{id}/model3d-items...・model3d-guide（3D モデル。26_api_model3d.md）
 │           ├── sound.py           # /api/projects/{id}/sound-generations...（効果音。27_api_sound.md）
 │           ├── voice.py           # /api/projects/{id}/voices・/api/projects/{id}/voice-generations...（ボイス。28_api_voice.md）
 │           ├── admin_users.py     # /api/admin/users...
@@ -122,6 +131,7 @@ backend/
 │           ├── admin_llm_models.py  # /api/admin/llm-models
 │           ├── admin_image_models.py  # /api/admin/image-models・/api/admin/loras
 │           ├── admin_knowledge_bases.py  # /api/admin/knowledge-bases...（ナレッジと文書）
+│           ├── admin_image_libraries.py  # /api/admin/image-libraries...（画像ライブラリと画像）
 │           ├── admin_audit_logs.py  # /api/admin/audit-logs...（操作ログ）
 │           └── admin_usage.py     # /api/admin/usage（利用量。自分の利用量 /api/auth/me/usage は auth.py）
 └── tests/
@@ -135,7 +145,7 @@ backend/
     ├── fake_forma_runner.py    # forma-runner の偽物（26_api_model3d.md）
     ├── http_errors.py    # 接続の失敗でない httpx2 の例外を起こす MockTransport の応答（「17.」）
     ├── test_health.py
-    ├── test_external_service.py
+    ├── test_external_service.py・test_http_service.py
     ├── test_image_embedder_client.py・test_forma_runner_client.py
     ├── test_auth.py・test_csrf.py・test_initial_admin.py・test_db_commit.py
     ├── test_projects.py・test_admin_users.py・test_admin_projects.py
@@ -144,6 +154,8 @@ backend/
     ├── test_admin_image_models.py・test_comfyui_client.py・test_image_generations.py・test_image_worker.py・test_image_workflow.py
     ├── test_sound_generations.py・test_sound_worker.py・test_sound_workflow.py
     ├── test_voice_client.py・test_voice_generations.py・test_voice_worker.py
+    ├── test_admin_image_libraries.py・test_project_image_libraries.py・test_image_embedding_worker.py・test_image_search.py
+    ├── test_model3d_items.py
     ├── streaming.py      # ストリーミングの API を呼ぶテストの道具（AsgiCall・parse_lines。チャットと RAG で共通）
     ├── test_rag_conversations.py
     └── test_audit_logs.py・test_usage.py
@@ -616,3 +628,29 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 
 - API から呼ぶとき：`app/api/external_service.py` の `call_service_or_503`（呼ぶ前に DB のトランザクションを終え（「10.」）、接続できない・想定しない応答を 503 に変える。想定しない応答は、サービスごとのファイルのロガーに出す）。サービスごとの `call_ollama_or_503`・`call_comfyui_or_503`・`call_image_embedder_or_503`・`call_forma_runner_or_503`・`call_voice_or_503`（`app/api/<サービス>.py`）がこれを使い、400 への変換（image-embedder・forma-runner）はそれぞれで行う
 - クライアントの応答の確かめ：`app/services/http_service.py`（エラーの応答・JSON・400 の `{code, message}` の detail・base64・整数・有限の数の確かめ）。投げる例外は、サービスごとの想定しない応答の例外を引数で渡す。送信の例外の変換（上の表）は、サービスごとの区別があるため各クライアントに置く
+
+## 18. フェーズ14（外部サービスの応答の数の確かめ）での追加
+
+> ステータス：決定（2026-12-06）
+
+フェーズ13 で見つけた、外部サービスの応答の数の確かめの漏れを直す（`feature/14-number-check`）。
+
+### 直すこと
+
+| 対象 | 今の動き | 直したあと |
+|---|---|---|
+| `http_service.py` の `parse_finite_number`（forma-runner の寸法、image-embedder の特徴、voice の長さで使う） | float に入らないほど大きい整数（例：`1` の後ろに `0` が 400 個）だと、`float()` が `OverflowError` を投げる。サービスの例外に変わらず、API では 500、作業者では「想定しない例外」になる | `OverflowError` も、引数で渡したサービスの想定しない応答の例外にする（API では 503、作業者ではサービスごとの「想定しない応答」の扱い。「17.」と同じ） |
+| `ollama.py` の埋め込み（`_to_vector`） | 大きすぎる整数は上と同じく `OverflowError`（RAG の送信では途中で例外のまま終わる）。NaN・Infinity（Python の json は `NaN`・`Infinity`・`1e400` を読める）を確かめておらず、そのまま DB に保存・検索しようとして、pgvector のエラーになる | 1 つずつ `parse_finite_number`（`OllamaEmbedError`）で確かめる。数でない・有限でない・大きすぎるときは `OllamaEmbedError`（作業者は「埋め込みを作れませんでした」、RAG の送信は応答の失敗。`22_api_rag.md` の「4.」「6.」の今の扱い） |
+
+- 値の範囲（負を許すか）は今までどおり。埋め込みは負の数を許す
+- 大きすぎる整数の判定は `float()` が `OverflowError` を投げるかで決める（`1e308` を超える整数）。それより小さい大きな数（例：`1e300`）は有限の数として受け取る。寸法・特徴・長さの上限は、それぞれの仕様の今の確かめのまま（増やさない）
+
+### テスト
+
+- `parse_finite_number`：大きすぎる整数で、渡した例外になる
+- 各クライアント（forma-runner・image-embedder・voice・Ollama の埋め込み）：応答に大きすぎる整数があると、サービスの想定しない応答の例外になる
+- Ollama の埋め込み：`NaN`・`Infinity`・`-Infinity` があると `OllamaEmbedError`
+
+### 合わせて直す文書
+
+- 「3.」のディレクトリ構成に、フェーズ7（画像検索）・フェーズ9（3D モデル）で作ったファイルを書き足す（models・schemas・services・api・routes・tests・マイグレーション）
