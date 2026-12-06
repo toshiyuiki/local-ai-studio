@@ -3,13 +3,9 @@ import {
   GenerationAudioPlayer,
 } from '../../components/generations/GenerationAudioView';
 import GenerationListView, {
-  type GenerationListStatus,
   type GenerationListViewProps,
 } from '../../components/generations/GenerationListView';
 import type { VoiceGenerationItem } from './voiceGenerationList';
-
-/** 一覧の取得の状態（読み込めたときは null） */
-export type VoiceGenerationListStatus = GenerationListStatus;
 
 export type VoiceGenerationListViewProps = GenerationListViewProps<VoiceGenerationItem>;
 

@@ -66,7 +66,7 @@ type ListState<Generation> = {
   deleting: Generation | null;
 };
 
-const INITIAL_LIST_STATE = { message: null, deleting: null };
+const INITIAL_LIST_STATE: ListState<never> = { message: null, deleting: null };
 
 /** 取り消し・削除で送る値（送ったときのプロジェクトの ID を入れる） */
 type GenerationVariables = { projectId: number; id: number };

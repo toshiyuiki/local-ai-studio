@@ -1,11 +1,7 @@
 import GenerationListView, {
-  type GenerationListStatus as SharedGenerationListStatus,
   type GenerationListViewProps,
 } from '../../components/generations/GenerationListView';
 import type { GenerationItem } from './imageGenerationList';
-
-/** 一覧の取得の状態（読み込めたときは null） */
-export type GenerationListStatus = SharedGenerationListStatus;
 
 export type ImageGenerationListViewProps = GenerationListViewProps<GenerationItem>;
 

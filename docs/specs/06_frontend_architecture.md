@@ -265,7 +265,8 @@ frontend/src/
 │   │   ├── ImageGenerationListView.tsx   # 生成の一覧（共通の components/generations/GenerationListView.tsx に、画像の並び・プロンプト・設定の要約を渡す。フェーズ18）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
 │   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
-│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts。
+│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts
+│   │                                     #   （components/generations/useGenerationList.ts の中で使う）。
 │   │                                     #   取り消し・削除のエラーの文言は services/errors/operationErrors.ts）
 │   ├── image-search/               # /projects/:projectId/image-search（16_screen_image_search.md の「4.」〜「6.」）
 │   │   ├── ImageSearchPage.tsx・useImageSearchPresenter.ts・ImageSearchView.tsx
@@ -604,4 +605,4 @@ frontend/src/
 
 - ①：`tests/services/generations/createError.test.ts`（表のとおりになるか）。各画面の `*GenerationList.test.ts` の `toCreateErrorAction` のテストはそのまま通る
 - ②：今の各画面の `*View.test.tsx` がそのまま通る（クラス名・文言・ボタン）。共通の View は、それらのテストで確かめる
-- ③：今の各画面の `use*Presenter.test.ts` がそのまま通る
+- ③：今の各画面の `use*Presenter.test.ts` がそのまま通る。フックだけのテスト `tests/components/generations/useGenerationList.test.ts`（画面から渡す値の使い方と、プロジェクトを切り替えたときに一覧の上のエラー・削除の確認を捨てること）も足す
