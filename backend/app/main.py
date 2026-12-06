@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 
@@ -75,13 +76,26 @@ async def _stop_workers(workers: list[asyncio.Task[None]]) -> None:
             logger.exception("作業者が、例外で終わっていました")
 
 
+async def _close_client(client: httpx2.AsyncClient, service: str) -> None:
+    """HTTP クライアントを閉じる。例外はログに出し、外へは出さない。
+
+    AsyncExitStack は後片付けの例外を最後の1つしか外へ出さず、前の例外を失うため、
+    1つずつログに出す（04_backend_base.md の「19.」）。
+    """
+    try:
+        await client.aclose()
+    except Exception:
+        logger.exception("%s の HTTP クライアントを、閉じられませんでした", service)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """起動時と終了時の処理。
 
-    後片付けは AsyncExitStack に積み、積んだ逆の順に、途中で例外が起きても
-    残りまで実行する（04_backend_base.md の「19.」）。作業者はクライアントのあとに
-    積むので、作業者を止めてからクライアントを閉じる。
+    後片付けは AsyncExitStack に積み、積んだ逆の順に実行する。作業者の例外と
+    クライアントを閉じるときの例外はログに出し、残りまで実行する
+    （04_backend_base.md の「19.」）。作業者はクライアントのあとに積むので、
+    作業者を止めてからクライアントを閉じる。
     """
     _setup_initial_admin()
     async with contextlib.AsyncExitStack() as stack:
@@ -99,21 +113,21 @@ def _create_http_clients(app: FastAPI, stack: contextlib.AsyncExitStack) -> None
     settings = get_settings()
     # Ollama を呼ぶ HTTP クライアントは1つ作って使い回し、終了時に閉じる
     app.state.ollama_http = ollama.create_http_client(settings.ollama_base_url)
-    stack.push_async_callback(app.state.ollama_http.aclose)
+    stack.push_async_callback(_close_client, app.state.ollama_http, "Ollama")
     # ComfyUI を呼ぶ HTTP クライアントも同じく1つ作る（接続先が違うため、Ollama とは別にする）
     app.state.comfyui_http = comfyui.create_http_client(settings.comfyui_base_url)
-    stack.push_async_callback(app.state.comfyui_http.aclose)
+    stack.push_async_callback(_close_client, app.state.comfyui_http, "ComfyUI")
     # image-embedder を呼ぶ HTTP クライアントも1つ作る（25_api_image_search.md の「10.」）
     app.state.image_embedder_http = image_embedder.create_http_client(
         settings.image_embedder_base_url
     )
-    stack.push_async_callback(app.state.image_embedder_http.aclose)
+    stack.push_async_callback(_close_client, app.state.image_embedder_http, "image-embedder")
     # forma-runner を呼ぶ HTTP クライアントも1つ作る（26_api_model3d.md の「8.」）
     app.state.forma_runner_http = forma_runner.create_http_client(settings.forma_runner_base_url)
-    stack.push_async_callback(app.state.forma_runner_http.aclose)
+    stack.push_async_callback(_close_client, app.state.forma_runner_http, "forma-runner")
     # voice を呼ぶ HTTP クライアントも1つ作る（28_api_voice.md の「9.」）
     app.state.voice_http = voice_client.create_http_client(settings.voice_base_url)
-    stack.push_async_callback(app.state.voice_http.aclose)
+    stack.push_async_callback(_close_client, app.state.voice_http, "voice")
 
 
 def _start_workers(app: FastAPI, workers: list[asyncio.Task[None]]) -> None:
