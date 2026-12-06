@@ -400,7 +400,7 @@ frontend/src/
 
 | 対象のファイル | 禁止する import |
 |---|---|
-| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx`、`components/model3d-viewer/**`（3D 表示。`feature/9-model3d-screen` で追加。three.js を使う `model3dScene.ts` も含む。three は禁止の対象ではない） | `services/`・`contexts/`・`api/` |
+| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx`、`components/LazyPage.tsx`（画面ごとの読み込み。`feature/12-route-code-split` で追加）、`components/model3d-viewer/**`（3D 表示。`feature/9-model3d-screen` で追加。three.js を使う `model3dScene.ts` も含む。three は禁止の対象ではない） | `services/`・`contexts/`・`api/` |
 | `services/**` | `react`・`react-router`・`contexts/` |
 | `layouts/**` | `pages/`（`refactor/3` で追加） |
 

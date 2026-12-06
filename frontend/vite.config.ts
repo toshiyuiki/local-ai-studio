@@ -27,6 +27,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // 1 件ごとの上限（既定は 5 秒）。findBy・waitFor の待ち時間（tests/setup.ts で 5 秒）より長くし、
+    // 失敗したときに Testing Library の DOM の中身を付けたエラーが出るようにする
+    testTimeout: 15000,
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
   },

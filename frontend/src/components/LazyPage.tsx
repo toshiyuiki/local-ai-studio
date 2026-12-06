@@ -10,7 +10,10 @@ export const PAGE_LOAD_FAILED_MESSAGE = '画面を読み込めませんでした
 
 type BoundaryState = { failed: boolean };
 
-/** 画面のファイルを読み込めない（アプリを更新してファイルの名前が変わった、サーバーに届かない）ときに、失敗の表示を出す */
+/**
+ * 画面のファイルを読み込めない（アプリを更新してファイルの名前が変わった、サーバーに届かない）ときに、失敗の表示を出す。
+ * 画面を描くときの予期しないエラーも、同じ表示にする（受け止めないとアプリ全体が白くなるため）
+ */
 class PageLoadErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
   state: BoundaryState = { failed: false };
 
@@ -35,7 +38,8 @@ class PageLoadErrorBoundary extends Component<{ children: ReactNode }, BoundaryS
 
 /**
  * 開いたときに読み込む画面の部品を作る（App.tsx のルートの定義で、モジュールの最上位で呼ぶ）。
- * ほかの画面へ移ると部品ごと作り直されるので、失敗の表示は捨てられる
+ * ほかの画面へ移ると部品ごと作り直されるので、失敗の表示は捨てられる。同じ画面に戻ったときは、
+ * React.lazy が失敗を覚えているため失敗の表示のまま（「再読み込み」でページ全体を読み込み直して直す）
  * @param load 画面のファイルの動的な import（`() => import('./pages/chat/ChatPage')`）
  */
 export function lazyPage(load: () => Promise<{ default: ComponentType }>): ComponentType {

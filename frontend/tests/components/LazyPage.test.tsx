@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lazyPage } from '../../src/components/LazyPage';
+import { PAGE_LOAD_FAILED_MESSAGE, lazyPage } from '../../src/components/LazyPage';
 
 /** あとで結果を返す読み込み */
 function deferredLoad() {
@@ -47,8 +47,23 @@ describe('lazyPage', () => {
 
     reject(new TypeError('Failed to fetch dynamically imported module'));
 
-    expect(await screen.findByText('画面を読み込めませんでした')).toBeInTheDocument();
+    expect(await screen.findByText(PAGE_LOAD_FAILED_MESSAGE)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '再読み込み' }));
     expect(reload).toHaveBeenCalled();
+  });
+
+  it('ほかの画面へ移ったら、失敗の表示を捨てて、その画面を読み込む', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = deferredLoad();
+    const FailingPage = lazyPage(failing.load);
+    const OtherPage = lazyPage(() => Promise.resolve({ default: TestPage }));
+    const { rerender } = render(<FailingPage />);
+    failing.reject(new TypeError('Failed to fetch dynamically imported module'));
+    expect(await screen.findByText(PAGE_LOAD_FAILED_MESSAGE)).toBeInTheDocument();
+
+    rerender(<OtherPage />);
+
+    expect(await screen.findByRole('heading', { name: 'テストの画面' })).toBeInTheDocument();
+    expect(screen.queryByText(PAGE_LOAD_FAILED_MESSAGE)).not.toBeInTheDocument();
   });
 });
