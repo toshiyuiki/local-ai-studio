@@ -15,6 +15,7 @@ from app.services.http_service import (
     is_non_negative_int,
     is_positive_int,
     parse_finite_number,
+    parse_nonzero_vector,
     parse_vector_value,
     round_to_float32,
 )
@@ -104,3 +105,19 @@ def test_round_to_float32(value: float, expected: float) -> None:
 def test_round_to_float32_keeps_subnormal() -> None:
     """float32 の非正規化数（pgvector も 0 にしない）は 0 にしない。"""
     assert round_to_float32(1e-45) != 0.0
+
+
+def test_parse_nonzero_vector() -> None:
+    """値を float の配列にして返す（1 つでも float32 で 0 にならない値があれば受け取る）。"""
+    assert parse_nonzero_vector([0, 1e-45, -2], _ServiceError) == [0.0, 1e-45, -2.0]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [[0, 0], [0.0, -0.0], [1e-50, 1e-50], [1, math.nan], [1, 3.41e38]],
+    ids=["zero", "signed-zero", "float32-zero", "nan", "over"],
+)
+def test_parse_nonzero_vector_invalid(values: list[Any]) -> None:
+    """float32 ですべて 0・正しくない値があれば、渡した例外にする。"""
+    with pytest.raises(_ServiceError):
+        parse_nonzero_vector(values, _ServiceError)

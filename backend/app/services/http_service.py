@@ -116,3 +116,15 @@ def round_to_float32(number: float) -> float:
     float32 で 0 になるほど小さい値（例：1e-50）は 0.0 になる。
     """
     return struct.unpack("f", struct.pack("f", number))[0]
+
+
+def parse_nonzero_vector(values: list[Any], error: type[Exception]) -> list[float]:
+    """埋め込みの配列の値を、1 つずつ parse_vector_value で確かめて返す。
+
+    float32（pgvector）に丸めるとすべて 0 になるときも error（コサイン距離が NaN になり、
+    検索で並べられないため。04_backend_base.md の「18.」）。配列の長さは呼び出し側で確かめる。
+    """
+    vector = [parse_vector_value(value, error) for value in values]
+    if not any(round_to_float32(value) for value in vector):
+        raise error
+    return vector

@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx2
 
-from app.services.http_service import parse_vector_value, round_to_float32
+from app.services.http_service import parse_nonzero_vector
 
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
@@ -219,10 +219,7 @@ def _to_vector(item: object) -> list[float]:
     """
     if not isinstance(item, list) or not item:
         raise OllamaEmbedError
-    vector = [parse_vector_value(value, OllamaEmbedError) for value in item]
-    if not any(round_to_float32(value) for value in vector):
-        raise OllamaEmbedError
-    return vector
+    return parse_nonzero_vector(item, OllamaEmbedError)
 
 
 def _parse_chat_line(line: str) -> dict[str, Any]:
