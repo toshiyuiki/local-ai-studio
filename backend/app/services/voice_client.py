@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx2
 
+from app.models.voice import VOICE_AUDIO_SECONDS_MAX
 from app.services.http_service import (
     decode_base64,
     parse_finite_number,
@@ -135,6 +136,8 @@ class VoiceClient:
         ほかの httpx2 の例外（応答の圧縮が壊れているなど）は VoiceServiceError
         （04_backend_base.md の「17.」）。
         """
+        # 時間切れを接続できないときと分ける（28_api_voice.md の「9.」）ため、
+        # 送信の例外を 2 つに分ける map_send_errors（04 の「18.」）は使わない
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.ConnectTimeout as error:
@@ -175,6 +178,9 @@ def _parse_synthesize_result(data: Any) -> VoiceSynthesizeResult:
     duration_sec = parse_finite_number(
         data.get("duration_sec"), VoiceServiceError, non_negative=True
     )
+    if duration_sec > VOICE_AUDIO_SECONDS_MAX:
+        # audio_seconds（numeric(5,1)）に入らない（04_backend_base.md の「18.」）
+        raise VoiceServiceError
     return VoiceSynthesizeResult(
         audio=decode_base64(data.get("audio"), VoiceServiceError), duration_sec=duration_sec
     )

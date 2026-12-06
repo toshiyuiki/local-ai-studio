@@ -73,10 +73,10 @@ from tests.fake_image_embedder import (
     FAKE_SIMILAR_MODEL,
     SIMILAR_DIMENSIONS,
     FakeImageEmbedderClient,
-    unit_vector,
 )
 from tests.fake_ollama import FakeOllamaClient
 from tests.fake_voice import FakeVoiceClient
+from tests.vectors import unit_vector
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 

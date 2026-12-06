@@ -135,10 +135,3 @@ def fake_embedding(text: str, dimensions: int = EMBEDDING_DIMENSIONS) -> list[fl
     """文字列から決まる、偽物の埋め込み（同じ文字列なら同じベクトル）。"""
     digest = hashlib.sha256(text.encode()).digest()
     return [(digest[i % len(digest)] - 128) / 128 + (i % 7) / 100 for i in range(dimensions)]
-
-
-def unit_vector(index: int, dimensions: int = EMBEDDING_DIMENSIONS) -> list[float]:
-    """index の次元だけが 1 のベクトル（検索の順番を確かめるために使う）。"""
-    vector = [0.0] * dimensions
-    vector[index] = 1.0
-    return vector

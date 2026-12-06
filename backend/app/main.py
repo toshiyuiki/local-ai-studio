@@ -12,12 +12,11 @@ from fastapi.responses import JSONResponse
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.session import SessionLocal
-from app.services import comfyui, forma_runner, image_embedder, voice_client
+from app.services import comfyui, forma_runner, image_embedder, ollama, voice_client
 from app.services.embedding_worker import run_embedding_worker
 from app.services.image_embedding_worker import run_image_embedding_worker
 from app.services.image_worker import run_image_worker
 from app.services.initial_admin import create_initial_admin
-from app.services.ollama import OllamaClient, create_http_client
 from app.services.sound_worker import run_sound_worker
 from app.services.voice_worker import run_voice_worker
 
@@ -65,7 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _setup_initial_admin()
     settings = get_settings()
     # Ollama を呼ぶ HTTP クライアントは1つ作って使い回し、終了時に閉じる
-    app.state.ollama_http = create_http_client(settings.ollama_base_url)
+    app.state.ollama_http = ollama.create_http_client(settings.ollama_base_url)
     # ComfyUI を呼ぶ HTTP クライアントも同じく1つ作る（接続先が違うため、Ollama とは別にする）
     app.state.comfyui_http = comfyui.create_http_client(settings.comfyui_base_url)
     # image-embedder を呼ぶ HTTP クライアントも1つ作る（25_api_image_search.md の「10.」）
@@ -81,7 +80,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.embedding_worker_enabled:
         workers.append(
             asyncio.create_task(
-                run_embedding_worker(OllamaClient(app.state.ollama_http), settings.embedding_model)
+                run_embedding_worker(
+                    ollama.OllamaClient(app.state.ollama_http), settings.embedding_model
+                )
             )
         )
     # 生成の作業者を1つ始める（テストでは始めない。23_api_image.md の「5.」）。

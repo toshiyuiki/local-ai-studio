@@ -8,11 +8,21 @@ import pytest
 
 from app.services.comfyui import (
     COMFYUI_CLIENT_ID,
+    COMFYUI_TIMEOUT,
     ComfyUIClient,
     ComfyUIError,
     ComfyUIImage,
     ComfyUIPromptResult,
     ComfyUIUnavailableError,
+    create_http_client,
+)
+from tests.http_errors import broken_gzip_response, raise_too_many_redirects
+
+# 接続の失敗でない httpx2 の例外を起こす応答（04_backend_base.md の「17.」）
+OTHER_HTTP_ERRORS = pytest.mark.parametrize(
+    "handler",
+    [broken_gzip_response, raise_too_many_redirects],
+    ids=["decoding", "redirects"],
 )
 
 
@@ -21,6 +31,15 @@ def _client(handler: Callable[[httpx2.Request], httpx2.Response]) -> ComfyUIClie
         base_url="http://comfyui:8188", transport=httpx2.MockTransport(handler)
     )
     return ComfyUIClient(http)
+
+
+def test_create_http_client() -> None:
+    """接続先と、タイムアウト（接続 5 秒、読み込み 30 秒）を設定する。"""
+    http = create_http_client("http://comfyui:8188")
+
+    assert str(http.base_url) == "http://comfyui:8188"
+    assert http.timeout == COMFYUI_TIMEOUT
+    assert (http.timeout.connect, http.timeout.read) == (5.0, 30.0)
 
 
 # 一覧の関数と、ComfyUI のパス
@@ -98,6 +117,17 @@ async def test_list_transport_error(
     def handler(request: httpx2.Request) -> httpx2.Response:
         raise error("失敗", request=request)
 
+    with pytest.raises(ComfyUIUnavailableError):
+        await _list(_client(handler), method)
+
+
+@LISTS
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_list_other_http_error(
+    method: str, path: str, handler: Callable[[httpx2.Request], httpx2.Response]
+) -> None:
+    """一覧では、接続の失敗でない httpx2 の例外も ComfyUIUnavailableError（04 の「17.」）。"""
     with pytest.raises(ComfyUIUnavailableError):
         await _list(_client(handler), method)
 
@@ -387,6 +417,18 @@ async def test_transport_error(
         raise error("失敗", request=request)
 
     with pytest.raises(ComfyUIUnavailableError):
+        await call(_client(handler))
+
+
+@CALLS
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_other_http_error(
+    call: Callable[[ComfyUIClient], Awaitable[object]],
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """一覧以外では、接続の失敗でない httpx2 の例外は ComfyUIError（04 の「17.」）。"""
+    with pytest.raises(ComfyUIError):
         await call(_client(handler))
 
 

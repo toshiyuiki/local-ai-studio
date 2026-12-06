@@ -13,6 +13,7 @@ from app.models.model3d import MODEL3D_FORMA_VERSION_MAX_LENGTH
 from app.services.http_service import (
     decode_base64,
     is_non_negative_int,
+    map_send_errors,
     parse_finite_number,
     raise_for_status,
     read_code_message_detail,
@@ -122,12 +123,8 @@ class FormaRunnerClient:
         接続できない・タイムアウトは FormaRunnerUnavailableError、ほかの httpx2 の例外
         （応答の圧縮が壊れているなど）は FormaRunnerError（04_backend_base.md の「17.」）。
         """
-        try:
+        with map_send_errors(FormaRunnerUnavailableError, FormaRunnerError):
             return await self._http.request(method, path, **kwargs)
-        except httpx2.TransportError as error:
-            raise FormaRunnerUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise FormaRunnerError from error
 
 
 def _parse_size(value: Any) -> tuple[float, float, float]:

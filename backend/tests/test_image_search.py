@@ -42,8 +42,8 @@ from tests.fake_image_embedder import (
     CHARACTER_DIMENSIONS,
     SIMILAR_DIMENSIONS,
     FakeImageEmbedderClient,
-    unit_vector,
 )
+from tests.vectors import unit_vector
 
 FEATURE_DISABLED = CHAT_DISABLED
 LIBRARY_NOT_AVAILABLE = {"detail": "この画像ライブラリは使えません"}

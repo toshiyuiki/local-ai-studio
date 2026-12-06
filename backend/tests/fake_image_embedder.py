@@ -12,6 +12,7 @@ from app.services.image_embedder import (
     ImageEmbedderUnavailableError,
     ImageEmbedding,
 )
+from tests.vectors import unit_vector
 
 # 特徴の次元（列の次元と同じ。CLIP は 512、DINOv2 は 768）
 CHARACTER_DIMENSIONS = CHARACTER_EMBEDDING_DIMENSIONS
@@ -20,13 +21,6 @@ SIMILAR_DIMENSIONS = SIMILAR_EMBEDDING_DIMENSIONS
 # 偽物が返すモデル名
 FAKE_CHARACTER_MODEL = "openai/clip-vit-base-patch32"
 FAKE_SIMILAR_MODEL = "facebook/dinov2-base"
-
-
-def unit_vector(index: int, dimensions: int) -> list[float]:
-    """index 番目だけが 1 の、長さ 1 のベクトル（距離をテストで決めるため）。"""
-    vector = [0.0] * dimensions
-    vector[index] = 1.0
-    return vector
 
 
 def fake_thumbnail(image: bytes) -> bytes:

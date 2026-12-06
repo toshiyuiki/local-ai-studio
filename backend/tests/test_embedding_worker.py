@@ -16,6 +16,7 @@ import app.main as main
 import app.services.embedding_worker as embedding_worker
 from app.core.config import get_settings
 from app.models import Document, DocumentChunk, KnowledgeBase, User
+from app.models.knowledge import EMBEDDING_DIMENSIONS
 from app.services.embedding_worker import (
     EMBEDDING_FAILED_MESSAGE,
     process_next_document,
@@ -24,7 +25,8 @@ from app.services.embedding_worker import (
 )
 from app.services.ollama import OllamaClient, OllamaEmbedError
 from tests.conftest import UserFactory, make_document, make_knowledge_base
-from tests.fake_ollama import FakeOllamaClient, fake_embedding, unit_vector
+from tests.fake_ollama import FakeOllamaClient, fake_embedding
+from tests.vectors import unit_vector
 
 MODEL = "granite-embedding:278m"
 
@@ -71,7 +73,7 @@ async def test_process_document_ready(db: Session, user: User, kb: KnowledgeBase
     content = "".join(chr(0x4E00 + i) for i in range(1000))
     document = make_document(db, kb, user, content=content)
     fake = FakeOllamaClient()
-    fake.embeddings = {content[320:720]: unit_vector(5)}
+    fake.embeddings = {content[320:720]: unit_vector(5, EMBEDDING_DIMENSIONS)}
     old_updated_at = document.updated_at
 
     processed = await process_next_document(fake, MODEL)
@@ -91,7 +93,7 @@ async def test_process_document_ready(db: Session, user: User, kb: KnowledgeBase
         (2, content[640:1000]),
     ]
     assert list(chunks[0].embedding) == pytest.approx(fake_embedding(content[0:400]))
-    assert list(chunks[1].embedding) == pytest.approx(unit_vector(5))
+    assert list(chunks[1].embedding) == pytest.approx(unit_vector(5, EMBEDDING_DIMENSIONS))
     assert fake.embed_calls == [(MODEL, [content[0:400], content[320:720], content[640:1000]])]
 
 

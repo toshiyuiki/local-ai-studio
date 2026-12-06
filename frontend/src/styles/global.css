@@ -376,12 +376,13 @@ pre code {
   color: var(--text-secondary);
 }
 
-/* 入力欄（1行・選択・複数行）。暗い背景と枠。選んだときはアクセントの枠と光 */
+/* 入力欄（1行・選択・複数行）。暗い背景と枠。選んだときはアクセントの枠と光。
+   手でコピーするダイアログの文も同じ見た目にする（18_screen_model3d.md の「9.」。その文のフォントは .manual-copy-dialog__text の規則で決める） */
 .form-field input,
 .form-field select,
-.form-field textarea {
+.form-field textarea,
+.manual-copy-dialog__text {
   padding: 7px 12px;
-  font: inherit;
   color: var(--text-primary);
   background: var(--surface-input);
   border: 1px solid var(--border-strong);
@@ -391,9 +392,16 @@ pre code {
     box-shadow var(--transition-fast);
 }
 
+.form-field input,
+.form-field select,
+.form-field textarea {
+  font: inherit;
+}
+
 .form-field input:focus,
 .form-field select:focus,
-.form-field textarea:focus {
+.form-field textarea:focus,
+.manual-copy-dialog__text:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-focus-ring);
@@ -891,18 +899,14 @@ input[type='radio'] {
   gap: var(--space-sm);
 }
 
-/* 手でコピーするダイアログの文（等幅のフォント、行を折り返さない。ManualCopyDialog） */
+/* 手でコピーするダイアログの文（等幅のフォント、行を折り返さない。ManualCopyDialog）。
+   背景・枠・選んだときの光は、上の入力欄の規則で決める */
 .manual-copy-dialog__text {
-  padding: 7px 12px;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  color: var(--text-primary);
   white-space: pre;
   overflow: auto;
   resize: vertical;
-  background: var(--surface-input);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
 }
 
 /* 管理画面 */

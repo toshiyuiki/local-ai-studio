@@ -8,6 +8,7 @@ import httpx2
 import pytest
 
 from app.services.ollama import (
+    OLLAMA_TIMEOUT,
     OllamaChatError,
     OllamaChatMessage,
     OllamaChatUsage,
@@ -16,6 +17,15 @@ from app.services.ollama import (
     OllamaEmbedModelNotFoundError,
     OllamaModelNotFoundError,
     OllamaUnavailableError,
+    create_http_client,
+)
+from tests.http_errors import broken_gzip_response, raise_too_many_redirects
+
+# 接続の失敗でない httpx2 の例外を起こす応答（04_backend_base.md の「17.」）
+OTHER_HTTP_ERRORS = pytest.mark.parametrize(
+    "handler",
+    [broken_gzip_response, raise_too_many_redirects],
+    ids=["decoding", "redirects"],
 )
 
 # 実際の Ollama（0.40.16）の /api/tags の応答の形（項目を一部省略）
@@ -51,6 +61,15 @@ def _client(handler: Callable[[httpx2.Request], httpx2.Response]) -> OllamaClien
         base_url="http://ollama:11434", transport=httpx2.MockTransport(handler)
     )
     return OllamaClient(http)
+
+
+def test_create_http_client() -> None:
+    """接続先と、タイムアウト（接続 5 秒、読み込み 300 秒）を設定する。"""
+    http = create_http_client("http://ollama:11434")
+
+    assert str(http.base_url) == "http://ollama:11434"
+    assert http.timeout == OLLAMA_TIMEOUT
+    assert (http.timeout.connect, http.timeout.read) == (5.0, 300.0)
 
 
 @pytest.mark.anyio
@@ -119,6 +138,16 @@ async def test_list_models_timeout() -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ReadTimeout("タイムアウト", request=request)
 
+    with pytest.raises(OllamaUnavailableError):
+        await _client(handler).list_models()
+
+
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_list_models_other_http_error(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """一覧では、接続の失敗でない httpx2 の例外も OllamaUnavailableError（04 の「17.」）。"""
     with pytest.raises(OllamaUnavailableError):
         await _client(handler).list_models()
 
@@ -249,6 +278,16 @@ async def test_chat_unavailable(error: type[httpx2.TransportError]) -> None:
         raise error("失敗", request=request)
 
     with pytest.raises(OllamaUnavailableError):
+        await _collect(_client(handler))
+
+
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_chat_other_http_error(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """チャットでは、接続の失敗でない httpx2 の例外は OllamaChatError（04 の「17.」）。"""
+    with pytest.raises(OllamaChatError):
         await _collect(_client(handler))
 
 
@@ -396,6 +435,18 @@ async def test_embed_model_not_found() -> None:
         httpx2.Response(200, json={"embeddings": [[0.1], []]}),
         httpx2.Response(200, json={"embeddings": [[0.1], ["a"]]}),
         httpx2.Response(200, json={"embeddings": [[0.1], [True]]}),
+        httpx2.Response(200, json={"embeddings": [[0.1], [10**400]]}),  # float に入らない
+        # NaN・Infinity（Python の json は読める。04 の「18.」）
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [NaN]]}'),
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [Infinity]]}'),
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [-Infinity]]}'),
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [1e400]]}'),
+        httpx2.Response(200, json={"embeddings": [[0.1], [1e300]]}),  # float32 に入らない
+        httpx2.Response(200, json={"embeddings": [[0.1], [-3.41e38]]}),
+        # float32（DB）に丸めるとすべて 0（04 の「18.」）
+        httpx2.Response(200, json={"embeddings": [[0.1], [0, 0]]}),
+        httpx2.Response(200, json={"embeddings": [[0.1], [0.0, -0.0]]}),
+        httpx2.Response(200, json={"embeddings": [[0.1], [1e-50, 1e-50]]}),
         httpx2.Response(200, json=[1, 2]),
     ],
 )
@@ -403,6 +454,15 @@ async def test_embed_error_response(response: httpx2.Response) -> None:
     """エラーの応答・想定しない形の応答は OllamaEmbedError。"""
     with pytest.raises(OllamaEmbedError):
         await _client(lambda request: response).embed("m", ["一", "二"])
+
+
+@pytest.mark.anyio
+async def test_embed_accepts_one_non_zero_value() -> None:
+    """1 つでも float32 で 0 にならない値（非正規化数を含む）があれば受け取る（04 の「18.」）。"""
+    body = {"embeddings": [[0, 1e-45], [-0.0, -2]]}
+    client = _client(lambda _: httpx2.Response(200, json=body))
+
+    assert await client.embed("m", ["一", "二"]) == [[0.0, 1e-45], [0.0, -2.0]]
 
 
 @pytest.mark.anyio
@@ -414,4 +474,14 @@ async def test_embed_unavailable(error: type[httpx2.TransportError]) -> None:
         raise error("失敗", request=request)
 
     with pytest.raises(OllamaUnavailableError):
+        await _client(handler).embed("m", ["一"])
+
+
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_embed_other_http_error(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """埋め込みでは、接続の失敗でない httpx2 の例外は OllamaEmbedError（04 の「17.」）。"""
+    with pytest.raises(OllamaEmbedError):
         await _client(handler).embed("m", ["一"])

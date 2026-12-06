@@ -18,7 +18,8 @@ from app.models.image_library import (
 from app.services.http_service import (
     decode_base64,
     is_positive_int,
-    parse_finite_number,
+    map_send_errors,
+    parse_nonzero_vector,
     read_json,
 )
 
@@ -84,14 +85,10 @@ class ImageEmbedderClient:
         - ほかのエラーの応答・想定しない形の応答・次元の違い・ほかの httpx2 の例外
           （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ImageEmbedderError
         """
-        try:
+        with map_send_errors(ImageEmbedderUnavailableError, ImageEmbedderError):
             response = await self._http.post(
                 "/embed", json={"image": base64.b64encode(image).decode("ascii")}
             )
-        except httpx2.TransportError as error:
-            raise ImageEmbedderUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise ImageEmbedderError from error
         if response.status_code == httpx2.codes.BAD_REQUEST:
             _raise_bad_request(response)
         return _parse_embedding(read_json(response, ImageEmbedderError))
@@ -114,13 +111,11 @@ def _parse_vector(value: Any, dimensions: int) -> list[float]:
     """特徴の配列を読む。有限の数の配列で、長さが dimensions でなければ ImageEmbedderError。
 
     すべて 0 の特徴も ImageEmbedderError にする（コサイン距離が NaN になり、並べられないため）。
+    0 かどうかは、DB（pgvector の float32）に入れたときの値で見る（04_backend_base.md の「18.」）。
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError
-    vector = [parse_finite_number(item, ImageEmbedderError) for item in value]
-    if not any(vector):
-        raise ImageEmbedderError
-    return vector
+    return parse_nonzero_vector(value, ImageEmbedderError)
 
 
 def _parse_model_name(value: Any) -> str:
