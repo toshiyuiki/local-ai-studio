@@ -1,6 +1,6 @@
 // クリップボードへの写し（18_screen_model3d.md の「4.」「8.」。3D モデルの LLM 用の説明とエラーのメッセージのコピーで共通）
 
-/** クリップボードに写せなかったときのエラー（API のエラーと見分けるため） */
+/** クリップボードに写せなかったときのエラー（呼び出し側は、手でコピーするダイアログを出す。18 の「8.」） */
 export class ClipboardError extends Error {
   constructor(cause?: unknown) {
     super('クリップボードに写せませんでした', { cause });
@@ -56,15 +56,16 @@ function copyWithExecCommand(text: string): boolean {
  */
 export async function copyText(text: string): Promise<void> {
   const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+  // writeText の失敗（execCommand でも写せなかったときに、ClipboardError の cause にする）
+  let writeTextError: unknown;
   if (clipboard) {
     try {
       await clipboard.writeText(text);
       return;
     } catch (error) {
-      if (copyWithExecCommand(text)) return;
-      throw new ClipboardError(error);
+      writeTextError = error;
     }
   }
   if (copyWithExecCommand(text)) return;
-  throw new ClipboardError();
+  throw new ClipboardError(writeTextError);
 }

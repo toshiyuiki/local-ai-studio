@@ -116,6 +116,14 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+/** プロジェクト 1 の画面を開き、一覧と、画面を開いたときに取る LLM 用の説明を読み込むまで待つ */
+async function renderGuideReady() {
+  const rendered = renderPresenter('/projects/1/model3d');
+  await waitFor(() => expect(rendered.result.current.viewProps.list.status).toBeNull());
+  await waitFor(() => expect(form(rendered.result).copyingGuide).toBe(false));
+  return rendered;
+}
+
 /** プロジェクト 1 で台本を入れて「作る」を押し、送っている途中にする */
 async function startCreate(result: Result) {
   await waitFor(() => expect(result.current.viewProps.list.status).toBeNull());
@@ -245,9 +253,7 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
     vi.mocked(fetchModel3dGuide)
       .mockRejectedValueOnce(new ApiError(503, 'x'))
       .mockReturnValueOnce(guide.promise);
-    const { result } = renderPresenter('/projects/1/model3d');
-    await waitFor(() => expect(result.current.viewProps.list.status).toBeNull());
-    await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+    const { result } = await renderGuideReady();
     act(() => form(result).onCopyGuide());
     await waitFor(() => expect(form(result).copyingGuide).toBe(true));
 
@@ -264,9 +270,7 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
   it('写している途中に切り替えたら、写し終わっても移った先にお知らせ・ダイアログを出さない', async () => {
     const copy = deferred<void>();
     vi.mocked(copyText).mockReturnValue(copy.promise);
-    const { result } = renderPresenter('/projects/1/model3d');
-    await waitFor(() => expect(result.current.viewProps.list.status).toBeNull());
-    await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+    const { result } = await renderGuideReady();
     act(() => form(result).onCopyGuide());
     expect(copyText).toHaveBeenCalledWith('# Forma');
 

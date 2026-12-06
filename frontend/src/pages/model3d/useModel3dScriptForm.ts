@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { copyText } from '../../services/clipboard/clipboard';
 import { isForbiddenError } from '../../services/errors/loadErrors';
@@ -54,6 +54,18 @@ const INITIAL_FORM_STATE: FormState = {
   manualCopyText: null,
 };
 
+/**
+ * LLM 用の説明の問い合わせの設定（画面を開いたときに取るのと、押したときに取り直すので共通）。
+ * forma-runner の起動中は変わらないため、一度取ったら取り直さない
+ */
+function guideQueryOptions(projectId: number) {
+  return queryOptions({
+    queryKey: model3dQueryKeys.guide(projectId),
+    queryFn: () => fetchModel3dGuide(projectId),
+    staleTime: Infinity,
+  });
+}
+
 /** 「作る」の変数（送ったときのプロジェクトの ID と本文） */
 type CreateVariables = { projectId: number; request: Model3dItemCreateRequest };
 
@@ -93,14 +105,8 @@ export function useModel3dScriptForm({
     projectIdRef.current = projectId;
   }, [projectId]);
 
-  // LLM 用の説明は、画面を開いたときに取っておく（押したときに待たずに写すため。Safari は押した操作の直後でないと写させない）。
-  // forma-runner の起動中は変わらないため、一度取ったら取り直さない
-  const guideQuery = useQuery({
-    queryKey: model3dQueryKeys.guide(projectId),
-    queryFn: () => fetchModel3dGuide(projectId),
-    enabled,
-    staleTime: Infinity,
-  });
+  // LLM 用の説明は、画面を開いたときに取っておく（押したときに待たずに写すため。Safari は押した操作の直後でないと写させない）
+  const guideQuery = useQuery({ ...guideQueryOptions(projectId), enabled });
 
   // 送信の API は、送ったときのプロジェクトの ID を変数に入れて送る。
   // useMutation に渡した設定は、送っている途中でも描き直しのたびに新しいものに置き換わるため、ここにはキャッシュの更新
@@ -118,13 +124,9 @@ export function useModel3dScriptForm({
   });
 
   const guideMutation = useMutation({
-    // 前もって取れなかった説明を、押したときに取り直す（取れたら上の問い合わせにも入る）
-    mutationFn: (sentProjectId: number) =>
-      queryClient.fetchQuery({
-        queryKey: model3dQueryKeys.guide(sentProjectId),
-        queryFn: () => fetchModel3dGuide(sentProjectId),
-        staleTime: Infinity,
-      }),
+    // 前もって取れなかった説明を、押したときに取り直す（取れたら上の問い合わせにも入る）。
+    // fetchQuery は TanStack Query 5.107 で非推奨（18_screen_model3d.md の「8.」の実装の注。次の大きな版で置き換える）
+    mutationFn: (sentProjectId: number) => queryClient.fetchQuery(guideQueryOptions(sentProjectId)),
     onError: (error, sentProjectId) => {
       if (isForbiddenError(error)) refreshProjectOf(queryClient, sentProjectId);
     },
