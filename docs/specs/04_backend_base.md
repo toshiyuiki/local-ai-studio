@@ -651,7 +651,7 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 | 値 | 保存する列 | 受け取る範囲 |
 |---|---|---|
-| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値（例：`1e-50`）は、pgvector が 0 にするので受け取る。ただし image-embedder の「すべて 0 の特徴は拒む」（`25_api_image_search.md`）は、float32 に丸めた値（`round_to_float32`）で判定する（`1e-50` だけの特徴は DB では 0 になり、コサイン距離が NaN になるため） |
+| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値（例：`1e-50`）は、pgvector が 0 にするので受け取る。ただし「すべて 0 の値は拒む」（image-embedder の特徴は `25_api_image_search.md`、Ollama の埋め込みは下の「Ollama のすべて 0 の埋め込み」）は、float32 に丸めた値（`round_to_float32`）で判定する（`1e-50` だけの値は DB では 0 になり、コサイン距離が NaN になるため） |
 | forma-runner の `vertex_count`・`face_count`・`components`・`elapsed_ms`、image-embedder の `width`・`height` | `integer` | 2^31 - 1 以下（Ollama のトークン数と同じ）。`http_service.py` の `is_non_negative_int`・`is_positive_int` で確かめる（使う所はすべて `integer` の列に入れるため、関数の中で上限を見る） |
 | voice の `duration_sec` | `voice_generations.audio_seconds`（`numeric(5,1)`。小数第 1 位に丸めて入れる） | 9999.9 以下 |
 
