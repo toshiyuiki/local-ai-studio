@@ -30,11 +30,15 @@ function copyWithExecCommand(text: string): boolean {
     height: '1px',
     opacity: '0',
     pointerEvents: 'none',
+    // iOS は 16px より小さい入力欄にフォーカスを移すと画面を拡大するため
+    fontSize: '16px',
   });
   document.body.appendChild(textarea);
-  textarea.focus({ preventScroll: true });
-  textarea.select();
   try {
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    // iOS は読むだけの入力欄に select() だけでは文を選ばないため、範囲でも選ぶ
+    textarea.setSelectionRange(0, text.length);
     return document.execCommand('copy');
   } catch {
     return false;

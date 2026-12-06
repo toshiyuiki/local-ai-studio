@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import type { ProjectFeatureViewProps } from '../../components/ProjectFeatureView';
@@ -179,6 +179,11 @@ export function useModel3dPresenter(): Model3dPresenter {
     setScopeProjectId(projectId);
     setFormState(INITIAL_FORM_STATE);
   }
+  // 今のプロジェクト（写し終わったときに、押したときと同じプロジェクトかを確かめるため）
+  const projectIdRef = useRef(projectId);
+  useEffect(() => {
+    projectIdRef.current = projectId;
+  }, [projectId]);
   // 別の 3D モデルを開いたら、名前の変更・確認のダイアログ・エラーを捨てる
   const detailScope = `${projectId}/${params.itemId ?? ''}`;
   const [scopeDetail, setScopeDetail] = useState(detailScope);
@@ -326,12 +331,18 @@ export function useModel3dPresenter(): Model3dPresenter {
    * Safari のため、押した処理の中で（ほかの await の前に）呼ぶ
    */
   async function copyToClipboard(text: string, copiedMessage: string) {
+    const sentProjectId = projectId;
+    let copied = true;
     try {
       await copyText(text);
-      patchForm({ notice: { kind: 'info', text: copiedMessage } });
     } catch {
-      patchForm({ manualCopyText: text });
+      copied = false;
     }
+    // 写している間にほかのプロジェクトへ移ったら、移った先にお知らせ・ダイアログを出さない
+    if (projectIdRef.current !== sentProjectId) return;
+    patchForm(
+      copied ? { notice: { kind: 'info', text: copiedMessage } } : { manualCopyText: text },
+    );
   }
 
   function copyGuide() {

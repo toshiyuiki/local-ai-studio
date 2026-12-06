@@ -350,6 +350,36 @@ describe('useModel3dPresenter', () => {
       expect(copyText).not.toHaveBeenCalled();
     });
 
+    it('押して取り直している間は押せず、もう一度押しても取り直さない', async () => {
+      vi.mocked(fetchModel3dGuide)
+        .mockRejectedValueOnce(new ApiError(503, 'x'))
+        .mockReturnValueOnce(new Promise(() => {}));
+      const { result } = await renderLoaded();
+      await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+
+      act(() => form(result).onCopyGuide());
+      await waitFor(() => expect(form(result).copyingGuide).toBe(true));
+      act(() => form(result).onCopyGuide());
+
+      expect(fetchModel3dGuide).toHaveBeenCalledTimes(2);
+      expect(copyText).not.toHaveBeenCalled();
+    });
+
+    it('押して取り直したときに 403 なら、プロジェクトの情報を取り直す', async () => {
+      vi.mocked(fetchModel3dGuide)
+        .mockRejectedValueOnce(new ApiError(503, 'x'))
+        .mockRejectedValueOnce(new ApiError(403, 'x'));
+      const { result, invalidate } = await renderLoaded();
+      await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+      expect(invalidatedKeys(invalidate)).not.toContainEqual(projectQueryKeys.detail(1));
+
+      act(() => form(result).onCopyGuide());
+
+      await waitFor(() =>
+        expect(invalidatedKeys(invalidate)).toContainEqual(projectQueryKeys.detail(1)),
+      );
+    });
+
     it('前もって取るときに 403 なら、プロジェクトの情報を取り直す', async () => {
       vi.mocked(fetchModel3dGuide).mockRejectedValue(new ApiError(403, 'x'));
       const { invalidate } = await renderLoaded();
