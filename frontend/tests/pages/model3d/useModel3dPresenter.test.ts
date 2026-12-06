@@ -92,6 +92,13 @@ async function renderLoaded(path?: string) {
   return rendered;
 }
 
+/** 一覧と、画面を開いたときに取る LLM 用の説明を読み込むまで待つ（取れたか・取れなかったかは問わない） */
+async function renderGuideReady() {
+  const rendered = await renderLoaded();
+  await waitFor(() => expect(form(rendered.result).copyingGuide).toBe(false));
+  return rendered;
+}
+
 /** 詳細を読み込むまで待つ */
 async function renderDetail(path = '/projects/1/model3d/12') {
   const rendered = await renderLoaded(path);
@@ -114,6 +121,7 @@ describe('useModel3dPresenter', () => {
     vi.mocked(fetchModel3dItems).mockResolvedValue([]);
     vi.mocked(fetchModel3dItem).mockResolvedValue(model3dItem());
     vi.mocked(copyText).mockResolvedValue(undefined);
+    vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma の説明');
     withProject();
   });
 
@@ -220,7 +228,7 @@ describe('useModel3dPresenter', () => {
       );
     });
 
-    it('エラーのコピーに失敗したら、お知らせでエラーを出す', async () => {
+    it('エラーのメッセージを写せなかったら、手でコピーするダイアログを出す。閉じたら消す', async () => {
       vi.mocked(createModel3dItem).mockRejectedValue(
         new ApiError(400, 'x', { detail: '台本にエラーがあります' }),
       );
@@ -232,12 +240,12 @@ describe('useModel3dPresenter', () => {
 
       act(() => form(result).onCopyScriptError());
 
-      await waitFor(() =>
-        expect(form(result).notice).toEqual({
-          kind: 'error',
-          text: 'クリップボードに写せませんでした',
-        }),
-      );
+      await waitFor(() => expect(form(result).manualCopyText).toBe('台本にエラーがあります'));
+      expect(form(result).notice).toBeNull();
+
+      act(() => form(result).onManualCopyClose());
+      expect(form(result).manualCopyText).toBeNull();
+      expect(form(result).notice).toBeNull();
     });
 
     it('次に「作る」を押したら、前のエラーを消す', async () => {
@@ -286,26 +294,59 @@ describe('useModel3dPresenter', () => {
       expect(form(result).scriptError).toBeNull();
     });
 
-    it('LLM 用の説明を取ってクリップボードに写し、お知らせを出す', async () => {
-      vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma の説明');
+    it('画面を開いたときに LLM 用の説明を取っておき、押したら待たずにクリップボードに写して、お知らせを出す', async () => {
+      const { result } = await renderGuideReady();
+      expect(fetchModel3dGuide).toHaveBeenCalledWith(1);
+
+      act(() => form(result).onCopyGuide());
+
+      // 押した処理の中で写す（Safari は押した操作の直後でないと写させない）
+      expect(copyText).toHaveBeenCalledWith('# Forma の説明');
+      await waitFor(() =>
+        expect(form(result).notice).toEqual({ kind: 'info', text: 'LLM 用の説明をコピーしました' }),
+      );
+      // 取り直さない
+      expect(fetchModel3dGuide).toHaveBeenCalledTimes(1);
+    });
+
+    it('LLM 用の説明を取っている間は、押せない', async () => {
+      vi.mocked(fetchModel3dGuide).mockReturnValue(new Promise(() => {}));
       const { result } = await renderLoaded();
+
+      expect(form(result).copyingGuide).toBe(true);
+      act(() => form(result).onCopyGuide());
+      expect(copyText).not.toHaveBeenCalled();
+    });
+
+    it('3D モデルが無効なプロジェクトでは、LLM 用の説明を取らない', () => {
+      withProject({ features: { ...PROJECT.features, model3d: false } });
+      renderPresenter();
+
+      expect(fetchModel3dGuide).not.toHaveBeenCalled();
+    });
+
+    it('前もって取れなかったときは、押すまでエラーを出さず、押したら取り直して写す', async () => {
+      vi.mocked(fetchModel3dGuide).mockRejectedValueOnce(new ApiError(503, 'x'));
+      const { result } = await renderGuideReady();
+      expect(form(result).notice).toBeNull();
 
       act(() => form(result).onCopyGuide());
 
       await waitFor(() =>
         expect(form(result).notice).toEqual({ kind: 'info', text: 'LLM 用の説明をコピーしました' }),
       );
-      expect(fetchModel3dGuide).toHaveBeenCalledWith(1);
+      expect(fetchModel3dGuide).toHaveBeenCalledTimes(2);
       expect(copyText).toHaveBeenCalledWith('# Forma の説明');
       expect(form(result).copyingGuide).toBe(false);
     });
 
     it.each([
       [new ApiError(503, 'x'), '3D モデルを作るサービスに接続できません'],
+      [new ApiError(500, 'x'), 'LLM 用の説明を取れませんでした（500）'],
       [new TypeError('failed'), 'LLM 用の説明を取れませんでした（サーバーに接続できませんでした）'],
-    ])('LLM 用の説明を取れないとき（%s）は、お知らせでエラーを出す', async (error, message) => {
+    ])('押して取り直しても取れないとき（%s）は、お知らせでエラーを出す', async (error, message) => {
       vi.mocked(fetchModel3dGuide).mockRejectedValue(error);
-      const { result } = await renderLoaded();
+      const { result } = await renderGuideReady();
 
       act(() => form(result).onCopyGuide());
 
@@ -313,9 +354,45 @@ describe('useModel3dPresenter', () => {
       expect(copyText).not.toHaveBeenCalled();
     });
 
+    it('押して取り直している間は押せず、もう一度押しても取り直さない', async () => {
+      vi.mocked(fetchModel3dGuide)
+        .mockRejectedValueOnce(new ApiError(503, 'x'))
+        .mockReturnValueOnce(new Promise(() => {}));
+      const { result } = await renderGuideReady();
+
+      act(() => form(result).onCopyGuide());
+      await waitFor(() => expect(form(result).copyingGuide).toBe(true));
+      act(() => form(result).onCopyGuide());
+
+      expect(fetchModel3dGuide).toHaveBeenCalledTimes(2);
+      expect(copyText).not.toHaveBeenCalled();
+    });
+
+    it('押して取り直したときに 403 なら、プロジェクトの情報を取り直す', async () => {
+      vi.mocked(fetchModel3dGuide)
+        .mockRejectedValueOnce(new ApiError(503, 'x'))
+        .mockRejectedValueOnce(new ApiError(403, 'x'));
+      const { result, invalidate } = await renderGuideReady();
+      expect(invalidatedKeys(invalidate)).not.toContainEqual(projectQueryKeys.detail(1));
+
+      act(() => form(result).onCopyGuide());
+
+      await waitFor(() =>
+        expect(invalidatedKeys(invalidate)).toContainEqual(projectQueryKeys.detail(1)),
+      );
+    });
+
+    it('前もって取るときに 403 なら、プロジェクトの情報を取り直す', async () => {
+      vi.mocked(fetchModel3dGuide).mockRejectedValue(new ApiError(403, 'x'));
+      const { invalidate } = await renderLoaded();
+
+      await waitFor(() =>
+        expect(invalidatedKeys(invalidate)).toContainEqual(projectQueryKeys.detail(1)),
+      );
+    });
+
     it('「作る」を押したら、確認の理由で送らなかったときもお知らせを消す', async () => {
-      vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma');
-      const { result } = await renderLoaded();
+      const { result } = await renderGuideReady();
       act(() => form(result).onCopyGuide());
       await waitFor(() => expect(form(result).notice).not.toBeNull());
 
@@ -325,19 +402,14 @@ describe('useModel3dPresenter', () => {
       expect(form(result).errors.script).toBe('台本を入力してください');
     });
 
-    it('LLM 用の説明をクリップボードに写せないときは、お知らせでエラーを出す', async () => {
-      vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma');
+    it('LLM 用の説明をクリップボードに写せないときは、手でコピーするダイアログを出す', async () => {
       vi.mocked(copyText).mockRejectedValue(new ClipboardError());
-      const { result } = await renderLoaded();
+      const { result } = await renderGuideReady();
 
       act(() => form(result).onCopyGuide());
 
-      await waitFor(() =>
-        expect(form(result).notice).toEqual({
-          kind: 'error',
-          text: 'クリップボードに写せませんでした',
-        }),
-      );
+      await waitFor(() => expect(form(result).manualCopyText).toBe('# Forma の説明'));
+      expect(form(result).notice).toBeNull();
     });
   });
 

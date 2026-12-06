@@ -85,6 +85,7 @@
 | 9. 3D モデル | Forma で台本から 3D モデルを作る（`26_api_model3d.md`） | 3D モデル機能 |
 | 10. 効果音 | ComfyUI と Stable Audio Open で、英語の説明から効果音を作る（`27_api_sound.md`） | 効果音の機能 |
 | 11. ボイス | Style-Bert-VITS2 で、文章から声を作る（新しいコンテナ `voice`。`28_api_voice.md`） | ボイスの機能 |
+| 12. 3D モデルの改善 | クリップボードへの写し（http・Safari）の見直し（`18_screen_model3d.md` の「8.」）、`useModel3dPresenter.ts` の分割、画面ごとの JS の分割（ビルドの大きさの警告） | 3D モデルの改善 |
 
 ## 7. スコープ外（当面やらないこと）
 

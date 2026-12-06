@@ -364,13 +364,11 @@ describe('useVoicePresenter', () => {
       vi.mocked(fetchVoices).mockRejectedValue(new TypeError('Failed to fetch'));
       const { result } = renderPresenter();
 
-      await waitFor(
-        () =>
-          expect(form(result).voiceSelect).toEqual({
-            kind: 'error',
-            message: '声の一覧を読み込めませんでした（サーバーに接続できませんでした）',
-          }),
-        { timeout: 3000 },
+      await waitFor(() =>
+        expect(form(result).voiceSelect).toEqual({
+          kind: 'error',
+          message: '声の一覧を読み込めませんでした（サーバーに接続できませんでした）',
+        }),
       );
     });
 

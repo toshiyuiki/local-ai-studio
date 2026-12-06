@@ -7,4 +7,6 @@ export const model3dQueryKeys = {
   items: (projectId: number) => ['model3d', projectId, 'items'] as const,
   /** 3D モデルの情報（GET .../model3d-items/{item_id}） */
   item: (projectId: number, itemId: number) => ['model3d', projectId, 'item', itemId] as const,
+  /** LLM 用の説明（GET .../model3d-guide。18_screen_model3d.md の「8.」） */
+  guide: (projectId: number) => ['model3d', projectId, 'guide'] as const,
 };

@@ -40,6 +40,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 - 名前は `use` で始め、View に渡す値と関数を `viewProps` として返す。ほかに Page が使う値（移る先など）があれば、`viewProps` と並べて返す
 - Context（ログイン状態）、`services/` の関数、React Router のフック（`useNavigate`・`useLocation`）を使ってよい
 - 表示の文言や、どのメッセージを出すかは Presenter（または画面の Model）で決め、View には文字列で渡す
+- Presenter が長くなった（目安 400 行を超えた）画面は、区画ごとのフック（`use<画面><区画>.ts`。例：`useModel3dScriptForm.ts`）に分けてよい。区画のフックは、その区画の状態・問い合わせ・送信を持ち、その区画の View の props（`viewProps`）を返す。ほかの区画や画面の Presenter が使う値・関数（例：読み込みが 403 か、台本の区画の今の入力、台本の区画に写す関数）は `viewProps` と並べて返し、区画どうしは画面の Presenter を通して渡す（3D モデルの画面では、台本の区画 → 詳細の向きだけ）。画面の Presenter（`use<画面>Presenter.ts`）は、プロジェクト・画面のアドレスを読み、区画のフックを呼んで `viewProps` にまとめる。区画のフックは画面の Presenter からだけ呼び、テストは画面の Presenter を通して行う（分ける前のテストをそのまま使う。フェーズ12。`feature/12-model3d-presenter-split`）
 
 ### 状態や処理がない画面・部品
 
@@ -89,7 +90,7 @@ frontend/src/
 │   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
 │   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
 │   ├── clipboard/
-│   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
+│   │   └── clipboard.ts            # クリップボードへの写し（copyText。writeText、なければ execCommand。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen、18 の「8.」で見直し）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
 │   │   ├── types.ts                # 共通の会話・メッセージ・ストリーミングの行の型、会話の種類（chat・rag）
 │   │   ├── conversationKinds.ts    # 種類ごとの API・問い合わせのキー・画面のアドレス・根拠を出すか・一覧の名前の下の文言
@@ -185,6 +186,8 @@ frontend/src/
 │   │   ├── ImagePreviewDialog.tsx  # 元の画像を大きく表示するダイアログ（中身は呼び出し側、下に「閉じる」。画像ライブラリの管理画面・
 │   │   │                           #   画像ライブラリの画面・画像検索で共通。refactor/8-shared）
 │   │   ├── ImageThumbnailButton.tsx  # サムネイルのボタン（「○○を大きく表示」。クラスは呼び出し側が渡す。同じ 3 か所で共通。refactor/8-shared）
+│   │   ├── ManualCopyDialog.tsx    # クリップボードに写せなかったときに、手でコピーしてもらうダイアログ（文をすべて選んで出す。3D モデルの説明とエラーのコピー。
+│   │   │                           #   18 の「8.」。feature/12-model3d-clipboard）
 │   │   ├── SaveButton.tsx          # フォームの「保存する」（主ボタン、送信中は「保存中…」。管理画面の詳細の区画と会話の名前の変更で共通。refactor/8-shared）
 │   │   ├── OptionalMessage.tsx     # あるときだけ出すメッセージ（種類と文言。管理画面の区画とパスワードの変更で共通。refactor/8-shared）
 │   │   ├── useAutoResizeTextArea.ts  # 複数行の入力欄の高さを入力に合わせる（メッセージの入力欄。View の中で使う。17 の「11.」）
@@ -192,6 +195,8 @@ frontend/src/
 │   ├── Header.tsx                  # 表示だけ（View のみ）
 │   ├── Sidebar.tsx                 # 表示だけ（View のみ）。項目は呼び出し側が渡す。項目の前に区切りの線を入れられる（separatorBefore。
 │   │                               #   feature/8-layout で、メニューの下に部品を差し込む children を消した）
+│   ├── LazyPage.tsx                # 画面を開いたときに読み込む部品を作る lazyPage（読み込み中・読み込めないときの表示。App.tsx で使う。
+│   │                               #   05 の「4.」の「画面ごとの読み込み」。feature/12-route-code-split）
 │   ├── ProjectFeatureView.tsx      # 表示だけ（View のみ）。機能の画面の見出しと本文（チャット・RAG・画像生成・画像検索が無効なときの画面で使う。
 │   │                               #   refactor/3 で pages/project-feature/ から移した）
 │   ├── user-menu/                  # 処理を持つ部品は、画面と同じ形にする
@@ -265,8 +270,12 @@ frontend/src/
 │   │   ├── ImageLibrariesPage.tsx・useImageLibrariesPresenter.ts・ImageLibrariesView.tsx  # View はグリッドと元の画像のダイアログを含む
 │   │   └── imageLibrariesModel.ts        # この画面の Model（ライブラリの説明、件数・大きさの文言、エラーの文言）
 │   ├── model3d/                    # /projects/:projectId/model3d/:itemId?（18_screen_model3d.md。feature/9-model3d-screen）
-│   │   ├── Model3dPage.tsx・useModel3dPresenter.ts・Model3dView.tsx
-│   │   ├── Model3dScriptFormView.tsx     # 台本の区画（LLM 用の説明のコピー、お知らせ、台本のエラーとコピー）
+│   │   ├── Model3dPage.tsx・useModel3dPresenter.ts・Model3dView.tsx  # Presenter は区画のフックをまとめる（プロジェクト・アドレス・403 の取り直し・無効の表示）
+│   │   ├── useModel3dScriptForm.ts       # 台本の区画のフック（入力・作る・LLM 用の説明の取得とコピー・エラーのコピー・手でコピーするダイアログ）。フェーズ12 で分けた
+│   │   ├── useModel3dDetail.ts           # 詳細のフック（1 件の取得・名前の変更・台本を写す・削除・確認のダイアログ）。フェーズ12 で分けた
+│   │   ├── useModel3dList.ts             # 一覧のフック（一覧の取得・カード）。フェーズ12 で分けた
+│   │   ├── model3dPresenterShared.ts     # 区画のフックで共通の処理（区画のフックの引数の型、プロジェクト・一覧の取り直し、変わった 3D モデルのキャッシュへの反映、プロジェクトが変わったら送信を外す）。フェーズ12 で分けた
+│   │   ├── Model3dScriptFormView.tsx     # 台本の区画（LLM 用の説明のコピー、お知らせ、台本のエラーとコピー。手でコピーするダイアログを含む）
 │   │   ├── Model3dDetailView.tsx         # 詳細（3D 表示・プレビュー・名前の変更・数値・知らせ・ダウンロード・台本。確認のダイアログを含む）
 │   │   ├── Model3dListView.tsx           # 自分の 3D モデルの一覧（カード）
 │   │   └── model3dModel.ts               # この画面の Model（入力の確認、文字数・寸法・数値の表示、ダウンロードのファイル名、部品の数の知らせ、
@@ -391,7 +400,7 @@ frontend/src/
 
 | 対象のファイル | 禁止する import |
 |---|---|
-| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx`、`components/model3d-viewer/**`（3D 表示。`feature/9-model3d-screen` で追加。three.js を使う `model3dScene.ts` も含む。three は禁止の対象ではない） | `services/`・`contexts/`・`api/` |
+| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx`、`components/LazyPage.tsx`（画面ごとの読み込み。`feature/12-route-code-split` で追加）、`components/model3d-viewer/**`（3D 表示。`feature/9-model3d-screen` で追加。three.js を使う `model3dScene.ts` も含む。three は禁止の対象ではない） | `services/`・`contexts/`・`api/` |
 | `services/**` | `react`・`react-router`・`contexts/` |
 | `layouts/**` | `pages/`（`refactor/3` で追加） |
 
@@ -429,7 +438,7 @@ frontend/src/
 
 ### サーバーのデータ（TanStack Query）
 
-- `useQuery`・`useMutation` は Presenter の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
+- `useQuery`・`useMutation` は Presenter（区画のフックに分けた画面は、区画のフック。「2.」）の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
 - 問い合わせのキー（queryKey）は、機能ごとに `services/<機能>/queryKeys.ts` にまとめる（変更のあとに、一覧を取り直す指定で使うため）。React に依存しない値なので `services/` に置ける
 - ログイン状態（AuthContext）は、今の作りのまま（TanStack Query に移さない）
 
