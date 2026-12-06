@@ -520,4 +520,5 @@ frontend/src/
 ### テスト
 
 - 今の 2 つずつのテスト（Model・Presenter・View）を、まとめたファイルのテスト（`projectAssignments.test.ts`・`useProjectAssignmentPresenter.test.ts`・`ProjectAssignmentSectionView.test.tsx`）に移す。確かめる内容は減らさず、Presenter は 2 つの `kind` それぞれで今のテストを流す（API・問い合わせのキー・文言の取り違えを見つけるため）
+- 読み込めなかったときの文言（割り当て・一覧の 2 つ）を、kind ごとに確かめるテストを足す（移す前はなかった。レビューの指摘で追加）
 - `AppProjectImageLibraries.test.tsx` など、画面を通したテストはそのまま通る

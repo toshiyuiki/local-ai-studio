@@ -289,3 +289,48 @@ describe('useProjectAssignmentPresenter（imageLibraries）', () => {
     expect(fetchProjectImageLibraries).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useProjectAssignmentPresenter（読み込めないとき）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(fetchKnowledgeBases).mockResolvedValue([KNOWLEDGE_BASE]);
+    vi.mocked(fetchProjectKnowledgeBases).mockResolvedValue([]);
+    vi.mocked(fetchImageLibraries).mockResolvedValue([IMAGE_LIBRARY]);
+    vi.mocked(fetchProjectImageLibraries).mockResolvedValue([]);
+  });
+
+  // kind ごとに、読み込めなかったときの文言を取り違えていないかを確かめる
+  it.each([
+    {
+      kind: 'knowledgeBases' as const,
+      fail: () => vi.mocked(fetchProjectKnowledgeBases).mockRejectedValue(new ApiError(500, 'x')),
+      message: '利用できるナレッジを読み込めませんでした（500）',
+    },
+    {
+      kind: 'knowledgeBases' as const,
+      fail: () => vi.mocked(fetchKnowledgeBases).mockRejectedValue(new ApiError(500, 'x')),
+      message: 'ナレッジの一覧を読み込めませんでした（500）',
+    },
+    {
+      kind: 'imageLibraries' as const,
+      fail: () => vi.mocked(fetchProjectImageLibraries).mockRejectedValue(new ApiError(500, 'x')),
+      message: '利用できる画像ライブラリを読み込めませんでした（500）',
+    },
+    {
+      kind: 'imageLibraries' as const,
+      fail: () => vi.mocked(fetchImageLibraries).mockRejectedValue(new ApiError(500, 'x')),
+      message: '画像ライブラリの一覧を読み込めませんでした（500）',
+    },
+  ])('$kind：$message と表示する', async ({ kind, fail, message }) => {
+    fail();
+
+    const { result } = renderHook(
+      () => useProjectAssignmentPresenter({ kind, projectId: 1, featureEnabled: true }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() =>
+      expect(result.current.viewProps.status).toEqual({ kind: 'error', message }),
+    );
+  });
+});
