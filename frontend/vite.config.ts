@@ -20,6 +20,11 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    // 警告の上限（既定は 500kB）。three.js（3D 表示の本体。約 640kB）は 3D モデルの画面を開いたときだけ読み込むが、
+    // three.js そのものの大きさで、これ以上は小さくできないため上げる（05_frontend_base.md の「4.」の「画面ごとの読み込み」）
+    chunkSizeWarningLimit: 700,
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],

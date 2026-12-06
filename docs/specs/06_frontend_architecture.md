@@ -195,6 +195,8 @@ frontend/src/
 │   ├── Header.tsx                  # 表示だけ（View のみ）
 │   ├── Sidebar.tsx                 # 表示だけ（View のみ）。項目は呼び出し側が渡す。項目の前に区切りの線を入れられる（separatorBefore。
 │   │                               #   feature/8-layout で、メニューの下に部品を差し込む children を消した）
+│   ├── LazyPage.tsx                # 画面を開いたときに読み込む部品を作る lazyPage（読み込み中・読み込めないときの表示。App.tsx で使う。
+│   │                               #   05 の「4.」の「画面ごとの読み込み」。feature/12-route-code-split）
 │   ├── ProjectFeatureView.tsx      # 表示だけ（View のみ）。機能の画面の見出しと本文（チャット・RAG・画像生成・画像検索が無効なときの画面で使う。
 │   │                               #   refactor/3 で pages/project-feature/ から移した）
 │   ├── user-menu/                  # 処理を持つ部品は、画面と同じ形にする

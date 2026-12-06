@@ -358,6 +358,11 @@ pre code {
   text-align: center;
 }
 
+/* 画面のファイルを読み込んでいる間・読み込めないときの表示（レイアウトの中。components/LazyPage.tsx） */
+.page-status {
+  padding: var(--space-lg) 0;
+}
+
 /* フォームの共通部品 */
 .form-field {
   display: flex;
