@@ -9,17 +9,14 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel
 
 from app.models.chat import CONVERSATION_TITLE_MAX_LENGTH
-from app.schemas.validators import reject_nul
+from app.schemas.validators import blank_rejector, reject_nul
 
 # 送るメッセージの最大の長さ
 CHAT_MESSAGE_MAX_LENGTH = 10000
 
 
-def _reject_blank(value: str) -> str:
-    """空白だけの文字列を拒む（422）。"""
-    if not value.strip():
-        raise ValueError("空白だけのメッセージは送れません")
-    return value
+# 空白だけのメッセージを拒む（422）
+_reject_blank = blank_rejector("空白だけのメッセージは送れません")
 
 
 ConversationTitle = Annotated[

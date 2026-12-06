@@ -51,11 +51,18 @@ describe('admin/auditLogFormat', () => {
     expect(auditTargetLabel({ target_type: 'sound_generation', target_id: 7 })).toBe('効果音 #7');
   });
 
+  it('フェーズ11の操作（ボイス）の日本語と、対象を「ボイス #3」の形にする', () => {
+    expect(auditActionLabel('voice.generation.create')).toBe('ボイスの生成の作成');
+    expect(auditActionLabel('voice.generation.cancel')).toBe('ボイスの生成の取り消し');
+    expect(auditActionLabel('voice.generation.delete')).toBe('ボイスの生成の削除');
+    expect(auditTargetLabel({ target_type: 'voice_generation', target_id: 3 })).toBe('ボイス #3');
+  });
+
   it('一覧にない action は、そのまま出す', () => {
     expect(auditActionLabel('admin.something.new')).toBe('admin.something.new');
   });
 
-  it('操作の種類の選択肢は、すべて・ログイン・管理・チャット・RAG・画像生成・画像検索・3D モデル・効果音（前方一致の値）', () => {
+  it('操作の種類の選択肢は、すべて・ログイン・管理・チャット・RAG・画像生成・画像検索・3D モデル・効果音・ボイス（前方一致の値）', () => {
     expect(AUDIT_ACTION_CATEGORIES).toEqual([
       { value: '', label: 'すべて' },
       { value: 'auth.', label: 'ログイン' },
@@ -66,6 +73,7 @@ describe('admin/auditLogFormat', () => {
       { value: 'image_search.', label: '画像検索' },
       { value: 'model3d.', label: '3D モデル' },
       { value: 'sound.', label: '効果音' },
+      { value: 'voice.', label: 'ボイス' },
     ]);
   });
 

@@ -88,6 +88,7 @@ describe('useProjectLayoutPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     };
     vi.mocked(fetchProject).mockResolvedValue(chatEnabled);
@@ -123,6 +124,7 @@ describe('useProjectLayoutPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
     const disabled = renderPresenter('/projects/2/rag');
@@ -151,9 +153,10 @@ describe('useProjectLayoutPresenter', () => {
       image_search: true,
       model3d: true,
       sound: true,
+      voice: true,
     };
 
-    it('画像検索が有効なときだけ、画像検索のすぐあとに「画像ライブラリ」を出す（3D モデルはその後ろ、効果音はさらにその後ろ）', async () => {
+    it('画像検索が有効なときだけ、画像検索のすぐあとに「画像ライブラリ」を出す（3D モデルはその後ろ、効果音・ボイスはさらにその後ろ）', async () => {
       vi.mocked(fetchProject).mockResolvedValue({
         ...projectResponse(PROJECT_B),
         features: ALL_FEATURES,
@@ -170,6 +173,7 @@ describe('useProjectLayoutPresenter', () => {
         { to: '/projects/2/image-libraries', label: '画像ライブラリ', icon: 'photo_library' },
         { to: '/projects/2/model3d', label: '3D モデル', icon: 'view_in_ar' },
         { to: '/projects/2/sound', label: '効果音', icon: 'graphic_eq' },
+        { to: '/projects/2/voice', label: 'ボイス', icon: 'record_voice_over' },
       ]);
     });
 
@@ -198,6 +202,7 @@ describe('useProjectLayoutPresenter', () => {
           image_search: false,
           model3d: false,
           sound: false,
+          voice: false,
         },
       });
 

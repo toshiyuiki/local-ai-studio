@@ -14,6 +14,7 @@ from app.models.project import Project, ProjectMember
 from app.models.session import UserSession
 from app.models.sound import SoundGeneration
 from app.models.user import User
+from app.models.voice import VoiceGeneration
 
 __all__ = [
     "AuditLog",
@@ -38,4 +39,5 @@ __all__ = [
     "SoundGeneration",
     "User",
     "UserSession",
+    "VoiceGeneration",
 ]

@@ -40,6 +40,7 @@ const PROJECT: ProjectResponse = {
     image_search: false,
     model3d: false,
     sound: true,
+    voice: false,
   },
   llm_models: [],
   knowledge_bases: [],

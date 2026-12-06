@@ -38,6 +38,7 @@ describe('useProjectCreateDialogPresenter', () => {
       false,
       false,
       false,
+      false,
     ]);
   });
 
@@ -74,6 +75,7 @@ describe('useProjectCreateDialogPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
     expect(auth.refreshMe).toHaveBeenCalled();

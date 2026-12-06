@@ -178,7 +178,7 @@
 |---|---|
 | ロゴ | `comic_bubble`（線） |
 | ヘッダー：ユーザーメニューのテーマ（OS に合わせる・暗い・明るい）と選んでいる印 | `brightness_auto`・`dark_mode`・`light_mode`、`check`（`feature/8-light-theme`。`17_screen_layout.md` の「5.」） |
-| 左のメニュー：チャット・画像生成・RAG・画像検索・画像ライブラリ・3D モデル・効果音・管理画面 | `chat`・`brush`・`menu_book`・`image_search`・`photo_library`・`view_in_ar`・`graphic_eq`・`admin_panel_settings`（`view_in_ar` はフェーズ9。`18_screen_model3d.md` の「2.」。`graphic_eq` はフェーズ10。`19_screen_sound.md` の「2.」） |
+| 左のメニュー：チャット・画像生成・RAG・画像検索・画像ライブラリ・3D モデル・効果音・ボイス・管理画面 | `chat`・`brush`・`menu_book`・`image_search`・`photo_library`・`view_in_ar`・`graphic_eq`・`record_voice_over`・`admin_panel_settings`（`view_in_ar` はフェーズ9。`18_screen_model3d.md` の「2.」。`graphic_eq` はフェーズ10。`19_screen_sound.md` の「2.」。`record_voice_over` はフェーズ11。`1A_screen_voice.md` の「2.」） |
 | ヘッダー：プロジェクトの切り替え | `folder_open`、開く印 `keyboard_arrow_down`（開いている間は `keyboard_arrow_up`） |
 | ヘッダー：ユーザーメニュー | 頭文字の丸いアイコン（アクセントのグラデーション）、`keyboard_arrow_down`・`keyboard_arrow_up` |
 | 新しい会話・追加するボタン | `add`（「ユーザーを追加」など管理画面の追加のボタン、「LoRA を追加」も） |
@@ -193,6 +193,7 @@
 | 管理のメニュー：システムの状態・ユーザー・プロジェクト・LLM・画像生成モデル・ナレッジ・画像ライブラリ・利用状況・操作ログ | `monitor_heart`・`group`・`folder`・`smart_toy`・`palette`・`menu_book`・`photo_library`・`bar_chart`・`history`（`feature/8-design-icons` で決めた） |
 | 3D モデルの画面：コピー（LLM 用の説明・台本のエラー）・ダウンロード（GLB・STL）・3D 表示の「向きを戻す」・警告（台本のエラー、部品の数の知らせ、一覧のカードの印） | `content_copy`・`download`・`restart_alt`・`warning`（`feature/9-model3d-screen`。名前を変える・削除は上の `edit`・`delete`） |
 | 効果音の画面：ダウンロード（FLAC）・日本語の注意 | `download`・`warning`（`feature/10-sound-screen`。削除は上の `delete`） |
+| ボイスの画面：ダウンロード（FLAC） | `download`（`feature/11-voice-screen`。削除は上の `delete`、声の一覧の再読み込みは上の `refresh`） |
 
 - チャットのメッセージには、ユーザー・AI のアイコンを付けない（今の表示のまま。2026-11-28 にユーザーと決定）
 - 削除・アーカイブ・メンバーを外す・ユーザーを無効にするボタンと、その確認のダイアログの実行するボタンは `Button` の `danger`（確認のダイアログは `ConfirmDialog` の `danger`）。ダイアログのキャンセル（画像・文書の追加のダイアログの「閉じる」を含む）は `ghost`（`feature/8-design-icons`）。元の画像を大きく出すダイアログ（画像ライブラリの管理画面・一般ユーザーの画像ライブラリ・画像検索の結果）の「閉じる」も `ghost`（`feature/8-design-adjust`）

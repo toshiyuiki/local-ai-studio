@@ -58,7 +58,7 @@ backend/
 │   ├── env.py            # 接続先は設定値（DATABASE_URL）から読む
 │   ├── script.py.mako
 │   └── versions/         # マイグレーション（users・sessions、projects・project_members、project_llm_models、conversations・messages、knowledge_bases・documents、RAG の会話・message_sources、project_image_models・project_loras、image_generations・generated_images、audit_logs、messages のトークン数、
-│                         #   projects の sound_enabled・sound_generations、sound_generations の seconds の小数化）
+│                         #   projects の sound_enabled・sound_generations、sound_generations の seconds の小数化、projects の voice_enabled・voice_generations）
 ├── app/
 │   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI の HTTP クライアント）、Content-Type の確認
 │   ├── core/
@@ -70,8 +70,8 @@ backend/
 │   │   └── commit.py     # commit_or_raise（一意制約の違反を、指定した例外にしてコミットする）、
 │   │                     #   flush_or_raise（同じ扱いでフラッシュする。作った行の ID を操作ログに入れてからコミットするとき）
 │   ├── models/           # テーブルの定義（user.py、session.py、project.py（機能の名前 Feature・FEATURES もここ）、llm.py、chat.py、knowledge.py、image.py、audit.py、
-│   │                     #   sound.py（効果音の生成。「15.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
-│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、sound.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
+│   │                     #   sound.py（効果音の生成。「15.」）、voice.py（ボイスの生成。「16.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
+│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
 │   │                     #   query.py（一覧の問い合わせの期間・ID の確認。操作ログと利用量で共通））
 │   ├── services/         # 業務の処理（auth.py、initial_admin.py、projects.py、admin_users.py、admin_projects.py、
 │   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。「10.」）、
@@ -81,16 +81,20 @@ backend/
 │   │                     #   comfyui.py（ComfyUI の呼び出し。「12.」）、image_models.py（画像生成モデル・LoRA の許可）、
 │   │                     #   image_generations.py（画像の生成・画像の取得）、image_worker.py（生成の作業者。「12.」）、
 │   │                     #   image_workflow.py（ComfyUI のワークフローの組み立て）、
-│   │                     #   comfyui_jobs.py（画像生成と効果音の作業者で共通の流れ。取り出し・ComfyUI に送って待つ・取り消し・失敗の保存。「15.」）、
-│   │                     #   generations.py（画像生成と効果音の生成で共通の、1人 3 件の上限と例外）、
+│   │                     #   generation_jobs.py（画像生成・効果音・ボイスの作業者で共通の、ComfyUI に依存しない処理。
+│   │                     #   取り出し・完了と失敗の保存・中断・ループ。「15.」「16.」。refactor/11 で comfyui_jobs.py から分けた）、
+│   │                     #   comfyui_jobs.py（画像生成と効果音の作業者で共通の、ComfyUI に送って待つ・取り消し・後片付けの流れ。「15.」）、
+│   │                     #   generations.py（画像生成・効果音・ボイスの生成で共通の、1人 3 件の上限と例外）、
 │   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
 │   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
+│   │                     #   voice_client.py（voice の呼び出し。「16.」）、voice_generations.py（ボイスの生成・音の取得）、
+│   │                     #   voice_worker.py（ボイスの作業者）、
 │   │                     #   audit.py（操作ログの記録）、usage.py（利用量の集計）。24_api_usage_audit.md の「7.」）
 │   └── api/
 │       ├── router.py     # /api 配下のルーターをまとめる
-│       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client、
+│       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client・get_voice_client、
 │       │                 #   管理者のルーターを作る admin_router
-│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、効果音）
+│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、効果音、ボイス）
 │       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（503 への変換。「10.」）
 │       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（503 への変換。「12.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
 │       ├── conversation_stream.py  # メッセージの送信の応答（NDJSON のストリーミング、応答の保存、作成中の会話の登録）。
@@ -106,6 +110,7 @@ backend/
 │           ├── rag_conversations.py  # /api/projects/{id}/rag/conversations...
 │           ├── image_generations.py  # /api/projects/{id}/image-generations...・/api/projects/{id}/generated-images/{image_id}
 │           ├── sound.py           # /api/projects/{id}/sound-generations...（効果音。27_api_sound.md）
+│           ├── voice.py           # /api/projects/{id}/voices・/api/projects/{id}/voice-generations...（ボイス。28_api_voice.md）
 │           ├── admin_users.py     # /api/admin/users...
 │           ├── admin_projects.py  # /api/admin/projects...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジを含む）
 │           ├── admin_llm_models.py  # /api/admin/llm-models
@@ -115,10 +120,11 @@ backend/
 │           └── admin_usage.py     # /api/admin/usage（利用量。自分の利用量 /api/auth/me/usage は auth.py）
 └── tests/
     ├── conftest.py       # テスト用 DB の準備、TestClient、データを作るフィクスチャ・関数（会話を含む）、共通の定数・admin フィクスチャ、
-    │                     #   Ollama・ComfyUI を偽物に差し替える fake_ollama・fake_comfyui フィクスチャ、送信のテスト（チャット・RAG）で共通の
+    │                     #   Ollama・ComfyUI・voice を偽物に差し替える fake_ollama・fake_comfyui・fake_voice フィクスチャ、送信のテスト（チャット・RAG）で共通の
     │                     #   member・session_token フィクスチャと saved_messages・add_message
     ├── fake_ollama.py    # Ollama の偽物（21_api_llm_chat.md の「7.」）
     ├── fake_comfyui.py   # ComfyUI の偽物（23_api_image.md の「9.」）
+    ├── fake_voice.py     # voice の偽物（28_api_voice.md の「9.」）
     ├── test_health.py
     ├── test_auth.py・test_csrf.py・test_initial_admin.py・test_db_commit.py
     ├── test_projects.py・test_admin_users.py・test_admin_projects.py
@@ -126,6 +132,7 @@ backend/
     ├── test_chunking.py・test_admin_knowledge_bases.py・test_project_knowledge_bases.py・test_embedding_worker.py
     ├── test_admin_image_models.py・test_comfyui_client.py・test_image_generations.py・test_image_worker.py・test_image_workflow.py
     ├── test_sound_generations.py・test_sound_worker.py・test_sound_workflow.py
+    ├── test_voice_client.py・test_voice_generations.py・test_voice_worker.py
     ├── streaming.py      # ストリーミングの API を呼ぶテストの道具（AsgiCall・parse_lines。チャットと RAG で共通）
     ├── test_rag_conversations.py
     └── test_audit_logs.py・test_usage.py
@@ -512,7 +519,8 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 ### 作業者と共通の処理の置き場所
 
 - 効果音の作業者は `app/services/sound_worker.py`。画像生成の作業者（`image_worker.py`）とは別の asyncio のタスクとして、lifespan で始めて終了時に止める（「12.」と同じ）
-- 2 つの作業者で共通の流れ（queued の生成の取り出し、ComfyUI に送って待つ、取り消しへの対応、失敗・中断の保存）は `app/services/comfyui_jobs.py` に置く。作業者ごとに違う部分（テーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、失敗の文）は `GenerationKind` で渡す
+- 2 つの作業者で共通の流れ（queued の生成の取り出し、ComfyUI に送って待つ、取り消しへの対応、失敗・中断の保存）は `app/services/comfyui_jobs.py` に置く（`refactor/11` から、ComfyUI に依存しない部分は `generation_jobs.py`。下の補足）。作業者ごとに違う部分（テーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、失敗の文）は `GenerationKind` で渡す
+  - `refactor/11`：そのうち ComfyUI に依存しない部分（取り出し・完了と失敗の保存・中断の保存・ループと、中断・時間切れの失敗の文）は `app/services/generation_jobs.py` に分けた（ボイスの作業者も使うため）。`comfyui_jobs.py` には ComfyUI に送って待つ・取り消し・後片付けの流れが残る。ループ・中断の件数のログは `app.services.generation_jobs` のロガーから出る（文は前と同じ）
 - ワークフローの組み立ては `app/services/sound_workflow.py`（DB・ComfyUI に依存しない関数）
 - 画像生成と効果音の生成で共通の値は、どちらの機能でもない置き場所に置き、両方から import する（`refactor/10`）
   - テーブルの値（状態、`comfyui_prompt_id`・`error_message` の最大の長さ、シードの最大値）：`app/models/generation.py`
@@ -524,3 +532,54 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 - comfyui に `./data/comfyui/models/text_encoders:/app/ComfyUI/models/text_encoders` のマウントを足す。comfyui のイメージ（ComfyUI v0.45.2）は変えない
 - `scripts/setup-models.ps1` に、効果音のモデル（`Comfy-Org/stable-audio-open-1.0` の `stable-audio-open-1.0.safetensors`）と T5（`google-t5/t5-base` の `model.safetensors` を `t5-base.safetensors` として）を足す。すでにファイルがあれば取らない（今のモデルと同じ）
 - バックアップ（`07_backup.md`）：`-IncludeModels` は `data/comfyui/models` をまるごと写すため、スクリプトは変えない（`text_encoders/` も入る）。モデルを含むバックアップは約 4.3GB から約 10GB になる。`07_backup.md` と `docs/operations.md` の大きさの記述も直す
+
+## 16. フェーズ11（ボイス）での追加
+
+> ステータス：たたき台（2026-12-05）
+
+API の仕様は `28_api_voice.md`、テーブルは `38_data_voice.md`、コンテナとモデルは `01_architecture.md` を参照。
+
+### backend に追加するライブラリ
+
+なし。`voice` の呼び出しは httpx2 で行う。base64 は Python の標準ライブラリで戻す。
+
+### backend の設定値
+
+| 環境変数 | 内容 | 値の例 |
+|---|---|---|
+| `VOICE_BASE_URL` | `voice` の接続先 | `http://voice:8000`（既定） |
+| `VOICE_WORKER_ENABLED` | ボイスの作業者を動かすか。テストでは `false` | `true`（既定） |
+
+- docker-compose.yml の `backend` の `depends_on` に `voice`（`condition: service_started`）を加える。`voice` が動いていなくても、ボイス以外の画面は使えるようにする
+- 作業者は `app/services/voice_worker.py`。画像生成・効果音の作業者とは別の asyncio のタスクとして、lifespan で始めて終了時に止める
+- 置き場所は `28_api_voice.md` の「9.」
+- 実装で決めた点（`feature/11-voice-api`）：`app/services/comfyui_jobs.py` の取り出し・完了と失敗の保存（`claim_next`・`save_completed`・`save_error`）を、テーブルと値の作り方・保存の仕方を引数で受け取る、ComfyUI に依存しない関数にし、ボイスの作業者からも使う。画像生成・効果音の動きは変えない。`refactor/11` で、これらと `mark_interrupted`・`run_worker` を `app/services/generation_jobs.py` へ移した
+
+### `voice`（新しいコンテナ）
+
+backend とは別のプロジェクトとして、`voice/` に置く。image-embedder・forma-runner と同じ作りにする。
+
+| 項目 | 採用 | バージョン | 補足 |
+|---|---|---|---|
+| ベースイメージ | `python` | `3.11-slim-bookworm` | 試しで Style-Bert-VITS2 2.5.0 が動いた版（ほかのコンテナの 3.12 とは違う） |
+| パッケージ管理 | uv | 0.13.8 | backend と同じ。PyTorch は CPU 版の配布元（`https://download.pytorch.org/whl/cpu`）から入れる |
+| 声の生成 | style-bert-vits2 | 2.5.0 | AGPL-3.0。ライブラリ版（`TTSModel`）を使う |
+| 機械学習 | torch | 2.15.0（CPU 版） | ComfyUI・image-embedder と同じ |
+| 数値計算 | numpy | 1.26.4（`<2`） | 読みの辞書のライブラリ（pyopenjtalk-dict）が numpy 1 系向けのため（`28_api_voice.md` の「1.」の試しの結果） |
+| BERT の読み込み | transformers | 4.57.6（`<5`） | 5 系は BERT を float16 で読み込み、声のモデルと型が合わないため |
+| FLAC への変換 | soundfile | 0.14.0 | 試しで使った版 |
+| Web フレームワーク | FastAPI | 0.162.5 | backend と同じ |
+| サーバー | Uvicorn | 0.54.0 | backend と同じ。1 プロセスで動かす |
+| テスト・静的チェック | pytest・Ruff | 9.2.0・0.17.5 | backend と同じ。テストの TestClient に httpx2（2.16.0）も使う |
+
+- 上の表にない依存（pyopenjtalk-dict・pyworld など）は、style-bert-vits2 が求める版を `uv.lock` で固定する
+- setuptools は 79.0.1 に固定する（`feature/11-voice-runner` で追加）。読みの辞書のライブラリ（pyopenjtalk）が `pkg_resources` を import するが、新しい版（81 以降）にはそれがなく、イメージを作るときの辞書の取得で止まったため。試しのイメージと同じ版
+- ディレクトリ・API・イメージの作り方は `28_api_voice.md` の「2.」「9.」
+- 設定値（環境変数）：`VOICE_BERT_DIR`（既定 `/models/bert`）、`VOICE_MODELS_DIR`（既定 `/models/voices`）、`TORCH_NUM_THREADS`（既定 8。試しと同じ）、`HF_HUB_OFFLINE=1`（実行中にモデルを取りに行かない）。設定値は `app/config.py`（image-embedder と同じく標準ライブラリで読む）
+- docker-compose.yml：`./data/voice:/models:ro` をマウントし、ポート 8190 をホストに公開する（開発中の確認用）
+- テスト：コマンドは `docker compose exec voice pytest` など、README.md の「テスト・静的チェック」に足す
+
+### スクリプト・バックアップ
+
+- `scripts/setup-models.ps1` に、BERT（`ku-nlp/deberta-v2-large-japanese-char-wwm` の `config.json`・`model.safetensors`・`special_tokens_map.json`・`tokenizer_config.json`・`vocab.txt`）と声（`litagin/style_bert_vits2_jvnv` の `jvnv-F1-jp/`・`jvnv-M1-jp/` の 3 つずつのファイル）を足す。今のモデルと同じく Hugging Face の URL から取り、すでにファイルがあれば取らない。URL は `resolve/main` ではなく、コミットの ID（`01_architecture.md` の「3.」）で固定する
+- バックアップ（`07_backup.md` の「7.」）：`-IncludeModels` のときに `data/voice` も写す

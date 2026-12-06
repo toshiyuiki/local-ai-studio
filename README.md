@@ -1,6 +1,6 @@
 # ローカルAIスタジオ
 
-社内向けのローカル生成AI環境（モック）。チャット、画像生成、RAG、画像検索、3D モデル、効果音、モデル管理を、プロジェクト単位・ユーザー単位で利用する。
+社内向けのローカル生成AI環境（モック）。チャット、画像生成、RAG、画像検索、3D モデル、効果音、ボイス、モデル管理を、プロジェクト単位・ユーザー単位で利用する。
 
 仕様は [docs/AGENTS.md](docs/AGENTS.md) と [docs/specs/](docs/specs/) を参照。運用（起動・停止、ユーザーの管理、モデルの追加、バックアップ、障害時の対応、運用ルール）は [docs/operations.md](docs/operations.md) を参照。
 
@@ -14,6 +14,7 @@
 | 画像検索 | 1 枚の画像から、画像ライブラリの中の同じキャラクター・似た画像を探す（CLIP・DINOv2）。画像ライブラリの中身も一覧で見られる |
 | 3D モデル | 外部の LLM に書いてもらった台本（Forma）から 3D モデルを作る。画面で回して確かめ、GLB・STL でダウンロードできる |
 | 効果音 | 英語の説明から、0.1〜10 秒の効果音を ComfyUI（Stable Audio Open 1.0）で作る。生成は裏で順に進み、一覧で再生・FLAC でダウンロードできる |
+| ボイス | 日本語の文章（300 文字まで）を、声・スタイル・速さ・強さ・高さを選んで読み上げる（Style-Bert-VITS2）。生成は裏で順に進み、一覧で再生・FLAC でダウンロードできる |
 | プロジェクト | ユーザーはプロジェクトを選んで作業し、プロジェクトで許可された機能・モデル・ナレッジ・LoRA・画像ライブラリだけを使える |
 | 管理 | ユーザー・プロジェクト・モデル・ナレッジ・画像ライブラリの管理、利用状況（トークン数）、操作ログ |
 | 画面 | 暗いテーマと明るいテーマ（ユーザーメニューで「OS に合わせる・暗い・明るい」を選ぶ） |
@@ -55,7 +56,8 @@ Copy-Item .env.example .env
 # 2. コンテナをビルドして起動する（初回は ComfyUI のビルドに時間がかかる）
 docker compose up -d --build
 
-# 3. モデルをダウンロードする（約10GB。image-embedder はモデルがないと起動に失敗し、ダウンロードのあとに起動し直す）
+# 3. モデルをダウンロードする（約12GB。image-embedder はモデルがないと起動に失敗し、ダウンロードのあとに起動し直す。
+#    voice はモデルがなくても起動し、最初の生成のときに読み込む）
 powershell -ExecutionPolicy Bypass -File scripts\setup-models.ps1
 ```
 
@@ -74,6 +76,13 @@ This Stability AI Model is licensed under the [Stability AI Community License](h
 - ライセンスの本文は、モデルを取得する所（`Comfy-Org/stable-audio-open-1.0`）にある。元の `stabilityai/stable-audio-open-1.0` は、利用の同意をしないと見られない
 - 説明の文章の読み取りには T5-base（`google-t5/t5-base`。Apache-2.0）を使う
 
+### ボイス：Style-Bert-VITS2
+
+- [Style-Bert-VITS2](https://github.com/litagin02/Style-Bert-VITS2)（[AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html)）を `voice` のコンテナで使う。`voice` のソースはこのリポジトリの `voice/` にある
+- BERT（[ku-nlp/deberta-v2-large-japanese-char-wwm](https://huggingface.co/ku-nlp/deberta-v2-large-japanese-char-wwm)）と、声のモデル jvnv-F1-jp・jvnv-M1-jp（[litagin/style_bert_vits2_jvnv](https://huggingface.co/litagin/style_bert_vits2_jvnv)。JVNV コーパスで学習したもの）は [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- モデルはこのリポジトリに含めない。`scripts/setup-models.ps1` で `data/voice` に取得する
+- ほかの声のモデルを置くときは、そのモデルのライセンスに従う。作った声を使うときも、声のモデルのライセンスに従う
+
 ## 動作確認
 
 | サービス | 確認方法 |
@@ -83,6 +92,7 @@ This Stability AI Model is licensed under the [Stability AI Community License](h
 | ComfyUI | ブラウザで http://localhost:8188 を開く |
 | image-embedder | ブラウザで http://localhost:8100/health を開く（起動のあと、モデルの読み込みに 30 秒ほどかかる） |
 | forma-runner | ブラウザで http://localhost:8180/health を開く（3D モデルの台本を計算する。Forma の版が表示される） |
+| voice | ブラウザで http://localhost:8190/health を開く（声を作る。Style-Bert-VITS2 の版が表示される）。置いた声の一覧は http://localhost:8190/voices |
 | Ollama | `docker compose exec ollama ollama run qwen2.5:0.5b "こんにちは"` |
 | DB | `docker compose exec db psql -U studio -d studio -c "SELECT extversion FROM pg_extension WHERE extname='vector';"` |
 
@@ -117,6 +127,11 @@ docker compose exec forma-runner pytest
 docker compose exec forma-runner ruff check .
 docker compose exec forma-runner ruff format --check .
 
+# voice（モデルは読み込まず、生成の部分を偽物にする）
+docker compose exec voice pytest
+docker compose exec voice ruff check .
+docker compose exec voice ruff format --check .
+
 # frontend
 docker compose exec frontend npm test
 docker compose exec frontend npm run lint
@@ -137,6 +152,9 @@ docker compose restart image-embedder
 
 # forma-runner のコードを変えたとき：起動し直す（自動の再読み込みはしない）
 docker compose restart forma-runner
+
+# voice のコードや声のファイルを変えたとき：起動し直す（自動の再読み込みはしない。読み込んだ声はメモリに残るため）
+docker compose restart voice
 
 # frontend の依存関係（package.json）を変えたとき：node_modules を作り直して起動する
 docker compose up -d --build -V frontend
@@ -182,6 +200,7 @@ docker compose exec frontend npm run generate:api
 ├── frontend/              # フロントエンド（React）
 ├── image-embedder/        # 画像検索の特徴を作る API（FastAPI + CLIP・DINOv2）
 ├── forma-runner/          # 3D モデルの台本を計算する API（FastAPI + Forma の CLI）
+├── voice/                 # 日本語の文章から声を作る API（FastAPI + Style-Bert-VITS2）
 ├── docker/
 │   ├── comfyui/           # ComfyUI の Dockerfile とテスト用ワークフロー
 │   └── db/init/           # DB の初期化 SQL

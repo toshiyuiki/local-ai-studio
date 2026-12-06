@@ -118,9 +118,10 @@ pre code {
   backdrop-filter: var(--blur-panel);
 }
 
-/* すりガラスのカード（ログインのフォーム、画像生成・画像検索の入力のまとまり）、3D モデルの台本・詳細）、効果音の入力のまとまり */
+/* すりガラスのカード（ログインのフォーム、画像生成・画像検索の入力のまとまり）、3D モデルの台本・詳細）、効果音・ボイスの入力のまとまり */
 .login-form,
 .image-form form,
+.voice-form form,
 .sound-form form,
 .image-search__form form,
 .model3d-script form,
@@ -1265,8 +1266,9 @@ kbd {
   border: 0;
 }
 
-/* 画像の画面の外側（画像生成（14_screen_image.md の「3.」）・画像検索・画像ライブラリ（16_screen_image_search.md の「4.」「8.」）、3D モデル（18_screen_model3d.md の「3.」）、効果音（19_screen_sound.md の「3.」）） */
+/* 画像の画面の外側（画像生成（14_screen_image.md の「3.」）・画像検索・画像ライブラリ（16_screen_image_search.md の「4.」「8.」）、3D モデル（18_screen_model3d.md の「3.」）、効果音（19_screen_sound.md の「3.」）、ボイス（1A_screen_voice.md の「3.」）） */
 .images-page,
+.voice-page,
 .sound-page,
 .image-search,
 .image-libraries,
@@ -1277,6 +1279,7 @@ kbd {
 }
 
 .images-page h1,
+.voice-page h1,
 .sound-page h1,
 .image-search h1,
 .image-libraries h1,
@@ -1286,6 +1289,7 @@ kbd {
 
 /* 入力のまとまり（画像生成・画像検索）：すりガラスのカード（見た目は上の「すりガラスのカード」） */
 .image-form form,
+.voice-form form,
 .sound-form form,
 .image-search__form form {
   display: flex;
@@ -1294,16 +1298,19 @@ kbd {
 }
 
 .image-form form,
+.voice-form form,
 .sound-form form {
   gap: var(--space-sm);
 }
 
 .image-form textarea,
+.voice-form textarea,
 .sound-form textarea {
   resize: vertical;
 }
 
 .image-form__row,
+.voice-form__row,
 .sound-form__row {
   display: flex;
   flex-wrap: wrap;
@@ -1317,6 +1324,7 @@ kbd {
 
 /* 入力のまとまりの下のボタン（画像生成・画像検索） */
 .image-form__actions,
+.voice-form__actions,
 .sound-form__actions,
 .image-search__actions {
   display: flex;
@@ -1325,6 +1333,7 @@ kbd {
 
 /* 一覧・結果の見出し（画像生成・画像検索） */
 .image-generations__title,
+.voice-generations__title,
 .sound-generations__title,
 .image-search__results-title {
   margin: 0 0 var(--space-sm);
@@ -1332,6 +1341,7 @@ kbd {
 }
 
 .image-generations__list,
+.voice-generations__list,
 .sound-generations__list {
   margin: 0;
   padding: 0;
@@ -1339,12 +1349,14 @@ kbd {
 }
 
 .image-generation,
+.voice-generation,
 .sound-generation {
   padding: var(--space-md) 0;
   border-top: 1px solid var(--border-subtle);
 }
 
 .image-generation__header,
+.voice-generation__header,
 .sound-generation__header {
   display: flex;
   justify-content: space-between;
@@ -1352,19 +1364,23 @@ kbd {
 }
 
 .image-generation__status,
+.voice-generation__status,
 .sound-generation__status {
   font-weight: 700;
 }
 
 .image-generation__date,
 .image-generation__summary,
+.voice-generation__date,
 .sound-generation__date,
+.voice-generation__summary,
 .sound-generation__summary {
   font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
 .image-generation__date,
+.voice-generation__date,
 .sound-generation__date {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -1388,13 +1404,16 @@ kbd {
 
 .image-generation__prompt,
 .image-generation__summary,
+.voice-generation__text,
 .sound-generation__prompt,
+.voice-generation__summary,
 .sound-generation__summary {
   margin: var(--space-xs) 0 0;
   overflow-wrap: anywhere;
 }
 
 .image-generation__actions,
+.voice-generation__actions,
 .sound-generation__actions {
   display: flex;
   gap: var(--space-sm);
@@ -1420,19 +1439,50 @@ kbd {
   color: var(--warning);
 }
 
+.voice-generation__audio,
 .sound-generation__audio {
   display: block;
   width: min(100%, 360px);
   margin-top: var(--space-sm);
 }
 
+.voice-page__license,
 .sound-page__license {
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
 
+.voice-page__license p,
 .sound-page__license p {
   margin: 0;
+}
+
+/* ボイスの画面（1A_screen_voice.md の「3.」）：文章の説明と文字数、数値の入力欄と説明、声の一覧のエラー */
+.voice-form__text-info {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.voice-form__length {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-form__number {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-width: 16rem;
+}
+
+.voice-form__voices-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 /* 表の上の注記（利用状況のトークン数） */

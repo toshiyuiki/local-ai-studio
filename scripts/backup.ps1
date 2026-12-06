@@ -10,7 +10,7 @@ param(
     # 残す世代の数
     [ValidateRange(1, 1000)]
     [int]$Keep = 7,
-    # Ollama・ComfyUI・image-embedder のモデルのファイルも写す
+    # Ollama・ComfyUI・image-embedder・voice のモデルのファイルも写す
     [switch]$IncludeModels
 )
 
@@ -130,6 +130,18 @@ try {
         }
         else {
             Write-Warning 'data\image-embedder\hf\hub がないため、image-embedder のモデルは写しません'
+        }
+
+        # voice のモデル（BERT と声。フェーズ11）は、ホストのフォルダをそのまま写す（シンボリックリンクはない）。
+        # voice のコンテナは動いていなくてよい
+        $voiceModels = 'data\voice'
+        if (Test-Path -LiteralPath $voiceModels -PathType Container) {
+            Write-Host "[voice] $voiceModels を写します"
+            Copy-Item -LiteralPath $voiceModels -Destination (Join-Path $workDir 'voice-models') -Recurse
+        }
+        else {
+            Write-Warning "$voiceModels がないため、voice のモデルは写しません"
+            New-Item -ItemType Directory (Join-Path $workDir 'voice-models') | Out-Null
         }
     }
 

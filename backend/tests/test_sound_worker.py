@@ -1,8 +1,8 @@
 """効果音の作業者（app/services/sound_worker.py）のテスト。27_api_sound.md の「4.」「9.」。
 
 作業者のループは起動時に始めず（SOUND_WORKER_ENABLED=false）、1件を処理する関数を
-偽物の ComfyUI で直接呼ぶ。取り出し・待ち・取り消しの共通の処理（app/services/comfyui_jobs.py）の
-細かい動きは、画像生成の作業者のテスト（test_image_worker.py）で確かめている。
+偽物の ComfyUI で直接呼ぶ。取り出し・待ち・取り消しの共通の処理
+（app/services/comfyui_jobs.py・generation_jobs.py）の細かい動きは、画像生成の作業者のテスト（test_image_worker.py）で確かめている。
 ここでは効果音に固有の部分と、主な流れを確かめる。
 """
 

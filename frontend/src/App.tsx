@@ -32,6 +32,7 @@ import ProjectIndexPage from './pages/project-feature/ProjectIndexPage';
 import ProjectSelectPage from './pages/project-select/ProjectSelectPage';
 import RagPage from './pages/rag/RagPage';
 import SoundPage from './pages/sound/SoundPage';
+import VoicePage from './pages/voice/VoicePage';
 import AccountUsagePage from './pages/usage/AccountUsagePage';
 import AdminUsagePage from './pages/usage/AdminUsagePage';
 
@@ -86,6 +87,8 @@ function AppRoutes() {
           <Route path="model3d/:itemId?" element={<Model3dPage />} />
           {/* 効果音（19_screen_sound.md の「1.」。生成ごとのアドレスは付けない） */}
           <Route path="sound" element={<SoundPage />} />
+          {/* ボイス（1A_screen_voice.md の「1.」。生成ごとのアドレスは付けない） */}
+          <Route path="voice" element={<VoicePage />} />
         </Route>
         {/* 管理画面（管理のメニュー） */}
         <Route path="admin" element={<AdminLayout />}>

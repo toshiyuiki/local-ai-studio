@@ -69,6 +69,7 @@ describe('useProjectDetailPresenter', () => {
       false,
       false,
       false,
+      false,
     ]);
     expect(result.current.viewProps.archive?.archived).toBe(false);
     expect(result.current.viewProps.members?.rows).toEqual([
@@ -96,6 +97,7 @@ describe('useProjectDetailPresenter', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
     const result = await renderLoaded();
@@ -214,6 +216,7 @@ describe('useProjectDetailPresenter の区画に渡す値', () => {
         image_search: false,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
 
@@ -237,6 +240,7 @@ describe('useProjectDetailPresenter の区画に渡す値', () => {
         image_search: true,
         model3d: false,
         sound: false,
+        voice: false,
       },
     });
 
