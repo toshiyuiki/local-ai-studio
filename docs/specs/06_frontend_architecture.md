@@ -220,7 +220,9 @@ frontend/src/
 │   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（クラス名の前置きと 1 件の中身は各画面の View が渡す。フェーズ18 の「11.」の②）
 │   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18 の「11.」の②）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
-│   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える）
+│   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える。送信の部分は useConversationSend.ts）
+│   │   ├── useConversationSend.ts    # 送信の部分（作成中のやり取り・通信中の送信と通信を切る処理・会話の作成とアドレスの置き換え・
+│   │   │                             #   ストリーム・停止・取り直し）。フェーズ19 で分けた（この文書の「12.」の②）
 │   │   ├── ConversationView.tsx・ConversationMessageListView.tsx・ConversationComposerView.tsx  # 画面・メッセージの一覧・入力欄
 │   │   └── ConversationRenameDialog.tsx・useConversationRenameDialogPresenter.ts・ConversationRenameDialogView.tsx
 │   ├── conversation-list/          # チャット・RAG の画面の会話の一覧（ProjectLayout が種類を渡し、右のカラム「会話の履歴」に出す。
