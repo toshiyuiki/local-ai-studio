@@ -125,8 +125,8 @@ export function useModel3dScriptForm({
 
   const guideMutation = useMutation({
     // 前もって取れなかった説明を、押したときに取り直す（取れたら上の問い合わせにも入る）。
-    // fetchQuery は TanStack Query 5.107 で非推奨（18_screen_model3d.md の「8.」の実装の注。次の大きな版で置き換える）
-    mutationFn: (sentProjectId: number) => queryClient.fetchQuery(guideQueryOptions(sentProjectId)),
+    // 非推奨になった fetchQuery の代わりの query を使う（18_screen_model3d.md の「9.」）
+    mutationFn: (sentProjectId: number) => queryClient.query(guideQueryOptions(sentProjectId)),
     onError: (error, sentProjectId) => {
       if (isForbiddenError(error)) refreshProjectOf(queryClient, sentProjectId);
     },
