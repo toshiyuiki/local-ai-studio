@@ -1,5 +1,8 @@
 import { formatCount } from '../../../services/text/countFormat';
-import { UPLOAD_REFRESH_INTERVAL_MS } from '../../../services/admin/imageUpload';
+import {
+  PROCESSING_STATUS_TONES,
+  processingStatusLabel,
+} from '../../../services/admin/processingStatus';
 import {
   libraryImageOriginalUrl,
   libraryImageThumbnailUrl,
@@ -31,35 +34,6 @@ export type LibraryImageItem = {
 };
 
 /**
- * 特徴を待っている・作っている画像がある間、画像の一覧を取り直す間隔（ミリ秒。ナレッジの文書と同じ）。
- * 登録中の取り直しの最短の間隔（UPLOAD_REFRESH_INTERVAL_MS）と同じ値にする
- */
-export const LIBRARY_IMAGES_POLL_INTERVAL_MS = UPLOAD_REFRESH_INTERVAL_MS;
-
-/** 状態の表示（ready のときは出さない） */
-const STATUS_LABELS: Record<LibraryImageStatus, string | null> = {
-  pending: '待機中',
-  processing: '処理中',
-  ready: null,
-  error: 'エラー',
-};
-
-/** 状態の文字の色（03_ui_policy.md の「4.」の「色」の注。ready は文字を出さないので null） */
-const STATUS_TONES: Record<LibraryImageStatus, StatusTone | null> = {
-  pending: 'warning',
-  processing: 'warning',
-  ready: null,
-  error: 'danger',
-};
-
-/** 待機中・処理中の画像が1つでもあるか（あれば、画像の一覧を取り直し続ける） */
-export function hasInProgressImages(images: readonly LibraryImage[] | undefined): boolean {
-  return (images ?? []).some(
-    (image) => image.status === 'pending' || image.status === 'processing',
-  );
-}
-
-/**
  * 画像の大きさ（バイト）を「512KB」の形にする（1KB = 1024 バイト。四捨五入し、0 より大きければ 1KB 以上。
  * 1,024KB 以上も KB のまま「10,240KB」の形にする）
  */
@@ -77,8 +51,9 @@ export function toLibraryImageItem(libraryId: number, image: LibraryImage): Libr
     id: image.id,
     name: image.name,
     sizeText: hasSize ? `${image.width}×${image.height}・${bytes}` : bytes,
-    statusText: STATUS_LABELS[image.status],
-    statusTone: STATUS_TONES[image.status],
+    // ready のときは、状態の文字と色を出さない（サムネイルを出すため）
+    statusText: ready ? null : processingStatusLabel(image.status),
+    statusTone: ready ? null : PROCESSING_STATUS_TONES[image.status],
     errorMessage: image.status === 'error' ? image.error_message : null,
     thumbnailUrl: ready ? libraryImageThumbnailUrl(libraryId, image.id) : null,
     originalUrl: libraryImageOriginalUrl(libraryId, image.id),

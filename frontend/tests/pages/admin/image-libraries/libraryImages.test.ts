@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   deleteLibraryImageConfirmMessage,
   formatImageBytes,
-  hasInProgressImages,
-  LIBRARY_IMAGES_POLL_INTERVAL_MS,
   libraryImagesSummaryText,
   toLibraryImageItem,
 } from '../../../../src/pages/admin/image-libraries/libraryImages';
@@ -85,16 +83,6 @@ describe('libraryImages', () => {
     ];
     expect(libraryImagesSummaryText(images)).toBe('5 枚（待機中 2・処理中 1・エラー 1）');
     expect(libraryImagesSummaryText([])).toBe('0 枚（待機中 0・処理中 0・エラー 0）');
-  });
-
-  it('待機中・処理中の画像があるときだけ、3 秒ごとに取り直す', () => {
-    expect(LIBRARY_IMAGES_POLL_INTERVAL_MS).toBe(3000);
-    expect(hasInProgressImages(undefined)).toBe(false);
-    expect(hasInProgressImages([LIBRARY_IMAGE_READY, libraryImage({ status: 'error' })])).toBe(
-      false,
-    );
-    expect(hasInProgressImages([libraryImage({ status: 'pending' })])).toBe(true);
-    expect(hasInProgressImages([libraryImage({ status: 'processing' })])).toBe(true);
   });
 
   it('削除の確認の文言', () => {

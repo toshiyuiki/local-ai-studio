@@ -124,6 +124,7 @@ frontend/src/
 │   │   ├── queryKeys.ts
 │   │   ├── validation.ts           # 入力の確認（ログイン ID・表示名・パスワード・名称・説明）
 │   │   ├── format.ts               # ロール・状態・モデルのサイズの表示（日時は text/dateTime.ts、件数は text/countFormat.ts）
+│   │   ├── processingStatus.ts     # ナレッジの文書・画像ライブラリの画像の処理の状態（待機中・処理中の判定・取り直す間隔・表示・色。フェーズ17 の「10.」）
 │   │   └── errorMessages.ts        # エラーの文言（403・detail・エラー番号、Ollama・ComfyUI に接続できない 503）
 │   ├── errors/
 │   │   ├── loadErrors.ts           # 利用者の画面（チャット・RAG・画像生成、会話の一覧、自分の利用状況、画像ライブラリ）の読み込みのエラーの判定（403・404）と文言
@@ -318,7 +319,7 @@ frontend/src/
 │   │   │   ├── KnowledgeBaseDetailPage.tsx・useKnowledgeBaseDetailPresenter.ts・KnowledgeBaseDetailView.tsx
 │   │   │   ├── KnowledgeDocumentsSection.tsx・useKnowledgeDocumentsPresenter.ts・KnowledgeDocumentsSectionView.tsx  # 詳細の「文書」の区画（Page が組み立てて View に渡す）
 │   │   │   ├── documentFile.ts     # 文書のファイルの確認（拡張子・大きさ・UTF-8・文字数）
-│   │   │   ├── knowledgeDocuments.ts  # 文書の表の行、取り直すかの判定、文言
+│   │   │   ├── knowledgeDocuments.ts  # 文書の表の行、文言（取り直すかの判定は services/admin/processingStatus.ts）
 │   │   │   └── knowledgeBaseForm.ts  # 変えた項目の取り出し、アーカイブの確認の文言
 │   │   ├── image-libraries/        # /admin/image-libraries（画像ライブラリの一覧・詳細・画像の追加。16_screen_image_search.md の「2.」「3.」）
 │   │   │   └── knowledge-bases/ と同じ分け方（一覧・作成のダイアログ・詳細・画像の区画・画像の追加のダイアログと、その Model）
@@ -522,3 +523,30 @@ frontend/src/
 - 今の 2 つずつのテスト（Model・Presenter・View）を、まとめたファイルのテスト（`projectAssignments.test.ts`・`useProjectAssignmentPresenter.test.ts`・`ProjectAssignmentSectionView.test.tsx`）に移す。確かめる内容は減らさず、Presenter は 2 つの `kind` それぞれで今のテストを流す（API・問い合わせのキー・文言の取り違えを見つけるため）
 - 読み込めなかったときの文言（割り当て・一覧の 2 つ）を、kind ごとに確かめるテストを足す（移す前はなかった。レビューの指摘で追加）
 - `AppProjectImageLibraries.test.tsx` など、画面を通したテストはそのまま通る
+
+## 10. フェーズ17（ナレッジの文書・画像ライブラリの画像の処理の状態の共通化）
+
+> ステータス：決定（2026-12-06）
+
+ナレッジの文書（`13_screen_rag.md` の「2.」の「文書の表」）と画像ライブラリの画像（`16_screen_image_search.md` の「3.」の「画像の一覧」）は、裏の作業者が処理する状態の値（`pending`・`processing`・`ready`・`error`）が同じで、状態の判定・文字の色・表示の文言・一覧を取り直す間隔が、それぞれの Model に同じ形で書かれている。これを 1 つの Model にまとめる（`feature/17-processing-status`）。**画面の見た目と動きは変えない**（リファクタリング。読み込みのエラーの間も取り直し続けることも今のまま。ユーザーの判断）。
+
+### まとめる先：`services/admin/processingStatus.ts`（Model）
+
+| 中身 | 今の置き場所 |
+|---|---|
+| `ProcessingStatus`（`'pending' \| 'processing' \| 'ready' \| 'error'`）。文書・画像の状態の型（`KnowledgeDocumentStatus`・`LibraryImageStatus`）と同じであることを型で確かめる | `services/admin/types.ts` の 2 つの型（そのまま残す） |
+| `PROCESSING_POLL_INTERVAL_MS`（3000） | `knowledgeDocuments.ts` の `DOCUMENTS_POLL_INTERVAL_MS`、`libraryImages.ts` の `LIBRARY_IMAGES_POLL_INTERVAL_MS` |
+| `hasInProgressItems(items)`（待機中・処理中が 1 つでもあるか） | `hasInProgressDocuments`・`hasInProgressImages` |
+| `processingRefetchInterval(data)`（TanStack Query の `refetchInterval` に渡す値。待機中・処理中があれば 3 秒、なければ止める） | 2 つの Presenter の `refetchInterval` の式 |
+| `processingStatusLabel(status)`（待機中・処理中・完了・エラー） | `services/admin/format.ts` の `documentStatusLabel`、`libraryImages.ts` の `STATUS_LABELS` |
+| `PROCESSING_STATUS_TONES`（待機中・処理中は warning、完了は success、エラーは danger） | 2 つの Model の `STATUS_TONES` |
+
+- 画面ごとの違いはそれぞれの Model に残す：画像の一覧は `ready` のときに状態の文字と色を出さない（`null`）、文書の表はチャンク数を完了のときだけ出す
+- 登録中の取り直しの最短の間隔 `UPLOAD_REFRESH_INTERVAL_MS`（`services/admin/imageUpload.ts`）は、今は「画像の一覧の取り直しの間隔と同じ値」として 3000 を書いている。`PROCESSING_POLL_INTERVAL_MS` を使う形にする（値は同じ）
+- 消すもの：`documentStatusLabel`、`DOCUMENTS_POLL_INTERVAL_MS`・`LIBRARY_IMAGES_POLL_INTERVAL_MS`、`hasInProgressDocuments`・`hasInProgressImages`
+- 生成のジョブ（画像生成・効果音・ボイス）の状態は、値が違い、すでに `services/generations/generationStatus.ts` にまとまっているので対象にしない
+
+### テスト
+
+- `tests/services/admin/processingStatus.test.ts` を作り、今の `knowledgeDocuments.test.ts`・`libraryImages.test.ts` の待機中・処理中の判定、`format.test.ts` の `documentStatusLabel` のテストを移す。`processingRefetchInterval` と色のテストを足す
+- 文書の行・画像の 1 枚分を作る関数のテスト（文言・色・`ready` で出さないこと）はそのまま通る

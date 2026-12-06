@@ -8,6 +8,7 @@ import {
   fetchDocuments,
   retryDocument,
 } from '../../../services/admin/knowledgeBasesApi';
+import { processingRefetchInterval } from '../../../services/admin/processingStatus';
 import { adminQueryKeys } from '../../../services/admin/queryKeys';
 import type { KnowledgeDocument } from '../../../services/admin/types';
 import { errorMessage, successMessage, type FormMessage } from '../formMessage';
@@ -15,8 +16,6 @@ import { toLoadStatus } from '../loadStatus';
 import { readDocumentFile } from './documentFile';
 import {
   deleteDocumentConfirmMessage,
-  DOCUMENTS_POLL_INTERVAL_MS,
-  hasInProgressDocuments,
   toDocumentRow,
   uploadResultText,
   type KnowledgeDocumentsSectionProps,
@@ -37,8 +36,7 @@ export function useKnowledgeDocumentsPresenter({
     queryKey: adminQueryKeys.documents(knowledgeBaseId),
     queryFn: () => fetchDocuments(knowledgeBaseId),
     // 待機中・処理中の文書がある間だけ、3 秒ごとに取り直す（埋め込みの進み具合を表示するため）
-    refetchInterval: (query) =>
-      hasInProgressDocuments(query.state.data) ? DOCUMENTS_POLL_INTERVAL_MS : false,
+    refetchInterval: (query) => processingRefetchInterval(query.state.data),
   });
   const documents = documentsQuery.data ?? [];
 
