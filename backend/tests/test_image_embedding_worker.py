@@ -43,8 +43,8 @@ from tests.fake_image_embedder import (
     SIMILAR_DIMENSIONS,
     FakeImageEmbedderClient,
     fake_thumbnail,
-    unit_vector,
 )
+from tests.vectors import unit_vector
 
 
 @pytest.fixture

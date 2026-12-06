@@ -136,6 +136,8 @@ class VoiceClient:
         ほかの httpx2 の例外（応答の圧縮が壊れているなど）は VoiceServiceError
         （04_backend_base.md の「17.」）。
         """
+        # 時間切れを接続できないときと分ける（28_api_voice.md の「9.」）ため、
+        # 送信の例外を 2 つに分ける map_send_errors（04 の「18.」）は使わない
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.ConnectTimeout as error:

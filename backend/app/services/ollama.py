@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx2
 
-from app.services.http_service import parse_vector_value, round_to_float32
+from app.services.http_service import map_send_errors, parse_nonzero_vector
 
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
@@ -116,6 +116,8 @@ class OllamaClient:
 
         接続できない・タイムアウト・エラーの応答・想定しない形の応答は OllamaUnavailableError。
         """
+        # 一覧は何でも OllamaUnavailableError にする（21_api_llm_chat.md）ため、
+        # 送信の例外を分ける map_send_errors（04 の「18.」）は使わない
         try:
             response = await self._http.get("/api/tags")
             response.raise_for_status()
@@ -138,7 +140,8 @@ class OllamaClient:
         入れない）。
         - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
         - モデルが Ollama にない（404）：OllamaModelNotFoundError
-        - そのほかのエラーの応答・途中のエラー・想定しない形の応答：OllamaChatError
+        - そのほかのエラーの応答・途中のエラー・想定しない形の応答・ほかの httpx2 の例外
+          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）：OllamaChatError
 
         呼び出し側が途中でやめたとき（aclose・キャンセル）は、Ollama への要求も閉じる
         （Ollama は接続が切れると、応答の作成を止める）。
@@ -148,7 +151,9 @@ class OllamaClient:
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "stream": True,
         }
-        try:
+        # 接続の失敗・タイムアウト・通信の途切れ（途中で接続を閉じた RemoteProtocolError も含む）は
+        # OllamaUnavailableError、ほかの httpx2 の例外は OllamaChatError（04 の「17.」「18.」）
+        with map_send_errors(OllamaUnavailableError, OllamaChatError):
             async with self._http.stream("POST", "/api/chat", json=body) as response:
                 if response.status_code == 404:
                     raise OllamaModelNotFoundError
@@ -172,29 +177,21 @@ class OllamaClient:
                 if not done:
                     # 最後の行（done: true）が届く前に終わった
                     raise OllamaChatError
-        # 接続の失敗・タイムアウト・通信の途切れ（途中で接続を閉じた RemoteProtocolError も含む）
-        except httpx2.TransportError as error:
-            raise OllamaUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise OllamaChatError from error
 
     async def embed(self, model: str, inputs: Sequence[str]) -> list[list[float]]:
         """Ollama の /api/embed で、inputs のそれぞれの埋め込みを、同じ順に返す。
 
         - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
         - モデルが Ollama にない（404）：OllamaEmbedModelNotFoundError
-        - そのほかのエラーの応答・想定しない形の応答（件数の違いなど）：OllamaEmbedError
+        - そのほかのエラーの応答・想定しない形の応答（件数の違いなど）・ほかの httpx2 の例外
+          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）：OllamaEmbedError
 
         次元（ベクトルの長さ）の確認は呼び出し側で行う。512 トークンを超える入力は、
         Ollama が後ろを切り捨てる（/api/embed の既定の動き。22_api_rag.md の「2.」）。
         """
         texts = list(inputs)
-        try:
+        with map_send_errors(OllamaUnavailableError, OllamaEmbedError):
             response = await self._http.post("/api/embed", json={"model": model, "input": texts})
-        except httpx2.TransportError as error:
-            raise OllamaUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise OllamaEmbedError from error
         if response.status_code == 404:
             raise OllamaEmbedModelNotFoundError
         if response.status_code != 200:
@@ -219,10 +216,7 @@ def _to_vector(item: object) -> list[float]:
     """
     if not isinstance(item, list) or not item:
         raise OllamaEmbedError
-    vector = [parse_vector_value(value, OllamaEmbedError) for value in item]
-    if not any(round_to_float32(value) for value in vector):
-        raise OllamaEmbedError
-    return vector
+    return parse_nonzero_vector(item, OllamaEmbedError)
 
 
 def _parse_chat_line(line: str) -> dict[str, Any]:

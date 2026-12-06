@@ -144,6 +144,7 @@ backend/
     ├── fake_image_embedder.py  # image-embedder の偽物（25_api_image_search.md）
     ├── fake_forma_runner.py    # forma-runner の偽物（26_api_model3d.md）
     ├── http_errors.py    # 接続の失敗でない httpx2 の例外を起こす MockTransport の応答（「17.」）
+    ├── vectors.py        # テストで使う、長さ 1 のベクトル（unit_vector。Ollama・image-embedder の偽物とテストで共通）
     ├── test_health.py
     ├── test_external_service.py・test_http_service.py
     ├── test_image_embedder_client.py・test_forma_runner_client.py
@@ -618,7 +619,7 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 | httpx2 の例外 | 変える先 | 例 |
 |---|---|---|
 | `TransportError`（とその子） | 接続できない（`*UnavailableError`） | 接続の失敗、タイムアウト、通信の途切れ |
-| それ以外の `HTTPError` | 想定しない応答（`ComfyUIError`・`ImageEmbedderError`・`FormaRunnerError`・`VoiceServiceError`） | 応答の圧縮が壊れている（`DecodingError`）、リダイレクトが多すぎる（`TooManyRedirects`） |
+| それ以外の `HTTPError` | 想定しない応答（`OllamaChatError`・`OllamaEmbedError`・`ComfyUIError`・`ImageEmbedderError`・`FormaRunnerError`・`VoiceServiceError`） | 応答の圧縮が壊れている（`DecodingError`）、リダイレクトが多すぎる（`TooManyRedirects`） |
 
 - サービスごとに決めた区別は今までどおりにする。voice の時間切れ（`28_api_voice.md` の「9.」）、ComfyUI の一覧は何でも 503（`23_api_image.md` の「3.」）、Ollama の一覧・チャット・埋め込み（`21_api_llm_chat.md`・`22_api_rag.md`）
 - 想定しない応答は、API では 503（各サービスの「接続できません」の文。backend のログに出す）、作業者ではサービスごとの「想定しない応答」の扱いになる。各 API 仕様の「想定しない応答は 503」に合わせるため
@@ -627,7 +628,7 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 ### 外部サービスの呼び出しの共通の処理の置き場所（`refactor/13`）
 
 - API から呼ぶとき：`app/api/external_service.py` の `call_service_or_503`（呼ぶ前に DB のトランザクションを終え（「10.」）、接続できない・想定しない応答を 503 に変える。想定しない応答は、サービスごとのファイルのロガーに出す）。サービスごとの `call_ollama_or_503`・`call_comfyui_or_503`・`call_image_embedder_or_503`・`call_forma_runner_or_503`・`call_voice_or_503`（`app/api/<サービス>.py`）がこれを使い、400 への変換（image-embedder・forma-runner）はそれぞれで行う
-- クライアントの応答の確かめ：`app/services/http_service.py`（エラーの応答・JSON・400 の `{code, message}` の detail・base64・整数・有限の数の確かめ）。投げる例外は、サービスごとの想定しない応答の例外を引数で渡す。送信の例外の変換（上の表）は、サービスごとの区別があるため各クライアントに置く
+- クライアントの応答の確かめ：`app/services/http_service.py`（エラーの応答・JSON・400 の `{code, message}` の detail・base64・整数・有限の数・埋め込みの値（float32 に入るか・すべて 0 でないか。「18.」）の確かめ）。投げる例外は、サービスごとの想定しない応答の例外を引数で渡す。送信の例外の変換（上の表）は、サービスごとの区別がある所（Ollama・ComfyUI の一覧、voice）は各クライアントに置き、ほかは `http_service.py` の `map_send_errors` を使う（フェーズ14 の `refactor/14` から。「18.」の最後）
 
 ## 18. フェーズ14（外部サービスの応答の数の確かめ）での追加
 
@@ -679,3 +680,24 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 | Ollama の埋め込みが float32 に丸めるとすべて 0（`[0, 0, ...]`・`[1e-50, ...]`）でも受け取る。コサイン距離が NaN になるため、文書のチャンクなら検索でいつも最後に並び、RAG の質問なら距離で並べられず、関係のないチャンクを ID の順に根拠として使う。どちらもエラーにならないので気づけない | `_to_vector` で、float32 に丸めた値（`round_to_float32`）がすべて 0 なら `OllamaEmbedError` にする（image-embedder の特徴と同じ決まり。`25_api_image_search.md` の「2.」）。作業者は「埋め込みを作れませんでした」、RAG の送信は応答の失敗（`22_api_rag.md` の「4.」「6.」の今の扱い） |
 
 - テスト：`[0, 0]`・`[0.0, -0.0]`・`[1e-50, 1e-50]` は `OllamaEmbedError`。1 つでも float32 で 0 でない値（例：`[0, 1e-45]`）があれば受け取る
+
+### 送信の例外の変換の共通化（`refactor/14`）
+
+> ステータス：決定（2026-12-06）
+
+「17.」の表の分け方（`TransportError` は接続できない、それ以外の `HTTPError` は想定しない応答）を、`app/services/http_service.py` の共通の処理にして、サービスごとの区別のない所で使う。動きは変えない（リファクタリング）。
+
+- 共通の処理：`map_send_errors(unavailable, unexpected)`。`with` 文で使い、中で起きた `TransportError` を `unavailable`、それ以外の `HTTPError` を `unexpected` に変える（元の例外は `from` でつなぐ）。ほかの例外はそのまま通す。`with` 文の形にするのは、応答を少しずつ読む Ollama のチャット（ストリーミング）でも使えるようにするため
+- 使う所（今の try/except をそのまま置き換える）
+
+| クライアント | 処理 | unavailable | unexpected |
+|---|---|---|---|
+| `ollama.py` | チャット（`chat`） | `OllamaUnavailableError` | `OllamaChatError` |
+| `ollama.py` | 埋め込み（`embed`） | `OllamaUnavailableError` | `OllamaEmbedError` |
+| `comfyui.py` | 一覧以外の送信（`_request`。エラーの応答の確かめも中に入れたまま） | `ComfyUIUnavailableError` | `ComfyUIError` |
+| `image_embedder.py` | 特徴を作る（`embed`） | `ImageEmbedderUnavailableError` | `ImageEmbedderError` |
+| `forma_runner.py` | 送信（`_request`） | `FormaRunnerUnavailableError` | `FormaRunnerError` |
+
+- 使わない所（サービスごとの区別があるため、今の try/except を残し、使わない理由をコメントに書く）：Ollama の一覧（何でも `OllamaUnavailableError`。`21_api_llm_chat.md`）、ComfyUI の一覧（何でも `ComfyUIUnavailableError`。`23_api_image.md` の「3.」）、voice（時間切れを接続できないときと分ける。`28_api_voice.md` の「9.」）
+- 決めた理由：新しく外部サービスのクライアントを足したときに、`HTTPError` を捕まえ忘れる（フェーズ13 で直した不具合）のを防ぐため（ユーザーが採用。2026-12-06）
+- テスト：`map_send_errors` の 3 つの分かれ方（`TransportError`・それ以外の `HTTPError`・ほかの例外）。各クライアントの今のテストは、そのまま通ること

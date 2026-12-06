@@ -37,9 +37,9 @@ from tests.fake_image_embedder import (
     FAKE_CHARACTER_MODEL,
     FAKE_SIMILAR_MODEL,
     SIMILAR_DIMENSIONS,
-    unit_vector,
 )
 from tests.http_errors import broken_gzip_response, raise_too_many_redirects
+from tests.vectors import unit_vector
 
 THUMBNAIL = b"RIFF\x00\x00\x00\x00WEBPthumb"
 

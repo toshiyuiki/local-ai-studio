@@ -18,9 +18,9 @@ from app.models.image_library import (
 from app.services.http_service import (
     decode_base64,
     is_positive_int,
-    parse_vector_value,
+    map_send_errors,
+    parse_nonzero_vector,
     read_json,
-    round_to_float32,
 )
 
 # 接続は 5 秒、読み込みは 60 秒（1 枚 1 秒ほどだが、作業者と検索が重なると待つことがあるため）
@@ -85,14 +85,10 @@ class ImageEmbedderClient:
         - ほかのエラーの応答・想定しない形の応答・次元の違い・ほかの httpx2 の例外
           （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ImageEmbedderError
         """
-        try:
+        with map_send_errors(ImageEmbedderUnavailableError, ImageEmbedderError):
             response = await self._http.post(
                 "/embed", json={"image": base64.b64encode(image).decode("ascii")}
             )
-        except httpx2.TransportError as error:
-            raise ImageEmbedderUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise ImageEmbedderError from error
         if response.status_code == httpx2.codes.BAD_REQUEST:
             _raise_bad_request(response)
         return _parse_embedding(read_json(response, ImageEmbedderError))
@@ -119,10 +115,7 @@ def _parse_vector(value: Any, dimensions: int) -> list[float]:
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError
-    vector = [parse_vector_value(item, ImageEmbedderError) for item in value]
-    if not any(round_to_float32(item) for item in vector):
-        raise ImageEmbedderError
-    return vector
+    return parse_nonzero_vector(value, ImageEmbedderError)
 
 
 def _parse_model_name(value: Any) -> str:

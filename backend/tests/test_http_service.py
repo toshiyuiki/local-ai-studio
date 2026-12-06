@@ -7,6 +7,7 @@
 import math
 from typing import Any
 
+import httpx2
 import pytest
 
 from app.services.http_service import (
@@ -14,7 +15,9 @@ from app.services.http_service import (
     INT4_MAX,
     is_non_negative_int,
     is_positive_int,
+    map_send_errors,
     parse_finite_number,
+    parse_nonzero_vector,
     parse_vector_value,
     round_to_float32,
 )
@@ -104,3 +107,69 @@ def test_round_to_float32(value: float, expected: float) -> None:
 def test_round_to_float32_keeps_subnormal() -> None:
     """float32 の非正規化数（pgvector も 0 にしない）は 0 にしない。"""
     assert round_to_float32(1e-45) != 0.0
+
+
+def test_parse_nonzero_vector() -> None:
+    """値を float の配列にして返す（1 つでも float32 で 0 にならない値があれば受け取る）。"""
+    assert parse_nonzero_vector([0, 1e-45, -2], _ServiceError) == [0.0, 1e-45, -2.0]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [[0, 0], [0.0, -0.0], [1e-50, 1e-50], [1, math.nan], [1, 3.41e38]],
+    ids=["zero", "signed-zero", "float32-zero", "nan", "over"],
+)
+def test_parse_nonzero_vector_invalid(values: list[Any]) -> None:
+    """float32 ですべて 0・正しくない値があれば、渡した例外にする。"""
+    with pytest.raises(_ServiceError):
+        parse_nonzero_vector(values, _ServiceError)
+
+
+# ---- 送信の例外の変換（04_backend_base.md の「18.」の最後） ----
+
+
+class _UnavailableError(Exception):
+    """テスト用の、サービスの接続できない例外。"""
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.ConnectError("x"), httpx2.ReadTimeout("x"), httpx2.RemoteProtocolError("x")],
+    ids=["connect", "timeout", "protocol"],
+)
+def test_map_send_errors_transport(error: Exception) -> None:
+    """TransportError（とその子）は unavailable にし、元の例外をつなぐ。"""
+    with pytest.raises(_UnavailableError) as raised:
+        with map_send_errors(_UnavailableError, _ServiceError):
+            raise error
+
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.DecodingError("x"), httpx2.TooManyRedirects("x")],
+    ids=["decoding", "redirects"],
+)
+def test_map_send_errors_other_http_error(error: Exception) -> None:
+    """TransportError でない HTTPError は unexpected にし、元の例外をつなぐ。"""
+    with pytest.raises(_ServiceError) as raised:
+        with map_send_errors(_UnavailableError, _ServiceError):
+            raise error
+
+    assert raised.value.__cause__ is error
+
+
+def test_map_send_errors_passes_other_errors() -> None:
+    """httpx2 の例外でないものは、そのまま通す。"""
+    with pytest.raises(KeyError):
+        with map_send_errors(_UnavailableError, _ServiceError):
+            raise KeyError("x")
+
+
+def test_map_send_errors_no_error() -> None:
+    """例外がなければ何もしない。"""
+    with map_send_errors(_UnavailableError, _ServiceError):
+        value = 1
+
+    assert value == 1
