@@ -651,7 +651,7 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 | 値 | 保存する列 | 受け取る範囲 |
 |---|---|---|
-| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値（例：`1e-50`）は、pgvector が 0 にするので受け取る。ただし image-embedder の「すべて 0 の特徴は拒む」（`25_api_image_search.md`）は、float32 に丸めた値（`round_to_float32`）で判定する（`1e-50` だけの特徴は DB では 0 になり、コサイン距離が NaN になるため） |
+| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値（例：`1e-50`）は、pgvector が 0 にするので受け取る。ただし「すべて 0 の値は拒む」（image-embedder の特徴は `25_api_image_search.md`、Ollama の埋め込みは下の「Ollama のすべて 0 の埋め込み」）は、float32 に丸めた値（`round_to_float32`）で判定する（`1e-50` だけの値は DB では 0 になり、コサイン距離が NaN になるため） |
 | forma-runner の `vertex_count`・`face_count`・`components`・`elapsed_ms`、image-embedder の `width`・`height` | `integer` | 2^31 - 1 以下（Ollama のトークン数と同じ）。`http_service.py` の `is_non_negative_int`・`is_positive_int` で確かめる（使う所はすべて `integer` の列に入れるため、関数の中で上限を見る） |
 | voice の `duration_sec` | `voice_generations.audio_seconds`（`numeric(5,1)`。小数第 1 位に丸めて入れる） | 9999.9 以下 |
 
@@ -669,3 +669,13 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 ### 合わせて直す文書
 
 - 「3.」のディレクトリ構成に、フェーズ7（画像検索）・フェーズ9（3D モデル）で作ったファイルを書き足す（models・schemas・services・api・routes・tests・マイグレーション）
+
+### Ollama のすべて 0 の埋め込み（`feature/14-zero-embedding`）
+
+> ステータス：決定（2026-12-06）
+
+| 今の動き | 直したあと |
+|---|---|
+| Ollama の埋め込みが float32 に丸めるとすべて 0（`[0, 0, ...]`・`[1e-50, ...]`）でも受け取る。コサイン距離が NaN になるため、文書のチャンクなら検索でいつも最後に並び、RAG の質問なら距離で並べられず、関係のないチャンクを ID の順に根拠として使う。どちらもエラーにならないので気づけない | `_to_vector` で、float32 に丸めた値（`round_to_float32`）がすべて 0 なら `OllamaEmbedError` にする（image-embedder の特徴と同じ決まり。`25_api_image_search.md` の「2.」）。作業者は「埋め込みを作れませんでした」、RAG の送信は応答の失敗（`22_api_rag.md` の「4.」「6.」の今の扱い） |
+
+- テスト：`[0, 0]`・`[0.0, -0.0]`・`[1e-50, 1e-50]` は `OllamaEmbedError`。1 つでも float32 で 0 でない値（例：`[0, 1e-45]`）があれば受け取る

@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx2
 
-from app.services.http_service import parse_vector_value
+from app.services.http_service import parse_vector_value, round_to_float32
 
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
@@ -214,10 +214,15 @@ def _to_vector(item: object) -> list[float]:
     空・数でない・有限でない（NaN・Infinity・float に入らないほど大きい整数）・float32 に
     入らない値があれば OllamaEmbedError（04_backend_base.md の「18.」）。pgvector は
     これらを保存・検索できない。
+    float32（DB）に丸めるとすべて 0 になるときも OllamaEmbedError（コサイン距離が NaN になり、
+    検索で並べられないため。image-embedder の特徴と同じ決まり）。
     """
     if not isinstance(item, list) or not item:
         raise OllamaEmbedError
-    return [parse_vector_value(value, OllamaEmbedError) for value in item]
+    vector = [parse_vector_value(value, OllamaEmbedError) for value in item]
+    if not any(round_to_float32(value) for value in vector):
+        raise OllamaEmbedError
+    return vector
 
 
 def _parse_chat_line(line: str) -> dict[str, Any]:
