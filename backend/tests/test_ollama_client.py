@@ -404,6 +404,10 @@ async def test_embed_model_not_found() -> None:
         httpx2.Response(200, content=b'{"embeddings": [[0.1], [1e400]]}'),
         httpx2.Response(200, json={"embeddings": [[0.1], [1e300]]}),  # float32 に入らない
         httpx2.Response(200, json={"embeddings": [[0.1], [-3.41e38]]}),
+        # float32（DB）に丸めるとすべて 0（04 の「18.」）
+        httpx2.Response(200, json={"embeddings": [[0.1], [0, 0]]}),
+        httpx2.Response(200, json={"embeddings": [[0.1], [0.0, -0.0]]}),
+        httpx2.Response(200, json={"embeddings": [[0.1], [1e-50, 1e-50]]}),
         httpx2.Response(200, json=[1, 2]),
     ],
 )
@@ -411,6 +415,15 @@ async def test_embed_error_response(response: httpx2.Response) -> None:
     """エラーの応答・想定しない形の応答は OllamaEmbedError。"""
     with pytest.raises(OllamaEmbedError):
         await _client(lambda request: response).embed("m", ["一", "二"])
+
+
+@pytest.mark.anyio
+async def test_embed_accepts_one_non_zero_value() -> None:
+    """1 つでも float32 で 0 にならない値（非正規化数を含む）があれば受け取る（04 の「18.」）。"""
+    body = {"embeddings": [[0, 1e-45], [-0.0, -2]]}
+    client = _client(lambda _: httpx2.Response(200, json=body))
+
+    assert await client.embed("m", ["一", "二"]) == [[0.0, 1e-45], [0.0, -2.0]]
 
 
 @pytest.mark.anyio
