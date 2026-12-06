@@ -40,6 +40,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 - 名前は `use` で始め、View に渡す値と関数を `viewProps` として返す。ほかに Page が使う値（移る先など）があれば、`viewProps` と並べて返す
 - Context（ログイン状態）、`services/` の関数、React Router のフック（`useNavigate`・`useLocation`）を使ってよい
 - 表示の文言や、どのメッセージを出すかは Presenter（または画面の Model）で決め、View には文字列で渡す
+- Presenter が長くなった（目安 400 行を超えた）画面は、区画ごとのフック（`use<画面><区画>.ts`。例：`useModel3dScriptForm.ts`）に分けてよい。区画のフックは、その区画の状態・問い合わせ・送信を持ち、その区画の View の props（`viewProps`）を返す。ほかの区画や画面の Presenter が使う値（例：読み込みが 403 か、台本の区画の今の入力）は `viewProps` と並べて返し、区画どうしは画面の Presenter を通して渡す（3D モデルの画面では、台本の区画 → 詳細の向きだけ）。画面の Presenter（`use<画面>Presenter.ts`）は、プロジェクト・画面のアドレスを読み、区画のフックを呼んで `viewProps` にまとめる。区画のフックは画面の Presenter からだけ呼び、テストは画面の Presenter を通して行う（分ける前のテストをそのまま使う。フェーズ12。`feature/12-model3d-presenter-split`）
 
 ### 状態や処理がない画面・部品
 
@@ -267,7 +268,11 @@ frontend/src/
 │   │   ├── ImageLibrariesPage.tsx・useImageLibrariesPresenter.ts・ImageLibrariesView.tsx  # View はグリッドと元の画像のダイアログを含む
 │   │   └── imageLibrariesModel.ts        # この画面の Model（ライブラリの説明、件数・大きさの文言、エラーの文言）
 │   ├── model3d/                    # /projects/:projectId/model3d/:itemId?（18_screen_model3d.md。feature/9-model3d-screen）
-│   │   ├── Model3dPage.tsx・useModel3dPresenter.ts・Model3dView.tsx
+│   │   ├── Model3dPage.tsx・useModel3dPresenter.ts・Model3dView.tsx  # Presenter は区画のフックをまとめる（プロジェクト・アドレス・403 の取り直し・無効の表示）
+│   │   ├── useModel3dScriptForm.ts       # 台本の区画のフック（入力・作る・LLM 用の説明の取得とコピー・エラーのコピー・手でコピーするダイアログ）。フェーズ12 で分けた
+│   │   ├── useModel3dDetail.ts           # 詳細のフック（1 件の取得・名前の変更・台本を写す・削除・確認のダイアログ）。フェーズ12 で分けた
+│   │   ├── useModel3dList.ts             # 一覧のフック（一覧の取得・カード）。フェーズ12 で分けた
+│   │   ├── model3dPresenterShared.ts     # 区画のフックで共通の処理（区画のフックの引数の型、プロジェクト・一覧の取り直し、変わった 3D モデルのキャッシュへの反映、プロジェクトが変わったら送信を外す）。フェーズ12 で分けた
 │   │   ├── Model3dScriptFormView.tsx     # 台本の区画（LLM 用の説明のコピー、お知らせ、台本のエラーとコピー）
 │   │   ├── Model3dDetailView.tsx         # 詳細（3D 表示・プレビュー・名前の変更・数値・知らせ・ダウンロード・台本。確認のダイアログを含む）
 │   │   ├── Model3dListView.tsx           # 自分の 3D モデルの一覧（カード）
@@ -431,7 +436,7 @@ frontend/src/
 
 ### サーバーのデータ（TanStack Query）
 
-- `useQuery`・`useMutation` は Presenter の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
+- `useQuery`・`useMutation` は Presenter（区画のフックに分けた画面は、区画のフック。「2.」）の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
 - 問い合わせのキー（queryKey）は、機能ごとに `services/<機能>/queryKeys.ts` にまとめる（変更のあとに、一覧を取り直す指定で使うため）。React に依存しない値なので `services/` に置ける
 - ログイン状態（AuthContext）は、今の作りのまま（TanStack Query に移さない）
 
