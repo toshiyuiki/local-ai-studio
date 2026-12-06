@@ -1,0 +1,20 @@
+/* 表の上の注記（利用状況のトークン数） */
+.table-note {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/* 一覧の絞り込み（操作ログ・利用状況） */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+/* 表の下の「さらに読み込む」 */
+.load-more {
+  margin-top: var(--space-md);
+}

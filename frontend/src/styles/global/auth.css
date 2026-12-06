@@ -1,0 +1,68 @@
+/* ログイン画面（画面の中央にフォーム） */
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 360px;
+  padding: var(--space-lg);
+}
+
+.login-form__service {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+
+.login-form__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* パスワードの変更画面 */
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 400px;
+}
+
+/*
+ * ヘッダーのメニューを開くボタン（プロジェクトの切り替え・ユーザーメニュー。17_screen_layout.md の「5.」）。
+ * 枠を付け、マウスを乗せたときに背景の色を変え、カーソルを指の形にする。
+ * 押せないときは枠を薄くし、カーソルを変えない
+ */
+.header-menu-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 10px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: inherit;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.header-menu-button:hover:not(:disabled),
+.header-menu-button[aria-expanded='true'] {
+  background: var(--surface-3);
+}
+
+.header-menu-button:disabled {
+  border-color: var(--border-subtle);
+  cursor: default;
+}
