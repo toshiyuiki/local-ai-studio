@@ -357,7 +357,7 @@ frontend/src/
 └── styles/                     # variables.css（CSS 変数。03 の「4.」）・global.css（global/ の下のファイルを順に @import するだけ）
     └── global/                 # 全体のスタイルを、元の続いた範囲で分けたもの（base・layout・controls・auth・header-menus・
                                 #   tables-dialogs・admin・conversation・images・sound-voice・admin-lists・image-libraries・
-                                #   image-search・model3d。フェーズ19 の「12.」の①。読み込む順を変えない）
+                                #   image-search・model3d。この文書の「12.」の①。読み込む順を変えない）
 ```
 
 - `frontend/public/favicon.svg`：ファビコン（ロゴと同じ絵柄。03 の「4.」。`feature/8-design-base`）
@@ -623,27 +623,40 @@ frontend/src/
 
 | ファイル | 元の行 | 中身 |
 |---|---|---|
-| `base.css` | 1〜135 | 全体の基本、背景、見出し、コード、動きを減らす設定、すりガラスのパネル・カード |
-| `layout.css` | 136〜304 | 画面の土台、ヘッダー、ロゴ、サイドバー、メニュー・会話の一覧の項目、トップ画面の状態 |
+| `base.css` | 1〜135 | 全体の基本、背景、見出し、コード、動きを減らす設定、アイコン、すりガラスのパネル・カード |
+| `layout.css` | 136〜304 | 画面の土台、右のカラム、ヘッダー、ロゴ、サイドバー、メニュー・会話の一覧の項目、トップ画面の状態 |
 | `controls.css` | 305〜507 | メッセージ、読み込み中の表示、フォームの共通部品、入力欄、ボタン |
-| `auth.css` | 508〜576 | ログイン画面、パスワードの変更画面 |
-| `header-menus.css` | 577〜741 | ヘッダーのユーザーメニュー（テーマ）、プロジェクトの切り替え |
-| `tables-dialogs.css` | 742〜911 | 入力欄のエラーと補足、押せない選択肢、表、ダイアログ、手でコピーするダイアログ |
+| `auth.css` | 508〜546 | ログイン画面、パスワードの変更画面 |
+| `header-menus.css` | 547〜741 | ヘッダーのメニューを開くボタン、ユーザーメニュー（テーマ）、プロジェクトの切り替え |
+| `tables-dialogs.css` | 742〜911 | 入力欄のエラーと補足・fieldset・チェックボックス、押せない選択肢、表、ダイアログ、手でコピーするダイアログ |
 | `admin.css` | 912〜942 | 管理画面、表の「操作」の列、文書の登録の結果 |
-| `conversation.css` | 943〜1291 | 会話の一覧、チャット・RAG の画面、根拠、入力欄、読み上げだけの文字 |
-| `images.css` | 1292〜1445 | 画像生成・画像検索の外側、入力のまとまり、一覧・結果 |
-| `sound-voice.css` | 1446〜1510 | 効果音・ボイスの画面 |
+| `conversation.css` | 943〜1291 | 会話の一覧、チャット・RAG の画面、根拠、入力欄。最後に、読み上げだけに残す文字（`.visually-hidden`。会話の画面のほか、`FieldLabel.tsx`・3D モデルの一覧でも使う共通の部品。`controls.css` の `.form-field__label` より後に置く必要があるので、ここから動かさない） |
+| `images.css` | 1292〜1445 | 画像生成・画像検索・画像ライブラリ・3D モデル・効果音・ボイスの画面で共通の外側、入力のまとまり（画像生成・画像検索・効果音・ボイス）、生成の一覧・結果の見出し（画像・効果音・ボイスで共通） |
+| `sound-voice.css` | 1446〜1510 | 効果音・ボイスの画面だけの部品（例のボタン、日本語の注意、文章の説明と文字数） |
 | `admin-lists.css` | 1511〜1531 | 表の上の注記、一覧の絞り込み、「さらに読み込む」 |
-| `image-libraries.css` | 1532〜1661 | 画像ライブラリの画像の一覧、サムネイル、元の画像のダイアログ、画像の追加のダイアログ |
-| `image-search.css` | 1662〜1785 | 画像検索の画面、画像ライブラリの画面 |
+| `image-libraries.css` | 1532〜1661 | 画像ライブラリの画像の一覧（画像検索の結果と共通）、サムネイル、元の画像のダイアログ、画像の追加のダイアログ |
+| `image-search.css` | 1662〜1785 | 画像検索の画面、画像ライブラリの画面（一般ユーザー） |
 | `model3d.css` | 1786〜2038 | 3D モデルの画面 |
 
-- 確かめ方：14 のファイルを順につなぐと、元の `global.css` と同じ中身になる。`npm run build` で作った CSS が、分ける前と同じになる
+- 「元の行」は、ファイルの間の区切りの空行を含めた範囲（区切りの空行はファイルに入れない）
+- 中身のコメントは変えない。コメントの「上の『すりガラスのカード』」などは、分ける前の `global.css` の中での位置を指す（今は前のファイルにある）
+- 確かめ方：14 のファイルを、空行 1 つをはさんで順につなぐと、元の `global.css` とバイト単位で同じになる。`npm run build` で作った CSS が、分ける前と同じになる
 
 ### ② `components/conversation/useConversationScreen.ts`（430 行。`feature/19-conversation-send`）
 
 - 送信の部分（作成中のやり取りの状態、通信中の送信、ほかの会話・画面へ移ったら通信を切る処理、会話の作成とアドレスの置き換え、ストリームの読み込み、停止、取り直し）を、`components/conversation/useConversationSend.ts`（フック）に分ける（「2.」の区画のフックと同じ考え方）
 - `useConversationScreen.ts` に残すもの：アドレスと画面の状態（入力・選んだモデル・エラー・ダイアログ）、会話の取得、403 の取り直し、削除、送れるかの判定、View に渡す値
-- 2 つの間で渡すもの：`useConversationScreen` は、プロジェクト・種類の API・会話の作成に使う値・アドレスの会話・置き換えを待っている会話と、画面の状態を変える関数（入力を空にする・戻す、エラーを出す、置き換えを待つ、見つからない会話）を渡す。`useConversationSend` は、表示する作成中のやり取り・生成中か・送っている途中か・`send(content, model)`・`stop` を返す
+- 2 つの間で渡すもの：`useConversationScreen` は、プロジェクト・種類の API・会話の作成に使う値・アドレスの会話・置き換えを待っている会話と、画面の状態を変える関数（`callbacks`）を渡す。`useConversationSend` は、表示する作成中のやり取り（`currentLive`）・生成中か（`generating`）・送信から取り直しまでの間か（`busy`）・`send(content, model)`・`stop` を返す。`busy` は `canSend` の判定に使うので、`useConversationSend` を先に呼ぶ
+- `callbacks`（どれも今の `send` の中の処理と同じ）
+
+| 関数 | すること |
+|---|---|
+| `onSendStart` | 送り始めに、入力欄を空にし、送信のエラー・応答の下の文言・メインの上のエラーの 3 つを消す |
+| `restoreInput(content)` | 入力欄が空なら、送った内容を戻す（送信に失敗した・応答が始まる前に停止したとき） |
+| `showSendError(message)` | 入力欄の上に送信のエラーを出す |
+| `showStreamNotice(notice)` | 応答の下に文言を出す（error の行の detail、受信が途切れたとき） |
+| `waitNavigation(id)` | 新しい会話で作った会話へのアドレスの置き換えを待つ（`pendingNavId` を設定する） |
+| `markMissing(id)` | 送り先の会話が見つからなかった（404） |
+
 - 送れるかの判定（`canSend`）は今と同じく `useConversationScreen` が行い、`send` を呼ぶ前に確かめる
 - 確かめ方：今の `tests/pages/chat/useChatPresenter.test.ts`・`tests/pages/rag/useRagPresenter.test.ts` などの会話の画面のテストが、中身を変えずに通る
