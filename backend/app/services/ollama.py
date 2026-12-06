@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx2
 
-from app.services.http_service import parse_nonzero_vector
+from app.services.http_service import map_send_errors, parse_nonzero_vector
 
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
@@ -116,6 +116,8 @@ class OllamaClient:
 
         接続できない・タイムアウト・エラーの応答・想定しない形の応答は OllamaUnavailableError。
         """
+        # 一覧は何でも OllamaUnavailableError にする（21_api_llm_chat.md）ため、
+        # 送信の例外を分ける map_send_errors（04 の「18.」）は使わない
         try:
             response = await self._http.get("/api/tags")
             response.raise_for_status()
@@ -148,7 +150,9 @@ class OllamaClient:
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "stream": True,
         }
-        try:
+        # 接続の失敗・タイムアウト・通信の途切れ（途中で接続を閉じた RemoteProtocolError も含む）は
+        # OllamaUnavailableError、ほかの httpx2 の例外は OllamaChatError（04 の「17.」「18.」）
+        with map_send_errors(OllamaUnavailableError, OllamaChatError):
             async with self._http.stream("POST", "/api/chat", json=body) as response:
                 if response.status_code == 404:
                     raise OllamaModelNotFoundError
@@ -172,11 +176,6 @@ class OllamaClient:
                 if not done:
                     # 最後の行（done: true）が届く前に終わった
                     raise OllamaChatError
-        # 接続の失敗・タイムアウト・通信の途切れ（途中で接続を閉じた RemoteProtocolError も含む）
-        except httpx2.TransportError as error:
-            raise OllamaUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise OllamaChatError from error
 
     async def embed(self, model: str, inputs: Sequence[str]) -> list[list[float]]:
         """Ollama の /api/embed で、inputs のそれぞれの埋め込みを、同じ順に返す。
@@ -189,12 +188,8 @@ class OllamaClient:
         Ollama が後ろを切り捨てる（/api/embed の既定の動き。22_api_rag.md の「2.」）。
         """
         texts = list(inputs)
-        try:
+        with map_send_errors(OllamaUnavailableError, OllamaEmbedError):
             response = await self._http.post("/api/embed", json={"model": model, "input": texts})
-        except httpx2.TransportError as error:
-            raise OllamaUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise OllamaEmbedError from error
         if response.status_code == 404:
             raise OllamaEmbedModelNotFoundError
         if response.status_code != 200:

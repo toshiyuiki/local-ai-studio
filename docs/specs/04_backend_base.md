@@ -144,6 +144,7 @@ backend/
     ├── fake_image_embedder.py  # image-embedder の偽物（25_api_image_search.md）
     ├── fake_forma_runner.py    # forma-runner の偽物（26_api_model3d.md）
     ├── http_errors.py    # 接続の失敗でない httpx2 の例外を起こす MockTransport の応答（「17.」）
+    ├── vectors.py        # テストで使う、長さ 1 のベクトル（unit_vector。Ollama・image-embedder の偽物とテストで共通）
     ├── test_health.py
     ├── test_external_service.py・test_http_service.py
     ├── test_image_embedder_client.py・test_forma_runner_client.py

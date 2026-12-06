@@ -18,6 +18,7 @@ from app.models.image_library import (
 from app.services.http_service import (
     decode_base64,
     is_positive_int,
+    map_send_errors,
     parse_nonzero_vector,
     read_json,
 )
@@ -84,14 +85,10 @@ class ImageEmbedderClient:
         - ほかのエラーの応答・想定しない形の応答・次元の違い・ほかの httpx2 の例外
           （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ImageEmbedderError
         """
-        try:
+        with map_send_errors(ImageEmbedderUnavailableError, ImageEmbedderError):
             response = await self._http.post(
                 "/embed", json={"image": base64.b64encode(image).decode("ascii")}
             )
-        except httpx2.TransportError as error:
-            raise ImageEmbedderUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise ImageEmbedderError from error
         if response.status_code == httpx2.codes.BAD_REQUEST:
             _raise_bad_request(response)
         return _parse_embedding(read_json(response, ImageEmbedderError))

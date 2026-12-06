@@ -1,4 +1,4 @@
-"""外部サービスの応答を確かめる共通の処理（04_backend_base.md の「17.」）。
+"""外部サービスの送信の例外の変換と、応答の確かめの共通の処理（04 の「17.」「18.」）。
 
 外部サービスのクライアント（app/services/ollama.py・comfyui.py・image_embedder.py・
 forma_runner.py・voice_client.py）から使う。投げる例外のクラスは、サービスごとのもの
@@ -9,6 +9,8 @@ import base64
 import binascii
 import math
 import struct
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx2
@@ -19,6 +21,25 @@ INT4_MAX = 2**31 - 1
 
 # 埋め込みの値の絶対値の最大（pgvector の vector は float32 で持つため）
 FLOAT32_MAX = 3.4028234663852886e38
+
+
+@contextmanager
+def map_send_errors(unavailable: type[Exception], unexpected: type[Exception]) -> Iterator[None]:
+    """with 文の中で起きた httpx2 の送信の例外を、サービスの例外に変える（04 の「17.」「18.」）。
+
+    - TransportError（接続の失敗・タイムアウト・通信の途切れ）：unavailable（接続できない）
+    - それ以外の HTTPError（応答の圧縮が壊れているなど）：unexpected（想定しない応答）
+    - ほかの例外：そのまま通す
+
+    サービスごとの区別がある所（Ollama・ComfyUI の一覧、voice）では使わず、各クライアントで分ける。
+    with 文の形にするのは、応答を少しずつ読むストリーミングでも使えるようにするため。
+    """
+    try:
+        yield
+    except httpx2.TransportError as error:
+        raise unavailable from error
+    except httpx2.HTTPError as error:
+        raise unexpected from error
 
 
 def raise_for_status(response: httpx2.Response, error: type[Exception]) -> None:

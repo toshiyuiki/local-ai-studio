@@ -7,6 +7,7 @@
 import math
 from typing import Any
 
+import httpx2
 import pytest
 
 from app.services.http_service import (
@@ -14,6 +15,7 @@ from app.services.http_service import (
     INT4_MAX,
     is_non_negative_int,
     is_positive_int,
+    map_send_errors,
     parse_finite_number,
     parse_nonzero_vector,
     parse_vector_value,
@@ -121,3 +123,53 @@ def test_parse_nonzero_vector_invalid(values: list[Any]) -> None:
     """float32 ですべて 0・正しくない値があれば、渡した例外にする。"""
     with pytest.raises(_ServiceError):
         parse_nonzero_vector(values, _ServiceError)
+
+
+# ---- 送信の例外の変換（04_backend_base.md の「18.」の最後） ----
+
+
+class _UnavailableError(Exception):
+    """テスト用の、サービスの接続できない例外。"""
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.ConnectError("x"), httpx2.ReadTimeout("x"), httpx2.RemoteProtocolError("x")],
+    ids=["connect", "timeout", "protocol"],
+)
+def test_map_send_errors_transport(error: Exception) -> None:
+    """TransportError（とその子）は unavailable にし、元の例外をつなぐ。"""
+    with pytest.raises(_UnavailableError) as raised:
+        with map_send_errors(_UnavailableError, _ServiceError):
+            raise error
+
+    assert raised.value.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx2.DecodingError("x"), httpx2.TooManyRedirects("x")],
+    ids=["decoding", "redirects"],
+)
+def test_map_send_errors_other_http_error(error: Exception) -> None:
+    """TransportError でない HTTPError は unexpected にし、元の例外をつなぐ。"""
+    with pytest.raises(_ServiceError) as raised:
+        with map_send_errors(_UnavailableError, _ServiceError):
+            raise error
+
+    assert raised.value.__cause__ is error
+
+
+def test_map_send_errors_passes_other_errors() -> None:
+    """httpx2 の例外でないものは、そのまま通す。"""
+    with pytest.raises(KeyError):
+        with map_send_errors(_UnavailableError, _ServiceError):
+            raise KeyError("x")
+
+
+def test_map_send_errors_no_error() -> None:
+    """例外がなければ何もしない。"""
+    with map_send_errors(_UnavailableError, _ServiceError):
+        value = 1
+
+    assert value == 1

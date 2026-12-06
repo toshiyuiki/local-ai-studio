@@ -11,7 +11,7 @@ from typing import Any
 import httpx2
 
 from app.models.generation import COMFYUI_PROMPT_ID_MAX_LENGTH
-from app.services.http_service import parse_json
+from app.services.http_service import map_send_errors, parse_json
 
 # 接続は 5 秒、読み込みは 30 秒（どの呼び出しもすぐ返るため。
 # 生成を待つのは、作業者の確認の繰り返しで行う）
@@ -91,6 +91,8 @@ class ComfyUIClient:
 
     async def _list_models(self, folder: str) -> list[str]:
         """ComfyUI の GET /models/{folder}（ファイル名の配列）を読む。"""
+        # 一覧は何でも ComfyUIUnavailableError（API では 503。23_api_image.md の「3.」）にするため、
+        # 送信の例外を分ける map_send_errors（04 の「18.」）は使わない
         try:
             response = await self._http.get(f"/models/{folder}")
             response.raise_for_status()
@@ -174,13 +176,10 @@ class ComfyUIClient:
 
         接続できない・タイムアウトは ComfyUIUnavailableError、エラーの応答は ComfyUIError。
         """
-        try:
+        # エラーの応答（raise_for_status の HTTPStatusError）も、中に入れて ComfyUIError にする
+        with map_send_errors(ComfyUIUnavailableError, ComfyUIError):
             response = await self._http.request(method, path, **kwargs)
             response.raise_for_status()
-        except httpx2.TransportError as error:
-            raise ComfyUIUnavailableError from error
-        except httpx2.HTTPError as error:
-            raise ComfyUIError from error
         return response
 
     async def _request_json(self, method: str, path: str, **kwargs: Any) -> Any:
