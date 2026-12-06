@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ProjectFeatureViewProps } from '../../components/ProjectFeatureView';
-import { useElapsedNow } from '../../components/generations/useElapsedNow';
-import { useProjectOutletContext } from '../../layouts/ProjectLayout/projectOutletContext';
 import {
-  isForbiddenError,
-  isLoadingQuery,
-  toLoadErrorMessage,
-} from '../../services/errors/loadErrors';
-import { toOperationErrorMessage } from '../../services/errors/operationErrors';
-import { generationsRefetchInterval } from '../../services/generations/generationStatus';
+  useGenerationList,
+  type GenerationListApi,
+} from '../../components/generations/useGenerationList';
+import { useProjectOutletContext } from '../../layouts/ProjectLayout/projectOutletContext';
+import { isForbiddenError } from '../../services/errors/loadErrors';
 import {
   cancelImageGeneration,
   createImageGeneration,
@@ -47,10 +44,9 @@ import {
   toCreateErrorAction,
   toGenerationItem,
 } from './imageGenerationList';
-import type { GenerationListStatus } from './ImageGenerationListView';
 import type { ImagesViewProps } from './ImagesView';
 
-/** 画面の状態（ほかのプロジェクトへ移ったら、まとめて捨てる） */
+/** 画面の状態（ほかのプロジェクトへ移ったら、まとめて捨てる。一覧の上のエラー・削除の確認は useGenerationList が持つ） */
 type ImagesUiState = {
   form: ImageForm;
   /** 「生成する」を押したあとか（押すまでは確認の理由を出さない） */
@@ -59,10 +55,6 @@ type ImagesUiState = {
   sendError: string | null;
   /** 入力欄の上に出すお知らせ（「同じ設定で入力」で写さなかったものがあるとき） */
   notice: string | null;
-  /** 一覧の上に出すエラー（取り消し・削除の失敗） */
-  listMessage: string | null;
-  /** 削除の確認をしている生成 */
-  deleting: ImageGeneration | null;
   /** 入力欄までスクロールする合図（「同じ設定で入力」のたびに増やす） */
   scrollRequest: number;
 };
@@ -72,9 +64,15 @@ const INITIAL_UI: ImagesUiState = {
   showErrors: false,
   sendError: null,
   notice: null,
-  listMessage: null,
-  deleting: null,
   scrollRequest: 0,
+};
+
+/** 生成の一覧の API（components/generations/useGenerationList.ts に渡す） */
+const IMAGE_GENERATION_LIST_API: GenerationListApi<ImageGeneration> = {
+  queryKey: imageQueryKeys.generations,
+  fetchList: fetchImageGenerations,
+  cancel: cancelImageGeneration,
+  remove: deleteImageGeneration,
 };
 
 /** プロジェクトの情報を取り直す（選択肢・画像生成の有効・無効が変わったとき） */
@@ -90,9 +88,6 @@ function refreshGenerationsOf(queryClient: QueryClient, projectId: number) {
 /** 生成の作成で送る値（送ったときのプロジェクトの ID を入れる） */
 type CreateVariables = { projectId: number; request: ImageGenerationCreateRequest };
 
-/** 取り消し・削除で送る値（送ったときのプロジェクトの ID を入れる） */
-type GenerationVariables = { projectId: number; id: number };
-
 export type ImagesPresenter = {
   /** 画像生成が無効なプロジェクトのときの表示。有効なら null */
   disabledViewProps: ProjectFeatureViewProps | null;
@@ -100,7 +95,8 @@ export type ImagesPresenter = {
 };
 
 // 画像生成の画面の Presenter（14_screen_image.md の「3.」）。
-// 入力欄（確認・送信）と、生成の一覧（2 秒ごとの取り直し・経過時間・取り消し・削除・同じ設定で入力）を扱う。
+// 入力欄（確認・送信）を扱う。生成の一覧（2 秒ごとの取り直し・経過時間・取り消し・削除）は効果音・ボイスと共通
+// （components/generations/useGenerationList.ts）で、「同じ設定で入力」で入力欄に写すのはここで行う。
 // 画面での確認は表示のためだけで、メンバー・機能・モデル・LoRA の許可・生成の持ち主はサーバーが確かめる
 export function useImagesPresenter(): ImagesPresenter {
   const { project } = useProjectOutletContext();
@@ -136,23 +132,21 @@ export function useImagesPresenter(): ImagesPresenter {
   const loraKeyRef = useRef(0);
   const nextLoraKey = () => ++loraKeyRef.current;
 
-  const generationsQuery = useQuery({
-    queryKey: imageQueryKeys.generations(projectId),
-    queryFn: () => fetchImageGenerations(projectId),
+  const { generationsQuery, listViewProps } = useGenerationList({
+    projectId,
     enabled,
-    // 待ち・生成中の生成がある間だけ、2 秒ごとに取り直す（画面を離れれば止まる。エラーの間は止める）
-    refetchInterval: (query) => generationsRefetchInterval(query.state),
+    api: IMAGE_GENERATION_LIST_API,
+    toItem: toGenerationItem,
+    emptyMessage: EMPTY_GENERATIONS_MESSAGE,
+    deleteConfirmMessage: DELETE_CONFIRM_MESSAGE,
+    onReuse: reuse,
   });
-  const generations = generationsQuery.data ?? [];
 
   // 読み込みが 403（画像生成が無効になった）なら、プロジェクトの情報を取り直す（無効の表示に変わる）
   const forbidden = isForbiddenError(generationsQuery.error);
   useEffect(() => {
     if (forbidden) refreshProject(queryClient, projectId);
   }, [forbidden, projectId, queryClient]);
-
-  // 生成中の生成がある間、経過時間を 1 秒ごとに数え直す
-  const now = useElapsedNow(generationsQuery.data);
 
   // 送信の API は、送ったときのプロジェクトの ID を変数に入れて送る（3D モデルの画面と同じ作り。14_screen_image.md）。
   // useMutation に渡した設定は、送っている途中でも描き直しのたびに新しいものに置き換わるため、ここには取り直し
@@ -170,45 +164,16 @@ export function useImagesPresenter(): ImagesPresenter {
     },
   });
 
-  const cancelMutation = useMutation({
-    mutationFn: ({ projectId: sentProjectId, id }: GenerationVariables) =>
-      cancelImageGeneration(sentProjectId, id),
-    onSuccess: (_, { projectId: sentProjectId }) =>
-      refreshGenerationsOf(queryClient, sentProjectId),
-    // 409（すでに終わっていた）などは、今の一覧を取り直す（文言は呼び出しごとの callback で出す）
-    onError: (_, { projectId: sentProjectId }) => {
-      void refreshGenerationsOf(queryClient, sentProjectId);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: ({ projectId: sentProjectId, id }: GenerationVariables) =>
-      deleteImageGeneration(sentProjectId, id),
-    onSuccess: (_, { projectId: sentProjectId }) =>
-      refreshGenerationsOf(queryClient, sentProjectId),
-    onError: (_, { projectId: sentProjectId }) => {
-      void refreshGenerationsOf(queryClient, sentProjectId);
-    },
-  });
-
   // ほかのプロジェクトへ移ったら（画面は作り直されない）、前のプロジェクトで送っている途中の送信から、この画面を外す。
   // 外した送信の呼び出しごとの callback（エラーの表示など）は動かない。取り直しは送ったプロジェクトの ID で行う
   const { reset: resetCreate } = createMutation;
-  const { reset: resetCancel } = cancelMutation;
-  const { reset: resetDelete } = deleteMutation;
   useEffect(() => {
-    return () => {
-      resetCreate();
-      resetCancel();
-      resetDelete();
-    };
-  }, [projectId, resetCreate, resetCancel, resetDelete]);
+    return () => resetCreate();
+  }, [projectId, resetCreate]);
 
   // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す（切り替えた先では押せる。
   // 切り替えてから上の reset が動くまでの 1 回の描画でも出さないため）
   const creating = createMutation.isPending && createMutation.variables?.projectId === projectId;
-  const canceling = cancelMutation.isPending && cancelMutation.variables?.projectId === projectId;
-  const deletingNow = deleteMutation.isPending && deleteMutation.variables?.projectId === projectId;
 
   const model = resolveModel(models, form.model);
   const check = model !== null ? checkImageForm(form, model) : null;
@@ -227,29 +192,6 @@ export function useImagesPresenter(): ImagesPresenter {
     );
   }
 
-  function cancel(id: number) {
-    if (canceling) return;
-    patchUi({ listMessage: null });
-    cancelMutation.mutate(
-      { projectId, id },
-      {
-        // 409（すでに終わっていた）などは、API のメッセージを出す
-        onError: (error) => patchUi({ listMessage: toOperationErrorMessage(error, '取り消し') }),
-      },
-    );
-  }
-
-  function confirmDelete(id: number) {
-    if (deletingNow) return;
-    deleteMutation.mutate(
-      { projectId, id },
-      {
-        onError: (error) => patchUi({ listMessage: toOperationErrorMessage(error, '削除') }),
-        onSettled: () => patchUi({ deleting: null }),
-      },
-    );
-  }
-
   /** LoRA の行を変える */
   function updateLoras(update: (rows: LoraRow[]) => LoraRow[]) {
     setUi((state) => ({ ...state, form: { ...state.form, loras: update(state.form.loras) } }));
@@ -262,9 +204,8 @@ export function useImagesPresenter(): ImagesPresenter {
     updateLoras((rows) => [...rows, { key, name, strength: INITIAL_LORA_STRENGTH }]);
   }
 
-  function reuse(generationId: number) {
-    const generation = generations.find((g) => g.id === generationId);
-    if (!generation) return;
+  /** 「同じ設定で入力」（使えなくなったモデル・LoRA は写さず、お知らせを出す） */
+  function reuse(generation: ImageGeneration) {
     const copied = copyGenerationToForm(generation, form, models, loras, nextLoraKey);
     setUi((state) => ({
       ...state,
@@ -275,20 +216,6 @@ export function useImagesPresenter(): ImagesPresenter {
     }));
   }
 
-  function listStatus(): GenerationListStatus | null {
-    if (isLoadingQuery(generationsQuery)) return { kind: 'loading' };
-    if (generationsQuery.isError) {
-      return { kind: 'error', message: toLoadErrorMessage(generationsQuery.error, '生成の一覧') };
-    }
-    return null;
-  }
-
-  const busyId = canceling
-    ? (cancelMutation.variables?.id ?? null)
-    : deletingNow
-      ? (deleteMutation.variables?.id ?? null)
-      : null;
-  const deleting = ui.deleting;
   const title = featureInfo('image').label;
 
   return {
@@ -350,34 +277,7 @@ export function useImagesPresenter(): ImagesPresenter {
             }
           : null,
       formUnavailableMessage: NO_IMAGE_MODEL_MESSAGE,
-      list: {
-        status: listStatus(),
-        items: generations.map((generation) => toGenerationItem(generation, projectId, now)),
-        message: ui.listMessage,
-        busyId,
-        emptyMessage: EMPTY_GENERATIONS_MESSAGE,
-        onReload: () => void generationsQuery.refetch(),
-        onCancel: cancel,
-        onReuse: reuse,
-        onDelete: (id) => {
-          const generation = generations.find((g) => g.id === id);
-          if (!generation) return;
-          patchUi({ listMessage: null, deleting: generation });
-        },
-        confirm: deleting
-          ? {
-              title: '生成を削除する',
-              message: DELETE_CONFIRM_MESSAGE,
-              confirmLabel: '削除する',
-              danger: true,
-              busy: deletingNow,
-              onConfirm: () => confirmDelete(deleting.id),
-              onCancel: () => {
-                if (!deletingNow) patchUi({ deleting: null });
-              },
-            }
-          : null,
-      },
+      list: listViewProps,
     },
   };
 }

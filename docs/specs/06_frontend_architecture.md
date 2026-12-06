@@ -87,8 +87,9 @@ frontend/src/
 │   ├── voice/                      # ボイス：voiceApi.ts（声の一覧、生成の一覧・作成・取り消し・削除）、types.ts、queryKeys.ts（声の一覧・生成の一覧）、
 │   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（1A_screen_voice.md。feature/11-voice-screen）
 │   ├── generations/
-│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
-│   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
+│   │   ├── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
+│   │   │                           #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
+│   │   └── createError.ts          # 生成の作成のエラーを画面ですることに変える共通の処理（3 画面の toCreateErrorAction が使う。フェーズ18 の「11.」の①）
 │   ├── clipboard/
 │   │   └── clipboard.ts            # クリップボードへの写し（copyText。writeText、なければ execCommand。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen、18 の「8.」で見直し）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
@@ -212,8 +213,12 @@ frontend/src/
 │   │   ├── FilterSelectView.tsx    # 絞り込みの選択欄（View のみ。型 SelectFilter）
 │   │   ├── PeriodFilterView.tsx    # 期間の選択欄と「期間を指定」の日付の入力欄（View のみ。型 PeriodFilter）
 │   │   └── usePeriodFilter.ts      # 期間の state・「期間を指定」を初めて選んだときの日付・期間の計算の結果と View に渡す値（Presenter で使う共通のフック）
-│   ├── generations/                # 画像生成と効果音の生成の一覧で共通（refactor/10）
-│   │   └── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
+│   ├── generations/                # 画像生成・効果音・ボイスの生成の一覧で共通（refactor/10。フェーズ18 で View とフックを足した）
+│   │   ├── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
+│   │   ├── useGenerationList.ts    # 生成の一覧の処理（取得・2 秒ごとの取り直し・経過時間・取り消し・削除と確認・一覧の上のエラー）と、
+│   │   │                           #   一覧の View に渡す値。Presenter で使う共通のフック（フェーズ18 の「11.」の③）
+│   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（クラス名の前置きと 1 件の中身は各画面の View が渡す。フェーズ18 の「11.」の②）
+│   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18 の「11.」の②）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
 │   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える）
 │   │   ├── ConversationView.tsx・ConversationMessageListView.tsx・ConversationComposerView.tsx  # 画面・メッセージの一覧・入力欄
@@ -257,10 +262,11 @@ frontend/src/
 │   ├── images/                     # /projects/:projectId/images（14_screen_image.md の「3.」）
 │   │   ├── ImagesPage.tsx・useImagesPresenter.ts・ImagesView.tsx
 │   │   ├── ImageGenerationFormView.tsx   # 入力欄
-│   │   ├── ImageGenerationListView.tsx   # 生成の一覧（削除の確認のダイアログを含む）
+│   │   ├── ImageGenerationListView.tsx   # 生成の一覧（共通の components/generations/GenerationListView.tsx に、画像の並び・プロンプト・設定の要約を渡す。フェーズ18）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
 │   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
-│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts。
+│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts
+│   │                                     #   （components/generations/useGenerationList.ts の中で使う）。
 │   │                                     #   取り消し・削除のエラーの文言は services/errors/operationErrors.ts）
 │   ├── image-search/               # /projects/:projectId/image-search（16_screen_image_search.md の「4.」〜「6.」）
 │   │   ├── ImageSearchPage.tsx・useImageSearchPresenter.ts・ImageSearchView.tsx
@@ -284,14 +290,14 @@ frontend/src/
 │   ├── sound/                      # /projects/:projectId/sound（19_screen_sound.md。feature/10-sound-screen。作りは画像生成と同じ）
 │   │   ├── SoundPage.tsx・useSoundPresenter.ts・SoundView.tsx  # View は一番下にライセンスの説明を出す
 │   │   ├── SoundFormView.tsx             # 入力欄（例のボタン、日本語の注意）
-│   │   ├── SoundGenerationListView.tsx   # 生成の一覧（再生の <audio>、ダウンロードの <a download>、削除の確認のダイアログを含む）
+│   │   ├── SoundGenerationListView.tsx   # 生成の一覧（共通の GenerationListView.tsx に、説明・設定の要約・音（GenerationAudioView.tsx）を渡す。フェーズ18）
 │   │   ├── soundForm.ts                  # この画面の Model（入力の確認、日本語の文字の判定、本文への変換、同じ設定で入力、例・目安の文言）
 │   │   ├── soundGenerationList.ts        # この画面の Model（設定の要約、ダウンロードのファイル名、一覧の1件、送信のエラーの文言）
 │   │   └── soundLicense.ts               # ライセンスの説明の文言と、本文のアドレス
 │   ├── voice/                      # /projects/:projectId/voice（1A_screen_voice.md。feature/11-voice-screen。作りは効果音と同じ）
 │   │   ├── VoicePage.tsx・useVoicePresenter.ts・VoiceView.tsx  # View は一番下にライセンスの説明（リンク付き）を出す
 │   │   ├── VoiceFormView.tsx             # 入力欄（文字数、声・スタイルの選択欄（読み込み中・声がない・エラーの表示）、数値と説明）
-│   │   ├── VoiceGenerationListView.tsx   # 生成の一覧（音の長さ、再生の <audio>、ダウンロードの <a download>、削除の確認のダイアログを含む）
+│   │   ├── VoiceGenerationListView.tsx   # 生成の一覧（共通の GenerationListView.tsx に、音の長さ・文章・設定の要約・音（GenerationAudioView.tsx）を渡す。フェーズ18）
 │   │   ├── voiceForm.ts                  # この画面の Model（入力の確認、文字数の表示、声を変えたときのスタイルの選び直し、最初の声、
 │   │   │                                 #   選択肢、本文への変換、同じ設定で入力、説明・目安の文言。
 │   │   │                                 #   声・スタイルの選択欄の状態 toVoiceSelectState と、声がないときの文言。refactor/11 で Presenter から移した）
@@ -550,3 +556,53 @@ frontend/src/
 
 - `tests/services/admin/processingStatus.test.ts` を作り、今の `knowledgeDocuments.test.ts`・`libraryImages.test.ts` の待機中・処理中の判定、`format.test.ts` の `documentStatusLabel` のテストを移す。`processingRefetchInterval` と色のテストを足す
 - 文書の行・画像の 1 枚分を作る関数のテスト（文言・色・`ready` で出さないこと）はそのまま通る
+
+## 11. フェーズ18（画像生成・効果音・ボイスの生成の一覧の共通化）
+
+> ステータス：決定（2026-12-06）
+
+画像生成（`14_screen_image.md` の「3.」）・効果音（`19_screen_sound.md` の「3.」）・ボイス（`1A_screen_voice.md` の「3.」）の「生成の一覧」は、作りが同じで、3 つの画面に同じ形のコードがある（フェーズ11 のリファクタリングで見送ったもの）。次の 3 つをまとめる。**画面の見た目と動きは変えない**（リファクタリング）。今の各画面のテスト（`*View.test.tsx`・`use*Presenter.test.ts`・`*GenerationList.test.ts`）は、まとめたあとも中身を変えずに通ること（動きが変わっていないことの確かめ）。
+
+### ① 送信のエラーの扱い（`feature/18-generation-list-view`）
+
+`services/generations/createError.ts`（Model）に、3 つの `toCreateErrorAction` の共通の部分を置く。
+
+| 応答 | 3 画面で共通の扱い |
+|---|---|
+| 接続できない（`ApiError` でない） | 「生成を始められませんでした（サーバーに接続できませんでした）」 |
+| 401 | 文言なし（ログイン画面へ移る） |
+| 403 | API の文言（なければなし）。プロジェクトを取り直す |
+| 画面ごとに決めた状態（下の表） | API の文言（なければ「生成を始められませんでした（状態）」） |
+| それ以外 | 「生成を始められませんでした（状態）」 |
+
+| 画面 | API の文言を出す状態 | プロジェクトを取り直す状態（403 のほか） | そのほか |
+|---|---|---|---|
+| 画像生成 | 400・409 | 400 | なし |
+| 効果音 | 409 | なし | なし |
+| ボイス | 400・409・503 | なし | 400 のとき声の一覧を取り直す（`refetchVoices`） |
+
+- 共通の関数：`toCreateErrorActionWith(error, rules)`（`rules` は上の表の 2 列）。各画面の `toCreateErrorAction` は、これを呼ぶ形にして残す（名前と返す値は変えない）
+
+### ② 一覧の View（`feature/18-generation-list-view`）
+
+`components/generations/GenerationListView.tsx` に、3 つの一覧の View の共通の部分を置く。
+
+- 共通の部分：区画（見出し「生成の一覧」）、一覧の上のエラー、読み込み中・エラー（再読み込み）・空の文言、リスト、1 件の見出し（状態・日時）、「取り消す」「同じ設定で入力」「削除」、削除の確認のダイアログ。一覧の取得の状態の型 `GenerationListStatus` も、ここに 1 つだけ置く
+- 画面ごとに渡すもの：クラス名の前置き（`image`・`sound`・`voice`。今のクラス名 `image-generation__status` などをそのまま作る）と、1 件の中身を描く関数（日時の後ろに足すもの（ボイスの音の長さ）、本文（画像の並び・説明・設定の要約・音）、「取り消す」の後ろに足すボタン（音のダウンロード））
+- 効果音とボイスで同じ音の再生とダウンロードは、`components/generations/GenerationAudioView.tsx` にまとめる
+- 各画面の `*GenerationListView.tsx` は、共通の View に前置きと中身を渡すだけの薄い部品として残す（props の型は変えない。Presenter と各画面の View は変えない）
+
+### ③ Presenter の一覧の部分（`feature/18-generation-list-presenter`。①② のあと）
+
+`components/generations/useGenerationList.ts`（フック）に、3 つの Presenter の一覧の部分を置く。
+
+- フックが持つもの：生成の一覧の取得（待ち・生成中の間 2 秒ごと）、経過時間の数え直し、取り消し・削除の送信（送ったプロジェクトの ID で取り直す。プロジェクトを切り替えたら送っている途中の送信から外す）、一覧の上のエラー、削除の確認のダイアログ、押せない生成（`busyId`）、取得の状態、一覧の View に渡す値
+- 画面ごとに渡すもの：問い合わせのキー・一覧の取得・取り消し・削除の API、1 件を作る関数、空の文言・削除の確認の文言、「同じ設定で入力」を押したときの処理（入力欄に写すのは各画面の Presenter）
+- 各画面の Presenter に残すもの：入力欄、送信（作成）、403 で取り直す処理（ボイスは声の一覧の 403 もあるため）、声・モデルなど画面ごとの取得
+- 一覧の上のエラーと削除の確認の状態は、今は各画面の画面の状態（`ui`）の一部。フックに移し、プロジェクトを切り替えたら捨てる（今と同じ）
+
+### テスト
+
+- ①：`tests/services/generations/createError.test.ts`（表のとおりになるか）。各画面の `*GenerationList.test.ts` の `toCreateErrorAction` のテストはそのまま通る
+- ②：今の各画面の `*View.test.tsx` がそのまま通る（クラス名・文言・ボタン）。共通の View は、それらのテストで確かめる
+- ③：今の各画面の `use*Presenter.test.ts` がそのまま通る。フックだけのテスト `tests/components/generations/useGenerationList.test.ts`（画面から渡す値の使い方と、プロジェクトを切り替えたときに一覧の上のエラー・削除の確認を捨てること）も足す

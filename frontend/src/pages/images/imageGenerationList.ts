@@ -1,4 +1,8 @@
-import { ApiError } from '../../api/client';
+import {
+  toCreateErrorActionWith,
+  type CreateErrorActionBase,
+  type CreateErrorRules,
+} from '../../services/generations/createError';
 import { formatDateTime } from '../../services/text/dateTime';
 import { generatedImageUrl } from '../../services/images/paths';
 import type { ImageGeneration } from '../../services/images/types';
@@ -102,42 +106,21 @@ export function toGenerationItem(
   };
 }
 
-/** 生成の作成（「生成する」）のエラーのときにすること */
-export type CreateErrorAction = {
-  /** 入力欄の上に出す文言（なければ null） */
-  message: string | null;
-  /** プロジェクトの情報を取り直すか（モデル・LoRA の許可、画像生成の有効・無効が変わったため） */
-  refetchProject: boolean;
+/**
+ * 生成の作成（「生成する」）のエラーのときにすること。
+ * refetchProject は、モデル・LoRA の許可、画像生成の有効・無効が変わったため
+ */
+export type CreateErrorAction = CreateErrorActionBase;
+
+/** 画像生成で決めた扱い（共通の扱いは services/generations/createError.ts） */
+const IMAGE_CREATE_ERROR_RULES: CreateErrorRules = {
+  // 400：モデル・LoRA が使えない（管理者が許可を変えた）。409：待ちが 3 件
+  detailStatuses: [400, 409],
+  // 400 は、取り直すと選択肢が変わる
+  refetchProjectStatuses: [400],
 };
 
 /** 生成の作成のエラーを、画面ですることに変える（14_screen_image.md の「3.」の送信のエラーの表） */
 export function toCreateErrorAction(error: unknown): CreateErrorAction {
-  if (!(error instanceof ApiError)) {
-    return {
-      message: '生成を始められませんでした（サーバーに接続できませんでした）',
-      refetchProject: false,
-    };
-  }
-  switch (error.status) {
-    case 400:
-      // モデル・LoRA が使えない（管理者が許可を変えた）。取り直すと選択肢が変わる
-      return {
-        message: error.detail ?? '生成を始められませんでした（400）',
-        refetchProject: true,
-      };
-    case 403:
-      // 画像生成が無効になった（取り直すと「この機能はこのプロジェクトでは使えません」の表示に変わる）
-      return { message: error.detail ?? null, refetchProject: true };
-    case 409:
-      // 待ちが 3 件
-      return {
-        message: error.detail ?? '生成を始められませんでした（409）',
-        refetchProject: false,
-      };
-    case 401:
-      // 期限切れ（api/client.ts がログイン画面へ移す）
-      return { message: null, refetchProject: false };
-    default:
-      return { message: `生成を始められませんでした（${error.status}）`, refetchProject: false };
-  }
+  return toCreateErrorActionWith(error, IMAGE_CREATE_ERROR_RULES);
 }

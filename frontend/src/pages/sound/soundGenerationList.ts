@@ -1,4 +1,8 @@
-import { ApiError } from '../../api/client';
+import {
+  toCreateErrorActionWith,
+  type CreateErrorActionBase,
+  type CreateErrorRules,
+} from '../../services/generations/createError';
 import {
   GENERATION_STATUS_TONES,
   generationStatusText,
@@ -93,36 +97,20 @@ export function toSoundGenerationItem(
   };
 }
 
-/** 生成の作成（「生成する」）のエラーのときにすること */
-export type CreateErrorAction = {
-  /** 入力欄の上に出す文言（なければ null） */
-  message: string | null;
-  /** プロジェクトの情報を取り直すか（効果音の有効・無効が変わったため） */
-  refetchProject: boolean;
+/**
+ * 生成の作成（「生成する」）のエラーのときにすること。
+ * refetchProject は、効果音の有効・無効が変わったため
+ */
+export type CreateErrorAction = CreateErrorActionBase;
+
+/** 効果音で決めた扱い（共通の扱いは services/generations/createError.ts） */
+const SOUND_CREATE_ERROR_RULES: CreateErrorRules = {
+  // 409：待ちが 3 件
+  detailStatuses: [409],
+  refetchProjectStatuses: [],
 };
 
 /** 生成の作成のエラーを、画面ですることに変える（19_screen_sound.md の「3.」の送信のエラー。画像生成と同じ） */
 export function toCreateErrorAction(error: unknown): CreateErrorAction {
-  if (!(error instanceof ApiError)) {
-    return {
-      message: '生成を始められませんでした（サーバーに接続できませんでした）',
-      refetchProject: false,
-    };
-  }
-  switch (error.status) {
-    case 403:
-      // 効果音が無効になった（取り直すと「この機能はこのプロジェクトでは使えません」の表示に変わる）
-      return { message: error.detail ?? null, refetchProject: true };
-    case 409:
-      // 待ちが 3 件
-      return {
-        message: error.detail ?? '生成を始められませんでした（409）',
-        refetchProject: false,
-      };
-    case 401:
-      // 期限切れ（api/client.ts がログイン画面へ移す）
-      return { message: null, refetchProject: false };
-    default:
-      return { message: `生成を始められませんでした（${error.status}）`, refetchProject: false };
-  }
+  return toCreateErrorActionWith(error, SOUND_CREATE_ERROR_RULES);
 }
