@@ -183,6 +183,8 @@ async def test_synthesize_error(code: str) -> None:
         (200, {"audio": b64(FLAC), "duration_sec": "1"}),
         (200, {"audio": b64(FLAC), "duration_sec": True}),
         (200, {"audio": b64(FLAC), "duration_sec": -1}),
+        # float に入らないほど大きい整数（04 の「18.」）
+        (200, {"audio": b64(FLAC), "duration_sec": 10**400}),
         (200, {"audio": b64(FLAC)}),
         (200, []),
     ],

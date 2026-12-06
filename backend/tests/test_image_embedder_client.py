@@ -158,6 +158,8 @@ async def test_embed_bad_request(detail: str, error: type[Exception]) -> None:
         httpx2.Response(200, json=_embed_body(character=["a"] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(character=[0.0] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(similar=[0] * SIMILAR_DIMENSIONS)),
+        # float に入らないほど大きい整数（04 の「18.」）
+        httpx2.Response(200, json=_embed_body(character=[10**400] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(models={"character": "clip"})),
         httpx2.Response(200, json=_embed_body(models={"character": "c", "similar": "s" * 201})),
     ],

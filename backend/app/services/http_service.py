@@ -75,11 +75,16 @@ def is_positive_int(value: Any) -> bool:
 def parse_finite_number(value: Any, error: type[Exception], *, non_negative: bool = False) -> float:
     """有限の数（bool は除く）を float で返す。
 
-    数でない・有限でない・（non_negative なら）負のときは error。
+    数でない・有限でない（float に入らないほど大きい整数を含む）・（non_negative なら）負の
+    ときは error（04_backend_base.md の「18.」）。
     """
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise error
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError as cause:
+        # JSON の整数は桁数に上限がないため、float に入らないことがある
+        raise error from cause
     if not math.isfinite(number) or (non_negative and number < 0):
         raise error
     return number

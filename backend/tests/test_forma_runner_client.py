@@ -176,6 +176,8 @@ async def test_evaluate_script_error(code: str) -> None:
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2]))),
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2, "3"]))),
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2, -1]))),
+        # float に入らないほど大きい整数（04 の「18.」）
+        httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2, 10**400]))),
         httpx2.Response(200, json=_eval_body(stats=_stats(vertex_count=-1))),
         httpx2.Response(200, json=_eval_body(stats=_stats(face_count=1.5))),
         httpx2.Response(200, json=_eval_body(stats=_stats(components=True))),

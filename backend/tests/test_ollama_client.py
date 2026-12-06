@@ -396,6 +396,12 @@ async def test_embed_model_not_found() -> None:
         httpx2.Response(200, json={"embeddings": [[0.1], []]}),
         httpx2.Response(200, json={"embeddings": [[0.1], ["a"]]}),
         httpx2.Response(200, json={"embeddings": [[0.1], [True]]}),
+        httpx2.Response(200, json={"embeddings": [[0.1], [10**400]]}),  # float に入らない
+        # NaN・Infinity（Python の json は読める。04 の「18.」）
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [NaN]]}'),
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [Infinity]]}'),
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [-Infinity]]}'),
+        httpx2.Response(200, content=b'{"embeddings": [[0.1], [1e400]]}'),
         httpx2.Response(200, json=[1, 2]),
     ],
 )

@@ -12,6 +12,8 @@ from typing import Any
 
 import httpx2
 
+from app.services.http_service import parse_finite_number
+
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
 OLLAMA_TIMEOUT = httpx2.Timeout(300.0, connect=5.0)
@@ -207,13 +209,14 @@ class OllamaClient:
 
 
 def _to_vector(item: object) -> list[float]:
-    """/api/embed の embeddings の1件を、数の配列にする。想定しない形なら OllamaEmbedError。"""
+    """/api/embed の embeddings の1件を、数の配列にする。
+
+    空・数でない・有限でない（NaN・Infinity・float に入らないほど大きい整数）値があれば
+    OllamaEmbedError（04_backend_base.md の「18.」）。pgvector は NaN・Infinity を保存できない。
+    """
     if not isinstance(item, list) or not item:
         raise OllamaEmbedError
-    # bool は int の一種のため、別に除く
-    if not all(isinstance(value, int | float) and not isinstance(value, bool) for value in item):
-        raise OllamaEmbedError
-    return [float(value) for value in item]
+    return [parse_finite_number(value, OllamaEmbedError) for value in item]
 
 
 def _parse_chat_line(line: str) -> dict[str, Any]:
