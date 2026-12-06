@@ -1,0 +1,202 @@
+/* メッセージ（components/ui/Message.tsx）：アイコンと文言を並べる */
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.message__icon {
+  /* 1 行目の文字の高さに合わせる */
+  margin-top: 0.15em;
+  font-size: var(--icon-sm);
+}
+
+.message__text {
+  min-width: 0;
+}
+
+/* 種類ごとの見た目（エラー・成功は文字の色、お知らせは薄いアクセントの箱） */
+.message--error {
+  color: var(--danger);
+}
+
+.message--success {
+  color: var(--success);
+}
+
+.message--info {
+  padding: var(--space-sm) var(--space-md);
+  background: var(--accent-faint-bg);
+  border: 1px solid var(--accent-soft-border);
+  border-radius: var(--radius-md);
+}
+
+.message--info .message__icon {
+  color: var(--accent);
+}
+
+/* 一覧の中の結果の文字の色（文書・画像の登録の結果など。Message を使わないところ） */
+.text-danger {
+  color: var(--danger);
+}
+
+.text-success {
+  color: var(--success);
+}
+
+.text-warning {
+  color: var(--warning);
+}
+
+/* ログイン状態の確認中・接続エラーの表示 */
+.app-status {
+  padding: var(--space-lg);
+  text-align: center;
+}
+
+/* 画面のファイルを読み込んでいる間・読み込めないときの表示（レイアウトの中。components/LazyPage.tsx） */
+.page-status {
+  padding: var(--space-lg) 0;
+}
+
+/* フォームの共通部品 */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field__label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* 入力欄（1行・選択・複数行）。暗い背景と枠。選んだときはアクセントの枠と光。
+   手でコピーするダイアログの文も同じ見た目にする（18_screen_model3d.md の「9.」。その文のフォントは .manual-copy-dialog__text の規則で決める） */
+.form-field input,
+.form-field select,
+.form-field textarea,
+.manual-copy-dialog__text {
+  padding: 7px 12px;
+  color: var(--text-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  font: inherit;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus,
+.manual-copy-dialog__text:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-focus-ring);
+}
+
+/* 入力できないときは、押せないボタンと同じく薄くする */
+.form-field input:disabled,
+.form-field select:disabled,
+.form-field textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* チェックボックス・ラジオボタンは、ブラウザの部品の色をアクセントにする */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+
+.form-field input[type='checkbox'],
+.form-field input[type='radio'] {
+  padding: 0;
+}
+
+.form-field select option {
+  color: var(--text-primary);
+  background: var(--surface-solid);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    filter var(--transition-fast);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.button .icon {
+  font-size: var(--icon-sm);
+}
+
+/* 主ボタン：アクセントの縦のグラデーション、文字は暗い色 */
+.button--primary {
+  color: var(--on-accent);
+  background: var(--accent-gradient-button);
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 var(--highlight-on-accent-strong) inset,
+    0 6px 16px -8px var(--accent);
+}
+
+/* .button:hover の背景（--surface-3）に負けないよう、マウスを乗せたときもグラデーションを指定し直す */
+.button--primary:hover:not(:disabled) {
+  background: var(--accent-gradient-button);
+  filter: brightness(1.08);
+}
+
+/* 控えめなボタン（キャンセルなど）：枠も背景もなし */
+.button--ghost {
+  color: var(--text-secondary);
+  background: transparent;
+  border-color: transparent;
+}
+
+.button--ghost:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--surface-2);
+}
+
+/* 削除のボタン：エラーの色の文字と薄い背景 */
+.button--danger {
+  color: var(--danger);
+  background: var(--danger-soft-bg);
+  border-color: var(--danger-soft-border);
+}
+
+.button--danger:hover:not(:disabled) {
+  background: var(--danger-soft-bg-hover);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

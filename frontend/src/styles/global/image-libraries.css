@@ -1,0 +1,129 @@
+/* 画像ライブラリの画像の一覧（サムネイルのグリッド。管理画面と、一般ユーザーの画像ライブラリの画面で使う）。
+   グリッド・1枚分・サムネイル・名前は、画像検索の結果と同じ */
+.library-images__summary {
+  margin: 0 0 var(--space-sm);
+  color: var(--text-secondary);
+}
+
+.library-images,
+.image-search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-image,
+.image-search-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* サムネイルのボタン（画像検索の結果と同じ見た目） */
+.library-image__thumbnail-button,
+.image-search-result__thumbnail-button {
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast);
+}
+
+.library-image__thumbnail-button:hover,
+.image-search-result__thumbnail-button:hover {
+  border-color: var(--border-strong);
+}
+
+.library-image__thumbnail,
+.library-image__placeholder,
+.image-search-result__thumbnail {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.library-image__thumbnail,
+.image-search-result__thumbnail {
+  object-fit: contain;
+}
+
+.library-image__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+
+.library-image__name,
+.image-search-result__name {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-image__actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* 元の画像のダイアログ（画像ライブラリの管理画面と、一般ユーザーの画像ライブラリの画面） */
+.library-image-preview,
+.image-libraries-preview__image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: var(--radius-sm);
+}
+
+.library-image-preview {
+  margin: 0 auto;
+}
+
+/* 画像の追加のダイアログ */
+.drop-zone {
+  padding: var(--space-lg) var(--space-md);
+  color: var(--text-secondary);
+  text-align: center;
+  background: var(--surface-1);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.drop-zone--active {
+  color: var(--text-primary);
+  background: var(--accent-soft-bg);
+  border-color: var(--accent);
+}
+
+.upload-files {
+  max-height: 240px;
+  margin: 0;
+  padding-left: var(--space-lg);
+  overflow: auto;
+}
+
+.upload-files li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.upload-files__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}

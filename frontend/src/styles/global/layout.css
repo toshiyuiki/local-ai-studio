@@ -1,0 +1,168 @@
+/* 画面の土台（AppLayout） */
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-layout__body {
+  display: flex;
+  flex: 1;
+}
+
+.app-layout__main {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-lg);
+  overflow: auto;
+}
+
+/*
+ * 右のカラム（チャット・RAG の画面の「会話の履歴」。17_screen_layout.md の「4.」）。
+ * 幅は左のメニューと同じで固定し、一覧が長いときは、右のカラムの中だけを縦にスクロールする
+ */
+.app-layout__aside {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  flex-shrink: 0;
+  width: var(--sidebar-width);
+  height: calc(100vh - var(--header-height));
+  padding: var(--space-md) var(--space-sm);
+  overflow-y: auto;
+  border-left: 1px solid var(--border-subtle);
+}
+
+/* ヘッダー */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding: 0 var(--space-md);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
+  /*
+   * backdrop-filter で重なりの範囲ができ、ドロップダウンの z-index がヘッダーの中でしか効かなくなるため、
+   * ヘッダーごと左のメニュー・右のカラム・カードより上にする（ダイアログの 20 より下）
+   */
+  position: relative;
+  z-index: var(--z-header);
+}
+
+/* ロゴとサービス名 */
+.header__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* ロゴ：アクセントのグラデーションの四角にアイコン */
+.logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--on-accent);
+  background: var(--accent-gradient);
+  border-radius: var(--radius-logo);
+  box-shadow:
+    0 0 0 1px var(--highlight-on-accent) inset,
+    0 4px 14px -4px var(--accent);
+}
+
+.logo-mark .icon {
+  font-size: var(--icon-sm);
+}
+
+.header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+/* サイドバー（左のメニュー・管理のメニュー） */
+.sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  padding: var(--space-sm);
+  border-right: 1px solid var(--border-subtle);
+}
+
+/* 項目を縦に並べるリスト（左のメニュー、会話の一覧とその日付のまとまり） */
+.sidebar__list,
+.conversation-list__list,
+.conversation-list__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar__list,
+.conversation-list__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* メニュー・会話の一覧の項目のリンク（選んでいないときは控えめな文字。マウスを乗せると明るくする） */
+.sidebar__link,
+.conversation-list__link {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.sidebar__link:hover,
+.conversation-list__link:hover {
+  color: var(--text-primary);
+  background: var(--surface-2);
+}
+
+.sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px var(--menu-item-padding-x);
+}
+
+/* 選んでいる項目：アクセントの薄い背景と枠 */
+.sidebar__link--active,
+.sidebar__link--active:hover {
+  font-weight: 500;
+  color: var(--text-primary);
+  background: var(--accent-soft-bg);
+  box-shadow: 0 0 0 1px var(--accent-soft-border) inset;
+}
+
+/* メニューの区切りの線（機能のメニューの「管理画面」の前） */
+.sidebar__separator {
+  margin: var(--space-sm) var(--space-xs);
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* トップ画面の状態表示 */
+.health-status {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.health-status dt {
+  color: var(--text-secondary);
+}
+
+.health-status dd {
+  margin: 0;
+}

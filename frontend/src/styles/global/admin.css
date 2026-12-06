@@ -1,0 +1,30 @@
+/* 管理画面 */
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.admin-section {
+  margin-top: var(--space-lg);
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 480px;
+}
+
+/* 表の「操作」の列に並べるボタン */
+.table__actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* 文書の登録の結果（ファイルごと） */
+.upload-results {
+  margin: 0 0 var(--space-md);
+  padding-left: var(--space-lg);
+}

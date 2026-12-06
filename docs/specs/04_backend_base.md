@@ -730,3 +730,42 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 - 作業者を始める途中で例外が起きると、始めた作業者は止まり、5 つのクライアントは閉じ、その例外が出る（レビューの指摘で追加）
 - 2 つのクライアントの `aclose` が例外を投げると、ほかの 3 つは閉じ、lifespan は例外を出さず、2 つの例外がどちらもログに出る（レビューの指摘で追加）
 - 作業者を止めてからクライアントを閉じる（今の各作業者のテスト `test_lifespan_starts_and_stops_*` がそのまま通る）
+
+## 20. フェーズ19（長いファイルの分割）での追加
+
+> ステータス：決定（2026-12-07）
+
+長いファイルを、動きを変えずに分ける（`feature/19-backend-split`）。frontend の分は `06_frontend_architecture.md` の「12.」。
+
+### ① `app/api/routes/admin_projects.py`（601 行）
+
+- 後半の「プロジェクトで使えるもの」の API（LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリの許可。`/api/admin/projects/{id}/llm-models` など 10 本）を、`app/api/routes/admin_project_allowances.py`（新しいルーター）に移す
+- `admin_projects.py` に残すもの：プロジェクトの一覧・作成・取得・変更、メンバーの一覧・追加・外す
+- URL・タグ・権限の確認（管理者だけ）・レスポンスは変えない。`app/api/router.py` で `admin_projects` のすぐ後に登録し、OpenAPI の並びも変えない
+- 両方で使う `_get_project_or_404`（プロジェクトがなければ 404）は、`admin_projects.py` で `get_project_or_404` に名前を変えて残し、`admin_project_allowances.py` から import する。移す API だけで使う関数（`_replace_allowed`・`_to_project_*` など）は一緒に移す
+
+### ② `app/schemas/admin.py`（527 行）
+
+- 節ごとに、次のファイルに分ける。型の名前（frontend の型の名前になる）は変えない
+
+| ファイル | 中身 |
+|---|---|
+| `app/schemas/admin.py` | ユーザー、プロジェクト、メンバー（プロジェクトの名前・説明の長さの値を含む） |
+| `app/schemas/admin_models.py` | LLM、画像生成モデル・LoRA（一覧と、プロジェクトの許可） |
+| `app/schemas/admin_knowledge.py` | ナレッジ、文書、プロジェクトへの割り当て |
+| `app/schemas/admin_image_libraries.py` | 画像ライブラリ、画像、プロジェクトへの割り当て |
+
+- 複数のファイルで使う部品は、`app/schemas/validators.py` に移し、`_` を外した名前にする：変更のリクエストで省略できる項目の既定値 `omittable()`（中で使う `_drop_default` も一緒に移す）、パスの区切りの文字を拒む `reject_path_separators`（文書の名前・画像の名前で使う）
+- `KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH` は `admin_knowledge.py` に、`IMAGE_LIBRARY_DESCRIPTION_MAX_LENGTH` は `admin_image_libraries.py` に移す（それぞれの節だけで使う）
+- 使う側（`app/api/routes/admin_*.py`・テスト）の import を、新しいファイルに直す（`admin.py` から書き出し直すことはしない）
+
+### ③ `app/services/knowledge_bases.py`（456 行）・`app/services/image_libraries.py`（526 行）
+
+- 文書・画像の部分を、それぞれ `app/services/knowledge_documents.py`・`app/services/library_images.py` に移す（一覧・取得・登録・削除・やり直し、画像のサムネイル・元の画像の取得（`get_thumbnail`・`get_original`・型 `ImageContent`）、文書の拡張子・画像の数の上限・名前の一意制約の名前、文書・画像だけで使う例外）
+- 元のファイルに残すもの：ナレッジ・画像ライブラリの一覧・取得・作成・変更、プロジェクトへの割り当てと使えるかの判定（画像検索で使う `list_available_library_ready_images` も、使えるライブラリの判定なので残す）、両方で使う値と例外（移した側が import する）
+- 使う側（API のルーター・サービス・テスト）の import を直す（元のファイルから書き出し直すことはしない）
+
+### 確かめ方
+
+- 今のテストが、import の直し以外は中身を変えずに通る（pytest・ruff・ruff format）
+- `/api/openapi.json` が、分ける前と同じになる（パス・型の名前・並び）
