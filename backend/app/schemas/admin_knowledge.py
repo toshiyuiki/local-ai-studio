@@ -24,8 +24,7 @@ from app.schemas.validators import (
 DOCUMENT_CONTENT_MAX_LENGTH = 300_000
 # プロジェクトに割り当てるナレッジを、一度に設定できる数
 PROJECT_KNOWLEDGE_BASES_MAX_COUNT = 50
-
-# ナレッジの説明の最大の長さ（22_api_rag.md の「3.」）
+# ナレッジの説明の最大の長さ
 KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH = 1000
 
 

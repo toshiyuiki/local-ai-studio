@@ -1,6 +1,6 @@
 """画像ライブラリと画像の管理の API（/api/admin/image-libraries...）。管理者だけが使える。
 
-25_api_image_search.md の「3.」。プロジェクトへの割り当ては admin_projects.py に置く。
+25_api_image_search.md の「3.」。プロジェクトへの割り当ては admin_project_allowances.py に置く。
 ナレッジの管理（admin_knowledge_bases.py）と同じ形にそろえる。
 """
 

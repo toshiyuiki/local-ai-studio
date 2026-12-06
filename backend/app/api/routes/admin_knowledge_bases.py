@@ -1,6 +1,6 @@
 """ナレッジと文書の管理の API（/api/admin/knowledge-bases...）。管理者だけが使える。
 
-22_api_rag.md の「3.」。プロジェクトへの割り当ては admin_projects.py に置く。
+22_api_rag.md の「3.」。プロジェクトへの割り当ては admin_project_allowances.py に置く。
 """
 
 from fastapi import HTTPException, Response, status

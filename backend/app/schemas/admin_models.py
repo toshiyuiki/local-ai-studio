@@ -11,9 +11,7 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from app.models.image import IMAGE_MODEL_NAME_MAX_LENGTH, LORA_NAME_MAX_LENGTH
 from app.models.llm import LLM_MODEL_NAME_MAX_LENGTH
-from app.schemas.validators import (
-    reject_nul,
-)
+from app.schemas.validators import reject_nul
 
 # ---- LLM（21_api_llm_chat.md の「3.」） ----
 
