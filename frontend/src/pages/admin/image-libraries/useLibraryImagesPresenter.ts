@@ -6,6 +6,7 @@ import {
   fetchLibraryImages,
   retryLibraryImage,
 } from '../../../services/admin/imageLibrariesApi';
+import { processingRefetchInterval } from '../../../services/admin/processingStatus';
 import { adminQueryKeys } from '../../../services/admin/queryKeys';
 import type { LibraryImage } from '../../../services/admin/types';
 import { errorMessage, successMessage, type FormMessage } from '../formMessage';
@@ -13,8 +14,6 @@ import { toLoadStatus } from '../loadStatus';
 import type { ImageUploadDialogProps } from './imageUploadDialogProps';
 import {
   deleteLibraryImageConfirmMessage,
-  hasInProgressImages,
-  LIBRARY_IMAGES_POLL_INTERVAL_MS,
   libraryImagesSummaryText,
   toLibraryImageItem,
   type LibraryImageItem,
@@ -37,8 +36,7 @@ export function useLibraryImagesPresenter({
     queryKey: adminQueryKeys.libraryImages(libraryId),
     queryFn: () => fetchLibraryImages(libraryId),
     // 待機中・処理中の画像がある間だけ、3 秒ごとに取り直す（特徴を作る進み具合を表示するため）
-    refetchInterval: (query) =>
-      hasInProgressImages(query.state.data) ? LIBRARY_IMAGES_POLL_INTERVAL_MS : false,
+    refetchInterval: (query) => processingRefetchInterval(query.state.data),
   });
   const images = imagesQuery.data ?? [];
 

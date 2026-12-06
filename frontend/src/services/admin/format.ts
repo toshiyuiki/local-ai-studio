@@ -1,6 +1,6 @@
-import type { KnowledgeDocumentStatus, UserRole } from './types';
+import type { UserRole } from './types';
 
-// 管理画面の表示の形（ロール・状態・モデルのサイズ。日時は services/text/dateTime.ts、件数は services/text/countFormat.ts）
+// 管理画面の表示の形（ロール・状態・モデルのサイズ。文書・画像の処理の状態は services/admin/processingStatus.ts、日時は services/text/dateTime.ts、件数は services/text/countFormat.ts）
 
 /** ロールの表示 */
 export function roleLabel(role: UserRole): string {
@@ -26,16 +26,4 @@ export function formatModelSize(bytes: number): string {
   // 丸めたあとに 1024 MB になるとき（1023.95 MB 以上）も GB で表示する
   if (Number(shown) >= 1024) return `${(megabytes / 1024).toFixed(1)} GB`;
   return `${shown} MB`;
-}
-
-const DOCUMENT_STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = {
-  pending: '待機中',
-  processing: '処理中',
-  ready: '完了',
-  error: 'エラー',
-};
-
-/** 文書の状態の表示 */
-export function documentStatusLabel(status: KnowledgeDocumentStatus): string {
-  return DOCUMENT_STATUS_LABELS[status];
 }
