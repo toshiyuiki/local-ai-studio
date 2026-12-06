@@ -33,7 +33,7 @@ import {
 import {
   refreshItemsOf,
   storeItemOf,
-  useResetMutationsOnProjectChange,
+  useResetMutationOnProjectChange,
   type Model3dSectionArgs,
 } from './model3dPresenterShared';
 
@@ -158,9 +158,11 @@ export function useModel3dDetail({
     },
   });
 
-  useResetMutationsOnProjectChange(projectId, renameMutation.reset, deleteMutation.reset);
+  useResetMutationOnProjectChange(projectId, renameMutation.reset);
+  useResetMutationOnProjectChange(projectId, deleteMutation.reset);
 
-  // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す
+  // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す（理由は台本の区画（useModel3dScriptForm.ts）と同じ。
+  // 切り替えた先では押せる。切り替えてから reset が動くまでの 1 回の描画でも出さないため）
   const renaming = renameMutation.isPending && renameMutation.variables?.projectId === projectId;
   const deleting = deleteMutation.isPending && deleteMutation.variables?.projectId === projectId;
 

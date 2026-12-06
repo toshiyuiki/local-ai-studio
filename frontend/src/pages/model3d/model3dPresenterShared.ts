@@ -33,17 +33,10 @@ export function storeItemOf(queryClient: QueryClient, sentProjectId: number, upd
 /**
  * ほかのプロジェクトへ移ったら（画面は作り直されない）、前のプロジェクトで送っている途中の送信から、この画面を外す。
  * 外した送信の呼び出しごとの callback（画面の移動・表示）は動かない。キャッシュの更新は送ったプロジェクトの ID で行う。
- * 渡す reset は useMutation が返すもの（描き直しても変わらない）。区画のフックは送信を 2 つずつ持つ
+ * 渡す reset は useMutation が返すもの（描き直しても変わらない）。送信ごとに呼ぶ
  */
-export function useResetMutationsOnProjectChange(
-  projectId: number,
-  resetFirst: () => void,
-  resetSecond: () => void,
-) {
+export function useResetMutationOnProjectChange(projectId: number, reset: () => void) {
   useEffect(() => {
-    return () => {
-      resetFirst();
-      resetSecond();
-    };
-  }, [projectId, resetFirst, resetSecond]);
+    return () => reset();
+  }, [projectId, reset]);
 }

@@ -23,7 +23,7 @@ import {
 import {
   refreshProjectOf,
   storeItemOf,
-  useResetMutationsOnProjectChange,
+  useResetMutationOnProjectChange,
   type Model3dSectionArgs,
 } from './model3dPresenterShared';
 
@@ -130,7 +130,8 @@ export function useModel3dScriptForm({
     },
   });
 
-  useResetMutationsOnProjectChange(projectId, createMutation.reset, guideMutation.reset);
+  useResetMutationOnProjectChange(projectId, createMutation.reset);
+  useResetMutationOnProjectChange(projectId, guideMutation.reset);
 
   // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す（切り替えた先では押せる。
   // 切り替えてから上の reset が動くまでの 1 回の描画でも出さないため）

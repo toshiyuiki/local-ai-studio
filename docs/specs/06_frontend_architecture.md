@@ -40,7 +40,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 - 名前は `use` で始め、View に渡す値と関数を `viewProps` として返す。ほかに Page が使う値（移る先など）があれば、`viewProps` と並べて返す
 - Context（ログイン状態）、`services/` の関数、React Router のフック（`useNavigate`・`useLocation`）を使ってよい
 - 表示の文言や、どのメッセージを出すかは Presenter（または画面の Model）で決め、View には文字列で渡す
-- Presenter が長くなった（目安 400 行を超えた）画面は、区画ごとのフック（`use<画面><区画>.ts`。例：`useModel3dScriptForm.ts`）に分けてよい。区画のフックは、その区画の状態・問い合わせ・送信を持ち、その区画の View の props を返す。画面の Presenter（`use<画面>Presenter.ts`）は、プロジェクト・画面のアドレスを読み、区画のフックを呼んで `viewProps` にまとめる。区画のフックは画面の Presenter からだけ呼び、テストは画面の Presenter を通して行う（分ける前のテストをそのまま使う。フェーズ12。`feature/12-model3d-presenter-split`）
+- Presenter が長くなった（目安 400 行を超えた）画面は、区画ごとのフック（`use<画面><区画>.ts`。例：`useModel3dScriptForm.ts`）に分けてよい。区画のフックは、その区画の状態・問い合わせ・送信を持ち、その区画の View の props（`viewProps`）を返す。ほかの区画や画面の Presenter が使う値（例：読み込みが 403 か、台本の区画の今の入力）は `viewProps` と並べて返し、区画どうしは画面の Presenter を通して渡す（3D モデルの画面では、台本の区画 → 詳細の向きだけ）。画面の Presenter（`use<画面>Presenter.ts`）は、プロジェクト・画面のアドレスを読み、区画のフックを呼んで `viewProps` にまとめる。区画のフックは画面の Presenter からだけ呼び、テストは画面の Presenter を通して行う（分ける前のテストをそのまま使う。フェーズ12。`feature/12-model3d-presenter-split`）
 
 ### 状態や処理がない画面・部品
 
@@ -436,7 +436,7 @@ frontend/src/
 
 ### サーバーのデータ（TanStack Query）
 
-- `useQuery`・`useMutation` は Presenter の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
+- `useQuery`・`useMutation` は Presenter（区画のフックに分けた画面は、区画のフック。「2.」）の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
 - 問い合わせのキー（queryKey）は、機能ごとに `services/<機能>/queryKeys.ts` にまとめる（変更のあとに、一覧を取り直す指定で使うため）。React に依存しない値なので `services/` に置ける
 - ログイン状態（AuthContext）は、今の作りのまま（TanStack Query に移さない）
 
