@@ -156,7 +156,7 @@ data/voice/
 
 - 取り消し：`running` の生成を取り消しても、`voice` の処理は止まらない。作業者は応答を待ち、4. で取り消されていることを見て結果を捨てる。そのため、取り消した直後でも、次の生成はその処理が終わるまで始まらない
 - 画像生成・効果音の作業者とは別に動く。`voice` は 1 本ずつ作るが、呼ぶのはこの作業者だけなので、`voice` の中で待つことはない
-- 効果音の作業者と同じ処理（取り出し、失敗・中断の保存、ループ）は、`app/services/comfyui_jobs.py` から使えるものを使う。ComfyUI に依存する部分（送って待つ・取り消し・後片付け）は使わない。無理に共通にしない（画像生成・効果音の動きを変えないことを優先する）
+- 効果音の作業者と同じ処理（取り出し、失敗・中断の保存、ループ）は、`app/services/generation_jobs.py`（ComfyUI に依存しない共通の処理。`refactor/11` で `comfyui_jobs.py` から分けた）のものを使う。ComfyUI に依存する部分（送って待つ・取り消し・後片付け）は使わない。無理に共通にしない（画像生成・効果音の動きを変えないことを優先する）
 - 環境変数 `VOICE_WORKER_ENABLED`（既定 `true`）が `false` なら作業者を始めない。テストでは `false` にする
 
 ## 4. プロジェクトの利用（変更）
@@ -292,7 +292,7 @@ data/voice/
 
 - `voice` の呼び出しは `app/services/voice_client.py`（`VoiceClient`。httpx2）
 - 作業者は `app/services/voice_worker.py`、生成の保存・一覧は `app/services/voice_generations.py`、API は `app/api/routes/voice.py`
-  - 実装で決めた点（`feature/11-voice-api`）：声の一覧と生成の API は、1 つのルーター（`/projects/{project_id}` の下）に置いた。作業者が使う `comfyui_jobs.py` の共通の処理は `04_backend_base.md` の「16.」。作成の API は、`voice` に声の一覧を問い合わせる前に DB のトランザクションを終え、生成の行は新しいセッションで作る（`voice` を待つ間に DB の接続を持ち続けないため）
+  - 実装で決めた点（`feature/11-voice-api`）：声の一覧と生成の API は、1 つのルーター（`/projects/{project_id}` の下）に置いた。作業者が使う共通の処理（`refactor/11` で `comfyui_jobs.py` から `generation_jobs.py` へ分けた）は `04_backend_base.md` の「16.」。作成の API は、`voice` に声の一覧を問い合わせる前に DB のトランザクションを終え、生成の行は新しいセッションで作る（`voice` を待つ間に DB の接続を持ち続けないため）
   - `voice` に送る時間の上限：接続は 5 秒、声の一覧は 10 秒、生成は 600 秒。声の一覧で時間切れになったときは、接続できないときと同じく 503 にする
 - 1 人 3 件の上限・状態の値は、今の共通の置き場所（`app/services/generations.py`・`app/models/generation.py`）を使う
 - テストでは `VoiceClient` を偽物に差し替える。本物の `voice` は自動のテストでは呼ばない

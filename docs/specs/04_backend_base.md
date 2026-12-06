@@ -81,8 +81,9 @@ backend/
 │   │                     #   comfyui.py（ComfyUI の呼び出し。「12.」）、image_models.py（画像生成モデル・LoRA の許可）、
 │   │                     #   image_generations.py（画像の生成・画像の取得）、image_worker.py（生成の作業者。「12.」）、
 │   │                     #   image_workflow.py（ComfyUI のワークフローの組み立て）、
-│   │                     #   comfyui_jobs.py（画像生成と効果音の作業者で共通の流れ。取り出し・ComfyUI に送って待つ・取り消し・失敗の保存。「15.」。
-│   │                     #   取り出し・完了と失敗の保存・中断・ループは ComfyUI に依存せず、ボイスの作業者も使う。「16.」）、
+│   │                     #   generation_jobs.py（画像生成・効果音・ボイスの作業者で共通の、ComfyUI に依存しない処理。
+│   │                     #   取り出し・完了と失敗の保存・中断・ループ。「15.」「16.」。refactor/11 で comfyui_jobs.py から分けた）、
+│   │                     #   comfyui_jobs.py（画像生成と効果音の作業者で共通の、ComfyUI に送って待つ・取り消し・後片付けの流れ。「15.」）、
 │   │                     #   generations.py（画像生成・効果音・ボイスの生成で共通の、1人 3 件の上限と例外）、
 │   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
 │   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
@@ -519,6 +520,7 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 
 - 効果音の作業者は `app/services/sound_worker.py`。画像生成の作業者（`image_worker.py`）とは別の asyncio のタスクとして、lifespan で始めて終了時に止める（「12.」と同じ）
 - 2 つの作業者で共通の流れ（queued の生成の取り出し、ComfyUI に送って待つ、取り消しへの対応、失敗・中断の保存）は `app/services/comfyui_jobs.py` に置く。作業者ごとに違う部分（テーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、失敗の文）は `GenerationKind` で渡す
+  - `refactor/11`：そのうち ComfyUI に依存しない部分（取り出し・完了と失敗の保存・中断の保存・ループと、中断・時間切れの失敗の文）は `app/services/generation_jobs.py` に分けた（ボイスの作業者も使うため）。`comfyui_jobs.py` には ComfyUI に送って待つ・取り消し・後片付けの流れが残る。ループ・中断の件数のログは `app.services.generation_jobs` のロガーから出る（文は前と同じ）
 - ワークフローの組み立ては `app/services/sound_workflow.py`（DB・ComfyUI に依存しない関数）
 - 画像生成と効果音の生成で共通の値は、どちらの機能でもない置き場所に置き、両方から import する（`refactor/10`）
   - テーブルの値（状態、`comfyui_prompt_id`・`error_message` の最大の長さ、シードの最大値）：`app/models/generation.py`
@@ -551,7 +553,7 @@ API の仕様は `28_api_voice.md`、テーブルは `38_data_voice.md`、コン
 - docker-compose.yml の `backend` の `depends_on` に `voice`（`condition: service_started`）を加える。`voice` が動いていなくても、ボイス以外の画面は使えるようにする
 - 作業者は `app/services/voice_worker.py`。画像生成・効果音の作業者とは別の asyncio のタスクとして、lifespan で始めて終了時に止める
 - 置き場所は `28_api_voice.md` の「9.」
-- 実装で決めた点（`feature/11-voice-api`）：`app/services/comfyui_jobs.py` の取り出し・完了と失敗の保存（`claim_next`・`save_completed`・`save_error`）を、テーブルと値の作り方・保存の仕方を引数で受け取る、ComfyUI に依存しない関数にし、ボイスの作業者からも使う。画像生成・効果音の動きは変えない
+- 実装で決めた点（`feature/11-voice-api`）：`app/services/comfyui_jobs.py` の取り出し・完了と失敗の保存（`claim_next`・`save_completed`・`save_error`）を、テーブルと値の作り方・保存の仕方を引数で受け取る、ComfyUI に依存しない関数にし、ボイスの作業者からも使う。画像生成・効果音の動きは変えない。`refactor/11` で、これらと `mark_interrupted`・`run_worker` を `app/services/generation_jobs.py` へ移した
 
 ### `voice`（新しいコンテナ）
 

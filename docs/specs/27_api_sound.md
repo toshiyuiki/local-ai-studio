@@ -224,7 +224,7 @@
 - ComfyUI の呼び出しは、今の `app/services/comfyui.py` の `ComfyUIClient` に足す（文章の読み取りのモデルの一覧、`PreviewAudio` の音の取り出し）
 - 作業者は `app/services/sound_worker.py`、ワークフローは `app/services/sound_workflow.py`、生成の保存・一覧は `app/services/sound_generations.py`、API は `app/api/routes/sound.py`
 - 画像生成の作業者と同じ処理（ComfyUI に送って結果を待つ、取り消し・後片付け）は、作るときに共通にできるかを見る。無理に共通にしない（画像生成の動きを変えないことを優先する）
-  - 実装で決めた点（`feature/10-sound-api`）：共通にした。取り出し・ComfyUI に送って待つ・取り消し・失敗の保存・ループは `app/services/comfyui_jobs.py` に置き、作業者ごとに違う部分（テーブル、ワークフロー、ファイルの確認、出力の取り出しと保存、失敗の文）を渡す。画像生成の作業者（`image_worker.py`）の関数の名前と動きは変えず、今のテストがそのまま通ることで確かめた。取り消しの API が使う `cancel_in_comfyui` も `comfyui_jobs.py` に移した。作業者のログは `app.services.comfyui_jobs` のロガーから出る（文は前と同じ）
+  - 実装で決めた点（`feature/10-sound-api`）：共通にした。取り出し・ComfyUI に送って待つ・取り消し・失敗の保存・ループは `app/services/comfyui_jobs.py` に置き、作業者ごとに違う部分（テーブル、ワークフロー、ファイルの確認、出力の取り出しと保存、失敗の文）を渡す。画像生成の作業者（`image_worker.py`）の関数の名前と動きは変えず、今のテストがそのまま通ることで確かめた。取り消しの API が使う `cancel_in_comfyui` も `comfyui_jobs.py` に移した。作業者のログは `app.services.comfyui_jobs` のロガーから出る（文は前と同じ）。`refactor/11` で、ComfyUI に依存しない部分（取り出し・完了と失敗の保存・中断・ループ）を `app/services/generation_jobs.py` に分けた（ループ・中断の件数のログは `app.services.generation_jobs` のロガーから出る。文は同じ）
   - 画像生成モデルの一覧から効果音のモデルを除く処理は、`app/api/comfyui.py` の `list_image_checkpoints`（管理画面の一覧と、プロジェクトの許可の確認で使う）
 - テストでは `ComfyUIClient` を偽物に差し替える（画像生成の偽物に、音を返す・文章の読み取りのモデルの一覧を足す）
 - 本物の ComfyUI は自動のテストでは呼ばない。作業の「④ 検証」で、画面から 3 秒の効果音を作って再生・ダウンロードできること、生成中の取り消しを確かめる

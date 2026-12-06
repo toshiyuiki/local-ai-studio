@@ -3,7 +3,7 @@
 backend の起動時（app/main.py の lifespan）に asyncio のタスクとして1つだけ始め、終了時に止める。
 queued の生成を ID の古い順に1件ずつ取り出し、ComfyUI に送って、終わったら画像を DB に保存する。
 取り出し・ComfyUI に送って待つ・取り消し・失敗の保存は、効果音と共通
-（app/services/comfyui_jobs.py）。
+（app/services/comfyui_jobs.py。ComfyUI に依存しない部分は app/services/generation_jobs.py）。
 ここでは、画像生成に固有の部分（ワークフロー、モデル・LoRA の確認、画像の取り出しと保存）を決める。
 
 テストでは作業者を始めず（IMAGE_WORKER_ENABLED=false）、process_next_generation を直接呼ぶ。
@@ -14,15 +14,15 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models import GeneratedImage, ImageGeneration
-from app.services import comfyui_jobs
+from app.services import comfyui_jobs, generation_jobs
 from app.services.comfyui import ComfyUIClient, ComfyUIPromptResult
 from app.services.comfyui_jobs import (
-    IDLE_SECONDS,
     POLL_SECONDS,
     TIMEOUT_SECONDS,
     GenerationFailedError,
     GenerationKind,
 )
+from app.services.generation_jobs import IDLE_SECONDS
 from app.services.image_workflow import (
     PREVIEW_NODE_ID,
     WorkflowLora,
@@ -107,9 +107,9 @@ IMAGE_GENERATION_KIND: GenerationKind[WorkflowParams, list[bytes]] = GenerationK
 def mark_interrupted_generations() -> int:
     """running の生成を error（生成が中断されました）にする。起動したときに1回だけ呼ぶ。
 
-    error にした生成の数を返す（comfyui_jobs.mark_interrupted）。
+    error にした生成の数を返す（generation_jobs.mark_interrupted）。
     """
-    return comfyui_jobs.mark_interrupted(ImageGeneration)
+    return generation_jobs.mark_interrupted(ImageGeneration)
 
 
 async def process_next_generation(
@@ -137,7 +137,7 @@ async def run_image_worker(
     最初に running の生成を error にしてから、queued の生成を1件ずつ処理する。
     queued の生成がない・DB のエラーのときは、idle_seconds 秒待ってから確かめ直す。
     """
-    await comfyui_jobs.run_worker(
+    await generation_jobs.run_worker(
         IMAGE_GENERATION_KIND.label,
         mark_interrupted_generations,
         lambda: process_next_generation(comfyui, poll_seconds, timeout_seconds),
