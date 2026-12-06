@@ -519,7 +519,7 @@ API の仕様は `27_api_sound.md`、テーブルは `37_data_sound.md`、モデ
 ### 作業者と共通の処理の置き場所
 
 - 効果音の作業者は `app/services/sound_worker.py`。画像生成の作業者（`image_worker.py`）とは別の asyncio のタスクとして、lifespan で始めて終了時に止める（「12.」と同じ）
-- 2 つの作業者で共通の流れ（queued の生成の取り出し、ComfyUI に送って待つ、取り消しへの対応、失敗・中断の保存）は `app/services/comfyui_jobs.py` に置く。作業者ごとに違う部分（テーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、失敗の文）は `GenerationKind` で渡す
+- 2 つの作業者で共通の流れ（queued の生成の取り出し、ComfyUI に送って待つ、取り消しへの対応、失敗・中断の保存）は `app/services/comfyui_jobs.py` に置く（`refactor/11` から、ComfyUI に依存しない部分は `generation_jobs.py`。下の補足）。作業者ごとに違う部分（テーブル、ワークフロー、使うファイルの確認、出力の取り出しと保存、失敗の文）は `GenerationKind` で渡す
   - `refactor/11`：そのうち ComfyUI に依存しない部分（取り出し・完了と失敗の保存・中断の保存・ループと、中断・時間切れの失敗の文）は `app/services/generation_jobs.py` に分けた（ボイスの作業者も使うため）。`comfyui_jobs.py` には ComfyUI に送って待つ・取り消し・後片付けの流れが残る。ループ・中断の件数のログは `app.services.generation_jobs` のロガーから出る（文は前と同じ）
 - ワークフローの組み立ては `app/services/sound_workflow.py`（DB・ComfyUI に依存しない関数）
 - 画像生成と効果音の生成で共通の値は、どちらの機能でもない置き場所に置き、両方から import する（`refactor/10`）

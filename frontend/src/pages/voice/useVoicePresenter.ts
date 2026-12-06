@@ -92,7 +92,7 @@ function refreshGenerationsOf(queryClient: QueryClient, projectId: number) {
 
 /** 声の一覧を取り直す（作成で 400（声・スタイルがない）が返ったとき） */
 function refreshVoicesOf(queryClient: QueryClient, projectId: number) {
-  void queryClient.invalidateQueries({ queryKey: voiceQueryKeys.voices(projectId) });
+  return queryClient.invalidateQueries({ queryKey: voiceQueryKeys.voices(projectId) });
 }
 
 /** 生成の作成で送る値（送ったときのプロジェクトの ID を入れる） */
@@ -181,7 +181,7 @@ export function useVoicePresenter(): VoicePresenter {
       // 403（ボイスが無効になった）は、送ったプロジェクトの情報を取り直す
       if (action.refetchProject) refreshProject(queryClient, sentProjectId);
       // 400（声・スタイルがない）は、声の一覧を取り直す
-      if (action.refetchVoices) refreshVoicesOf(queryClient, sentProjectId);
+      if (action.refetchVoices) void refreshVoicesOf(queryClient, sentProjectId);
     },
   });
 

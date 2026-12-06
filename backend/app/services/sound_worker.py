@@ -30,7 +30,8 @@ from app.services.sound_workflow import (
     build_sound_workflow,
 )
 
-# error_message（27_api_sound.md の「4.」の表。画像生成と同じものは comfyui_jobs にある）
+# error_message（27_api_sound.md の「4.」の表）。
+# 画像生成と同じものは comfyui_jobs・generation_jobs にある
 SOUND_MODEL_NOT_FOUND_MESSAGE = "効果音のモデル「{name}」が ComfyUI にありません"
 SOUND_FAILED_MESSAGE = "効果音を生成できませんでした"
 

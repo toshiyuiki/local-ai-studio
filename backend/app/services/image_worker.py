@@ -30,7 +30,8 @@ from app.services.image_workflow import (
     build_workflow,
 )
 
-# error_message（23_api_image.md の「5.」の表。効果音と同じものは comfyui_jobs にある）
+# error_message（23_api_image.md の「5.」の表）。
+# 効果音と同じものは comfyui_jobs・generation_jobs にある
 GENERATION_MODEL_NOT_FOUND_MESSAGE = "画像生成モデル「{name}」が ComfyUI にありません"
 GENERATION_LORA_NOT_FOUND_MESSAGE = "LoRA「{name}」が ComfyUI にありません"
 GENERATION_FAILED_MESSAGE = "画像を生成できませんでした"
