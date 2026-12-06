@@ -1,8 +1,10 @@
-"""ComfyUI で生成するジョブ（画像生成・効果音）のテーブルで共通の値
-（33_data_image.md の image_generations、37_data_sound.md の sound_generations）。
+"""生成のジョブ（画像生成・効果音・ボイス）のテーブルで共通の値
+（33_data_image.md の image_generations、37_data_sound.md の sound_generations、
+38_data_voice.md の voice_generations）。
 
 画像生成と効果音のテーブルは、状態・prompt_id・失敗の文・シードの列が同じ形のため、値をここにまとめる
 （refactor/10 で app/models/image.py・app/schemas・app/services/image_generations.py から移した）。
+ボイスのテーブルも、状態の値・失敗の文の長さはここのものを使う（prompt_id・シードの列はない）。
 """
 
 # 生成の状態（status）

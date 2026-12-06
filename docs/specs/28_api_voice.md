@@ -111,7 +111,7 @@ data/voice/
 - 1 本ずつ順に作る（スレッドが 1 本の `ThreadPoolExecutor` を lifespan で作る。image-embedder・forma-runner と同じ）。BERT・声の読み込みも同じスレッドで行う
 - 起動したときには読み込まない（BERT・声は最初の生成のときに読み込む）。ボイスを使わない間は、メモリを約 1GB 以上使わずに済むため
 - エラーの応答（400）：`{"detail": {"code": "voice_not_found", "message": "..."}}`。`code` は `bert_not_found`・`voice_not_found`・`style_not_found`・`synthesis_failed`。`message` は 1,000 文字まで
-- 形の確かめ（違えば 422。FastAPI の標準）：`text` は 1〜300 文字で、空白だけ・NUL 文字は不可。`voice` は 1〜100 文字、`style` は 1〜50 文字。`speed`・`style_weight`・`pitch` の範囲は backend と同じ（「4.」の作成）。backend で確かめたものを受け取る前提だが、`voice` を単独で呼んでも壊れないように確かめる
+- 形の確かめ（違えば 422。FastAPI の標準）：`text` は 1〜300 文字で、空白だけ・NUL 文字は不可。`voice` は 1〜100 文字、`style` は 1〜50 文字。`speed`・`style_weight`・`pitch` の範囲は backend と同じ（「5.」の作成）。backend で確かめたものを受け取る前提だが、`voice` を単独で呼んでも壊れないように確かめる
 - 途中で止める API は作らない（ライブラリに止める手段がない）。取り消された生成も、`voice` では最後まで作られ、backend が結果を捨てる（「3.」）
 
 #### イメージの作り方

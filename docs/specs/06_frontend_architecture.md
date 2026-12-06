@@ -86,7 +86,7 @@ frontend/src/
 │   ├── voice/                      # ボイス：voiceApi.ts（声の一覧、生成の一覧・作成・取り消し・削除）、types.ts、queryKeys.ts（声の一覧・生成の一覧）、
 │   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（1A_screen_voice.md。feature/11-voice-screen）
 │   ├── generations/
-│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成と効果音で共通。
+│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
 │   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
 │   ├── clipboard/
 │   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
