@@ -1,3 +1,8 @@
+import {
+  isLoadingQuery,
+  toLoadErrorMessage,
+  type QueryState,
+} from '../../services/errors/loadErrors';
 import { countChars } from '../../services/text/charCount';
 import { formatTenths, parseTenths } from '../../services/text/tenths';
 import type {
@@ -7,7 +12,8 @@ import type {
 } from '../../services/voice/types';
 
 // ボイスの画面の入力欄の Model（1A_screen_voice.md の「3.」の「入力欄」）。
-// 入力の確認、文字数の表示、声を変えたときのスタイルの選び直し、入力から API の本文への変換、「同じ設定で入力」
+// 入力の確認、文字数の表示、声を変えたときのスタイルの選び直し、声・スタイルの選択欄の状態、
+// 入力から API の本文への変換、「同じ設定で入力」
 
 /** 文章の最大の文字数 */
 export const VOICE_TEXT_MAX_LENGTH = 300;
@@ -125,6 +131,42 @@ export function selectOptions(names: readonly string[], current: string): string
 /** 選んでいる声のスタイル（声が一覧になければ空） */
 export function stylesOf(voices: readonly VoiceInfo[], voice: string): string[] {
   return voices.find((info) => info.name === voice)?.styles ?? [];
+}
+
+/** 声が 1 つもないときの文言 */
+export const NO_VOICES_MESSAGE =
+  '声のモデルがありません。管理者に、声のモデルを置くよう伝えてください';
+
+/** 声・スタイルの選択欄の状態（声の一覧の読み込みの結果） */
+export type VoiceSelectState =
+  | { kind: 'loading' }
+  | { kind: 'empty'; message: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; voiceOptions: readonly string[]; styleOptions: readonly string[] };
+
+/**
+ * 声の一覧の読み込みの状態から、声・スタイルの選択欄の状態を決める。
+ * 読み込み中（再読み込みの間も）・エラー・声がない・選べる、のどれか。
+ * 選べるときは、今の声・スタイルが一覧になくても選択肢に足す（selectOptions）
+ */
+export function toVoiceSelectState(
+  query: QueryState,
+  voices: readonly VoiceInfo[],
+  form: Pick<VoiceForm, 'voice' | 'style'>,
+): VoiceSelectState {
+  if (isLoadingQuery(query)) return { kind: 'loading' };
+  if (query.isError) {
+    return { kind: 'error', message: toLoadErrorMessage(query.error, '声の一覧') };
+  }
+  if (voices.length === 0) return { kind: 'empty', message: NO_VOICES_MESSAGE };
+  return {
+    kind: 'ready',
+    voiceOptions: selectOptions(
+      voices.map((info) => info.name),
+      form.voice,
+    ),
+    styleOptions: selectOptions(stylesOf(voices, form.voice), form.style),
+  };
 }
 
 /** 小数第 1 位までの数を確かめる。通らなければ理由を返す */

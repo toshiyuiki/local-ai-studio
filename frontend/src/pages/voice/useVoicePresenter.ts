@@ -25,7 +25,6 @@ import {
   fetchVoiceGenerations,
   fetchVoices,
 } from '../../services/voice/voiceApi';
-import type { VoiceSelectState } from './VoiceFormView';
 import type { VoiceGenerationListStatus } from './VoiceGenerationListView';
 import type { VoiceViewProps } from './VoiceView';
 import {
@@ -42,8 +41,7 @@ import {
   checkVoiceForm,
   copyGenerationToForm,
   formatTextLength,
-  selectOptions,
-  stylesOf,
+  toVoiceSelectState,
   withDefaultVoice,
   type VoiceForm,
 } from './voiceForm';
@@ -54,10 +52,6 @@ import {
   toVoiceGenerationItem,
 } from './voiceGenerationList';
 import { VOICE_LICENSE_NOTICE } from './voiceLicense';
-
-/** 声が 1 つもないときの文言 */
-export const NO_VOICES_MESSAGE =
-  '声のモデルがありません。管理者に、声のモデルを置くよう伝えてください';
 
 /** 画面の状態（ほかのプロジェクトへ移ったら、まとめて捨てる） */
 type VoiceUiState = {
@@ -94,6 +88,11 @@ function refreshProject(queryClient: QueryClient, projectId: number) {
 /** 生成の一覧を取り直す */
 function refreshGenerationsOf(queryClient: QueryClient, projectId: number) {
   return queryClient.invalidateQueries({ queryKey: voiceQueryKeys.generations(projectId) });
+}
+
+/** 声の一覧を取り直す（作成で 400（声・スタイルがない）が返ったとき） */
+function refreshVoicesOf(queryClient: QueryClient, projectId: number) {
+  return queryClient.invalidateQueries({ queryKey: voiceQueryKeys.voices(projectId) });
 }
 
 /** 生成の作成で送る値（送ったときのプロジェクトの ID を入れる） */
@@ -182,9 +181,7 @@ export function useVoicePresenter(): VoicePresenter {
       // 403（ボイスが無効になった）は、送ったプロジェクトの情報を取り直す
       if (action.refetchProject) refreshProject(queryClient, sentProjectId);
       // 400（声・スタイルがない）は、声の一覧を取り直す
-      if (action.refetchVoices) {
-        void queryClient.invalidateQueries({ queryKey: voiceQueryKeys.voices(sentProjectId) });
-      }
+      if (action.refetchVoices) void refreshVoicesOf(queryClient, sentProjectId);
     },
   });
 
@@ -229,22 +226,7 @@ export function useVoicePresenter(): VoicePresenter {
   const check = checkVoiceForm(form);
   const errors = ui.showErrors ? check.errors : NO_ERRORS;
 
-  function voiceSelect(): VoiceSelectState {
-    if (isLoadingQuery(voicesQuery)) return { kind: 'loading' };
-    if (voicesQuery.isError) {
-      return { kind: 'error', message: toLoadErrorMessage(voicesQuery.error, '声の一覧') };
-    }
-    if (voices.length === 0) return { kind: 'empty', message: NO_VOICES_MESSAGE };
-    return {
-      kind: 'ready',
-      voiceOptions: selectOptions(
-        voices.map((info) => info.name),
-        form.voice,
-      ),
-      styleOptions: selectOptions(stylesOf(voices, form.voice), form.style),
-    };
-  }
-  const select = voiceSelect();
+  const select = toVoiceSelectState(voicesQuery, voices, form);
   // 声の一覧を読めていない（読み込み中・声がない・エラー）間と、送っている間は「生成する」を押せない
   const canSubmit = select.kind === 'ready' && !creating;
 

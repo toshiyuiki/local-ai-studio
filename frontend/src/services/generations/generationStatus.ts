@@ -1,8 +1,8 @@
 import type { StatusTone } from '../text/statusTone';
 
-// 生成のジョブ（画像生成・効果音）で共通の、状態の表示・経過時間・取り直すかの判定
-// （14_screen_image.md の「3.」の「生成の一覧」、19_screen_sound.md の「3.」の「生成の一覧」）。
-// 画像生成と効果音は、状態の値と表示が同じ（27_api_sound.md の「5.」）
+// 生成のジョブ（画像生成・効果音・ボイス）で共通の、状態の表示・経過時間・取り直すかの判定
+// （14_screen_image.md の「3.」の「生成の一覧」、19_screen_sound.md・1A_screen_voice.md の「3.」の「生成の一覧」）。
+// 画像生成・効果音・ボイスは、状態の値と表示が同じ（27_api_sound.md・28_api_voice.md の「5.」）
 
 /** 待ち・生成中の生成がある間、一覧を取り直す間隔（ミリ秒） */
 export const GENERATIONS_POLL_INTERVAL_MS = 2000;

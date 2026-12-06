@@ -2,10 +2,14 @@
 
 import base64
 import binascii
+from collections.abc import Callable
 from typing import Annotated
 
 from pydantic import EncodedBytes, EncoderProtocol, WithJsonSchema
 from pydantic_core import PydanticCustomError
+
+# 小数第 1 位かを確かめるときの誤差（0.3 は 2 進数では 0.1 の 3 倍ちょうどにならないため）
+TENTHS_TOLERANCE = 1e-6
 
 
 def reject_nul(value: str) -> str:
@@ -16,6 +20,37 @@ def reject_nul(value: str) -> str:
     if "\x00" in value:
         raise ValueError("NUL 文字は使えません")
     return value
+
+
+def blank_rejector(message: str) -> Callable[[str], str]:
+    """空白（改行を含む）だけの文字列を拒む（422）確認を作る。message は拒むときの文。
+
+    AfterValidator に渡して使う（文は API ごとに違うため、引数で受け取る）。
+    """
+
+    def reject_blank(value: str) -> str:
+        if not value.strip():
+            raise ValueError(message)
+        return value
+
+    return reject_blank
+
+
+def tenths_validator(message: str) -> Callable[[float], float]:
+    """小数第 1 位までの数にする確認を作る。0.1 の倍数でなければ拒む（422）。
+
+    浮動小数の誤差（TENTHS_TOLERANCE 以内）は丸めて受け付け、整数も受け付ける。
+    message は拒むときの文。AfterValidator に渡して使う（効果音の長さ、ボイスの速さ・
+    スタイルの強さ・声の高さ）。
+    """
+
+    def to_tenths(value: float) -> float:
+        tenths = round(value * 10)
+        if abs(value * 10 - tenths) > TENTHS_TOLERANCE:
+            raise ValueError(message)
+        return tenths / 10
+
+    return to_tenths
 
 
 class StrictBase64Encoder(EncoderProtocol):

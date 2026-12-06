@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field
 
 from app.models.voice import VOICE_NAME_MAX_LENGTH, VOICE_STYLE_MAX_LENGTH
-from app.schemas.validators import reject_nul
+from app.schemas.validators import blank_rejector, reject_nul, tenths_validator
 
 # 文章の最大の長さ（28_api_voice.md の「1.」）
 VOICE_TEXT_MAX_LENGTH = 300
@@ -21,29 +21,14 @@ VOICE_STYLE_WEIGHT_MAX = 10.0
 VOICE_PITCH_MIN = 0.7
 VOICE_PITCH_MAX = 1.3
 VOICE_NUMBER_DEFAULT = 1.0
-# 小数第 1 位かを確かめるときの誤差（0.3 は 2 進数では 0.1 の 3 倍ちょうどにならないため）
-_TENTHS_TOLERANCE = 1e-6
 
 # 画像生成・効果音と同じ値
 VoiceGenerationStatus = Literal["queued", "running", "completed", "error", "canceled"]
 
-
-def _reject_blank(value: str) -> str:
-    """空白だけの文字列を拒む（422）。"""
-    if not value.strip():
-        raise ValueError("空白だけの文章は使えません")
-    return value
-
-
-def _to_tenths(value: float) -> float:
-    """小数第 1 位までの数にする。0.1 の倍数でなければ拒む（422）。
-
-    効果音の長さ（app/schemas/sound.py）と同じ決まり。
-    """
-    tenths = round(value * 10)
-    if abs(value * 10 - tenths) > _TENTHS_TOLERANCE:
-        raise ValueError("小数第 1 位までで指定してください")
-    return tenths / 10
+# 空白だけの文章を拒む（422）
+_reject_blank = blank_rejector("空白だけの文章は使えません")
+# 小数第 1 位までの数にする。0.1 の倍数でなければ拒む（422。効果音の長さと同じ決まり）
+_to_tenths = tenths_validator("小数第 1 位までで指定してください")
 
 
 VoiceText = Annotated[

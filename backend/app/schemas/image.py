@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from app.models.generation import GENERATION_SEED_MAX
-from app.schemas.validators import reject_nul
+from app.schemas.validators import blank_rejector, reject_nul
 
 # プロンプト・ネガティブプロンプトの最大の長さ
 IMAGE_PROMPT_MAX_LENGTH = 1000
@@ -23,11 +23,8 @@ ImageGenerationStatus = Literal["queued", "running", "completed", "error", "canc
 ImageSampler = Literal["lcm", "euler"]
 
 
-def _reject_blank(value: str) -> str:
-    """空白だけの文字列を拒む（422）。"""
-    if not value.strip():
-        raise ValueError("空白だけのプロンプトは使えません")
-    return value
+# 空白だけのプロンプトを拒む（422）
+_reject_blank = blank_rejector("空白だけのプロンプトは使えません")
 
 
 ImagePrompt = Annotated[

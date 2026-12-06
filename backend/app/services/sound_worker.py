@@ -2,8 +2,8 @@
 
 backend の起動時（app/main.py の lifespan）に asyncio のタスクとして1つだけ始め、終了時に止める。
 画像生成の作業者とは別のタスクで、同じ流れで動く（取り出し・ComfyUI に送って待つ・取り消し・
-失敗の保存は app/services/comfyui_jobs.py）。ここでは、効果音に固有の部分（ワークフロー、
-モデルのファイルの確認、音の取り出しと保存）を決める。
+失敗の保存は app/services/comfyui_jobs.py と app/services/generation_jobs.py）。
+ここでは、効果音に固有の部分（ワークフロー、モデルのファイルの確認、音の取り出しと保存）を決める。
 
 モデルのファイル名は設定値（SOUND_MODEL・SOUND_TEXT_ENCODER）から、取り出したときに読む。
 テストでは作業者を始めず（SOUND_WORKER_ENABLED=false）、process_next_sound_generation を直接呼ぶ。
@@ -15,22 +15,23 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import SoundGeneration
-from app.services import comfyui_jobs
+from app.services import comfyui_jobs, generation_jobs
 from app.services.comfyui import ComfyUIClient, ComfyUIPromptResult
 from app.services.comfyui_jobs import (
-    IDLE_SECONDS,
     POLL_SECONDS,
     TIMEOUT_SECONDS,
     GenerationFailedError,
     GenerationKind,
 )
+from app.services.generation_jobs import IDLE_SECONDS
 from app.services.sound_workflow import (
     PREVIEW_NODE_ID,
     SoundWorkflowParams,
     build_sound_workflow,
 )
 
-# error_message（27_api_sound.md の「4.」の表。画像生成と同じものは comfyui_jobs にある）
+# error_message（27_api_sound.md の「4.」の表）。
+# 画像生成と同じものは comfyui_jobs・generation_jobs にある
 SOUND_MODEL_NOT_FOUND_MESSAGE = "効果音のモデル「{name}」が ComfyUI にありません"
 SOUND_FAILED_MESSAGE = "効果音を生成できませんでした"
 
@@ -93,7 +94,7 @@ def mark_interrupted_sound_generations() -> int:
 
     error にした生成の数を返す。
     """
-    return comfyui_jobs.mark_interrupted(SoundGeneration)
+    return generation_jobs.mark_interrupted(SoundGeneration)
 
 
 async def process_next_sound_generation(
@@ -120,7 +121,7 @@ async def run_sound_worker(
 
     最初に running の生成を error にしてから、queued の生成を1件ずつ処理する。
     """
-    await comfyui_jobs.run_worker(
+    await generation_jobs.run_worker(
         SOUND_GENERATION_KIND.label,
         mark_interrupted_sound_generations,
         lambda: process_next_sound_generation(comfyui, poll_seconds, timeout_seconds),

@@ -3,7 +3,7 @@
 backend の起動時（app/main.py の lifespan）に asyncio のタスクとして1つだけ始め、終了時に止める。
 画像生成・効果音の作業者とは別のタスク。ComfyUI ではなく voice を呼び、1 回の呼び出しで結果が返る。
 取り出し・完了と失敗の保存・中断の扱い・ループは、ComfyUI に依存しない共通の処理
-（app/services/comfyui_jobs.py）を使う。
+（app/services/generation_jobs.py）を使う。
 
 voice には途中で止める API がないため、生成中に取り消されても voice の応答を待ち、保存のときに
 取り消されていることを見て結果を捨てる。
@@ -17,8 +17,8 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.models import VoiceGeneration
-from app.services import comfyui_jobs
-from app.services.comfyui_jobs import GENERATION_TIMEOUT_MESSAGE, IDLE_SECONDS
+from app.services import generation_jobs
+from app.services.generation_jobs import GENERATION_TIMEOUT_MESSAGE, IDLE_SECONDS
 from app.services.voice_client import (
     VoiceClient,
     VoiceSynthesizeError,
@@ -80,7 +80,7 @@ def mark_interrupted_voice_generations() -> int:
 
     error にした生成の数を返す。
     """
-    return comfyui_jobs.mark_interrupted(VoiceGeneration)
+    return generation_jobs.mark_interrupted(VoiceGeneration)
 
 
 async def process_next_voice_generation(voice: VoiceClient) -> bool:
@@ -91,14 +91,14 @@ async def process_next_voice_generation(voice: VoiceClient) -> bool:
     DB のエラーで error にもできないときは、例外を呼び出し側（ループ）に投げる
     （生成は running のまま残り、次の起動で error になる）。
     """
-    claimed = await run_in_threadpool(comfyui_jobs.claim_next, VoiceGeneration, _to_params)
+    claimed = await run_in_threadpool(generation_jobs.claim_next, VoiceGeneration, _to_params)
     if claimed is None:
         return False
     params = claimed.params
     try:
         result = await voice.synthesize(params)
         await run_in_threadpool(
-            comfyui_jobs.save_completed, VoiceGeneration, claimed.id, result, _store_audio
+            generation_jobs.save_completed, VoiceGeneration, claimed.id, result, _store_audio
         )
         return True
     except VoiceSynthesizeError as error:
@@ -111,7 +111,7 @@ async def process_next_voice_generation(voice: VoiceClient) -> bool:
         # voice の想定しない応答・保存の段階の DB のエラーなど
         logger.exception("%s（ID %s）で、エラーが発生しました", VOICE_GENERATION_LABEL, claimed.id)
         message = VOICE_FAILED_MESSAGE
-    await run_in_threadpool(comfyui_jobs.save_error, VoiceGeneration, claimed.id, message)
+    await run_in_threadpool(generation_jobs.save_error, VoiceGeneration, claimed.id, message)
     return True
 
 
@@ -120,7 +120,7 @@ async def run_voice_worker(voice: VoiceClient, idle_seconds: float = IDLE_SECOND
 
     最初に running の生成を error にしてから、queued の生成を1件ずつ処理する。
     """
-    await comfyui_jobs.run_worker(
+    await generation_jobs.run_worker(
         VOICE_GENERATION_LABEL,
         mark_interrupted_voice_generations,
         lambda: process_next_voice_generation(voice),

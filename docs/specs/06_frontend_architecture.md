@@ -86,7 +86,7 @@ frontend/src/
 │   ├── voice/                      # ボイス：voiceApi.ts（声の一覧、生成の一覧・作成・取り消し・削除）、types.ts、queryKeys.ts（声の一覧・生成の一覧）、
 │   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（1A_screen_voice.md。feature/11-voice-screen）
 │   ├── generations/
-│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成と効果音で共通。
+│   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
 │   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
 │   ├── clipboard/
 │   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
@@ -283,7 +283,8 @@ frontend/src/
 │   │   ├── VoiceFormView.tsx             # 入力欄（文字数、声・スタイルの選択欄（読み込み中・声がない・エラーの表示）、数値と説明）
 │   │   ├── VoiceGenerationListView.tsx   # 生成の一覧（音の長さ、再生の <audio>、ダウンロードの <a download>、削除の確認のダイアログを含む）
 │   │   ├── voiceForm.ts                  # この画面の Model（入力の確認、文字数の表示、声を変えたときのスタイルの選び直し、最初の声、
-│   │   │                                 #   選択肢、本文への変換、同じ設定で入力、説明・目安の文言）
+│   │   │                                 #   選択肢、本文への変換、同じ設定で入力、説明・目安の文言。
+│   │   │                                 #   声・スタイルの選択欄の状態 toVoiceSelectState と、声がないときの文言。refactor/11 で Presenter から移した）
 │   │   ├── voiceGenerationList.ts        # この画面の Model（設定の要約、音の長さ、ダウンロードのファイル名、一覧の1件、送信のエラーの文言）
 │   │   └── voiceLicense.ts               # ライセンスの説明の文（リンクの部分とアドレス）
 │   ├── project-feature/            # /projects/:projectId（最初の機能へ移る。feature/5-image-gen で「準備中」の画面を消した。
