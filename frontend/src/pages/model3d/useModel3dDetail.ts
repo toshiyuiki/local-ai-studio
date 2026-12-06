@@ -201,6 +201,35 @@ export function useModel3dDetail({
     );
   }
 
+  // 下の 3 つは描画のたびに作り直し、その描画の item・名前の変更の入力を使う
+
+  function startRename() {
+    if (item) patchDetail({ rename: { value: item.title, error: null }, message: null });
+  }
+
+  /** 名前の変更の入力を確かめて、保存する */
+  function submitRename() {
+    const rename = detailState.rename;
+    if (!item || !rename || renaming) return;
+    const error = validateModel3dTitle(rename.value);
+    if (error) {
+      patchDetail({ rename: { ...rename, error } });
+      return;
+    }
+    patchDetail({ message: null });
+    saveRename(item.id, rename.value);
+  }
+
+  /** 台本を入力欄に写す（入力を置き換えるときは、先に確認のダイアログを出す） */
+  function copyToForm() {
+    if (!item) return;
+    if (shouldConfirmReplace(form, item)) {
+      patchDetail({ confirm: 'replace' });
+    } else {
+      copyItemToForm(item);
+    }
+  }
+
   function detailStatus(): Model3dDetailViewProps['status'] {
     if (itemId === null || isNotFoundError(itemQuery.error)) {
       return { kind: 'notFound', message: NOT_FOUND_MESSAGE };
@@ -256,31 +285,13 @@ export function useModel3dDetail({
       confirm: confirmDialog(),
       deleting,
       onReload: () => void itemQuery.refetch(),
-      onRenameStart: () => {
-        if (item) patchDetail({ rename: { value: item.title, error: null }, message: null });
-      },
+      onRenameStart: startRename,
       onRenameChange: (value) => patchDetail({ rename: { value, error: null } }),
-      onRenameSave: () => {
-        if (!item || !rename || renaming) return;
-        const error = validateModel3dTitle(rename.value);
-        if (error) {
-          patchDetail({ rename: { ...rename, error } });
-          return;
-        }
-        patchDetail({ message: null });
-        saveRename(item.id, rename.value);
-      },
+      onRenameSave: submitRename,
       onRenameCancel: () => {
         if (!renaming) patchDetail({ rename: null });
       },
-      onCopyToForm: () => {
-        if (!item) return;
-        if (shouldConfirmReplace(form, item)) {
-          patchDetail({ confirm: 'replace' });
-        } else {
-          copyItemToForm(item);
-        }
-      },
+      onCopyToForm: copyToForm,
       onDelete: () => {
         if (item) patchDetail({ confirm: 'delete', message: null });
       },
