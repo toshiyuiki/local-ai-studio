@@ -1,5 +1,10 @@
 import { ApiError } from '../../api/client';
 import {
+  toCreateErrorActionWith,
+  type CreateErrorActionBase,
+  type CreateErrorRules,
+} from '../../services/generations/createError';
+import {
   GENERATION_STATUS_TONES,
   generationStatusText,
   isInProgress,
@@ -103,14 +108,20 @@ export function toVoiceGenerationItem(
   };
 }
 
-/** 生成の作成（「生成する」）のエラーのときにすること */
-export type CreateErrorAction = {
-  /** 入力欄の上に出す文言（なければ null） */
-  message: string | null;
-  /** プロジェクトの情報を取り直すか（ボイスの有効・無効が変わったため） */
-  refetchProject: boolean;
+/**
+ * 生成の作成（「生成する」）のエラーのときにすること。
+ * refetchProject は、ボイスの有効・無効が変わったため
+ */
+export type CreateErrorAction = CreateErrorActionBase & {
   /** 声の一覧を取り直すか（声・スタイルがなかったため） */
   refetchVoices: boolean;
+};
+
+/** ボイスで決めた扱い（共通の扱いは services/generations/createError.ts） */
+const VOICE_CREATE_ERROR_RULES: CreateErrorRules = {
+  // 400：声・スタイルがない（声のモデルが外された）。409：待ちが 3 件。503：voice に接続できない
+  detailStatuses: [400, 409, 503],
+  refetchProjectStatuses: [],
 };
 
 /**
@@ -118,28 +129,9 @@ export type CreateErrorAction = {
  * 効果音と同じ扱いに、400（声・スタイルがない）と 503（voice に接続できない）を足したもの
  */
 export function toCreateErrorAction(error: unknown): CreateErrorAction {
-  const none = { refetchProject: false, refetchVoices: false };
-  if (!(error instanceof ApiError)) {
-    return { ...none, message: '生成を始められませんでした（サーバーに接続できませんでした）' };
-  }
-  switch (error.status) {
-    case 400:
-      // 声・スタイルがない（声のモデルが外された）。声の一覧を取り直す
-      return {
-        ...none,
-        message: error.detail ?? '生成を始められませんでした（400）',
-        refetchVoices: true,
-      };
-    case 403:
-      // ボイスが無効になった（取り直すと「この機能はこのプロジェクトでは使えません」の表示に変わる）
-      return { ...none, message: error.detail ?? null, refetchProject: true };
-    case 409: // 待ちが 3 件
-    case 503: // voice に接続できない
-      return { ...none, message: error.detail ?? `生成を始められませんでした（${error.status}）` };
-    case 401:
-      // 期限切れ（api/client.ts がログイン画面へ移す）
-      return { ...none, message: null };
-    default:
-      return { ...none, message: `生成を始められませんでした（${error.status}）` };
-  }
+  return {
+    ...toCreateErrorActionWith(error, VOICE_CREATE_ERROR_RULES),
+    // 400 は、声の一覧を取り直す
+    refetchVoices: error instanceof ApiError && error.status === 400,
+  };
 }
