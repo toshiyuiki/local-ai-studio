@@ -6,14 +6,13 @@ import ReloadableError from '../../components/ui/ReloadableError';
 import SelectField from '../../components/ui/SelectField';
 import TextAreaField from '../../components/ui/TextAreaField';
 import TextField from '../../components/ui/TextField';
-import type { TenthsRange, VoiceForm, VoiceFormErrors, VoiceFormField } from './voiceForm';
-
-/** 声・スタイルの選択欄の状態（声の一覧の読み込みの結果） */
-export type VoiceSelectState =
-  | { kind: 'loading' }
-  | { kind: 'empty'; message: string }
-  | { kind: 'error'; message: string }
-  | { kind: 'ready'; voiceOptions: readonly string[]; styleOptions: readonly string[] };
+import type {
+  TenthsRange,
+  VoiceForm,
+  VoiceFormErrors,
+  VoiceFormField,
+  VoiceSelectState,
+} from './voiceForm';
 
 /** 数値の入力欄の範囲と、項目の下に出す説明 */
 export type TenthsFieldInfo = TenthsRange & { note: string };

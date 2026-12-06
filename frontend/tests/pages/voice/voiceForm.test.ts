@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '../../../src/api/client';
 import {
   INITIAL_FORM,
+  NO_VOICES_MESSAGE,
   changeVoice,
   checkVoiceForm,
   copyGenerationToForm,
@@ -8,6 +10,7 @@ import {
   formatTextLength,
   selectOptions,
   stylesOf,
+  toVoiceSelectState,
   withDefaultVoice,
   type VoiceForm,
 } from '../../../src/pages/voice/voiceForm';
@@ -164,6 +167,58 @@ describe('voiceForm', () => {
     it('選んでいる声のスタイル（一覧になければ空）', () => {
       expect(stylesOf(VOICES, 'jvnv-M1-jp')).toEqual(['Happy', 'Neutral', 'Surprise']);
       expect(stylesOf(VOICES, 'x')).toEqual([]);
+    });
+  });
+
+  describe('声・スタイルの選択欄の状態', () => {
+    /** 読み込めた（エラーもない）ときの状態 */
+    const LOADED = { isPending: false, isError: false, isFetching: false, error: null };
+
+    it('読み込み中は loading（失敗したあとの再読み込みの間も）', () => {
+      expect(toVoiceSelectState({ ...LOADED, isPending: true }, [], VALID)).toEqual({
+        kind: 'loading',
+      });
+      const error = new ApiError(503, 'x', {});
+      expect(
+        toVoiceSelectState({ ...LOADED, isError: true, isFetching: true, error }, [], VALID),
+      ).toEqual({ kind: 'loading' });
+    });
+
+    it('読み込みに失敗したら error（状態の番号、または接続できない）', () => {
+      const error = new ApiError(503, 'x', {});
+      expect(toVoiceSelectState({ ...LOADED, isError: true, error }, [], VALID)).toEqual({
+        kind: 'error',
+        message: '声の一覧を読み込めませんでした（503）',
+      });
+      expect(
+        toVoiceSelectState({ ...LOADED, isError: true, error: new TypeError('x') }, [], VALID),
+      ).toEqual({
+        kind: 'error',
+        message: '声の一覧を読み込めませんでした（サーバーに接続できませんでした）',
+      });
+    });
+
+    it('声が 1 つもなければ empty', () => {
+      expect(toVoiceSelectState(LOADED, [], VALID)).toEqual({
+        kind: 'empty',
+        message: NO_VOICES_MESSAGE,
+      });
+    });
+
+    it('声があれば ready で、声の選択肢と、選んでいる声のスタイルの選択肢を返す', () => {
+      expect(toVoiceSelectState(LOADED, VOICES, { voice: 'jvnv-M1-jp', style: 'Happy' })).toEqual({
+        kind: 'ready',
+        voiceOptions: ['jvnv-F1-jp', 'jvnv-M1-jp'],
+        styleOptions: ['Happy', 'Neutral', 'Surprise'],
+      });
+    });
+
+    it('今の声・スタイルが一覧になければ、選択肢の先頭に足す', () => {
+      expect(toVoiceSelectState(LOADED, VOICES, { voice: 'old-voice', style: 'Calm' })).toEqual({
+        kind: 'ready',
+        voiceOptions: ['old-voice', 'jvnv-F1-jp', 'jvnv-M1-jp'],
+        styleOptions: ['Calm'],
+      });
     });
   });
 
