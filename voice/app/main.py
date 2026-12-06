@@ -25,18 +25,29 @@ logger = logging.getLogger("uvicorn.error")
 STYLE_BERT_VITS2_VERSION = version("style-bert-vits2")
 # 文章の長さの上限（文字）。backend と同じ（28_api_voice.md の「5.」）
 MAX_TEXT_CHARS = 300
+# 声の名前・スタイルの名前の長さの上限（文字）。backend と同じ（app/models/voice.py）
+MAX_VOICE_CHARS = 100
+MAX_STYLE_CHARS = 50
+# 速さ・スタイルの強さ・声の高さの範囲と既定値。backend と同じ（app/schemas/voice.py。
+# 28_api_voice.md の「5.」）。小数第 1 位までの確かめは backend で行う
+SPEED_MIN = 0.5
+SPEED_MAX = 2.0
+STYLE_WEIGHT_MIN = 0.0
+STYLE_WEIGHT_MAX = 10.0
+PITCH_MIN = 0.7
+PITCH_MAX = 1.3
+NUMBER_DEFAULT = 1.0
 # エラーの文の上限（文字）
 MAX_MESSAGE_CHARS = 1000
 
 
 class SynthesizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
-    voice: str = Field(min_length=1, max_length=100)
-    style: str = Field(min_length=1, max_length=50)
-    # 範囲は backend と同じ。小数第 1 位までの確かめは backend で行う
-    speed: float = Field(default=1.0, ge=0.5, le=2.0)
-    style_weight: float = Field(default=1.0, ge=0.0, le=10.0)
-    pitch: float = Field(default=1.0, ge=0.7, le=1.3)
+    voice: str = Field(min_length=1, max_length=MAX_VOICE_CHARS)
+    style: str = Field(min_length=1, max_length=MAX_STYLE_CHARS)
+    speed: float = Field(default=NUMBER_DEFAULT, ge=SPEED_MIN, le=SPEED_MAX)
+    style_weight: float = Field(default=NUMBER_DEFAULT, ge=STYLE_WEIGHT_MIN, le=STYLE_WEIGHT_MAX)
+    pitch: float = Field(default=NUMBER_DEFAULT, ge=PITCH_MIN, le=PITCH_MAX)
 
     @field_validator("text")
     @classmethod
