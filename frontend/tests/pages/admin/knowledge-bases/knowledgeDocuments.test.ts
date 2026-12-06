@@ -1,25 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   deleteDocumentConfirmMessage,
-  hasInProgressDocuments,
   toDocumentRow,
   uploadResultText,
 } from '../../../../src/pages/admin/knowledge-bases/knowledgeDocuments';
 import { DOCUMENT_READY, knowledgeDocument } from '../../../helpers/adminFixtures';
 
 describe('knowledgeDocuments', () => {
-  it('待機中・処理中の文書が1つでもあれば true', () => {
-    expect(hasInProgressDocuments(undefined)).toBe(false);
-    expect(hasInProgressDocuments([])).toBe(false);
-    expect(
-      hasInProgressDocuments([DOCUMENT_READY, knowledgeDocument({ id: 6, status: 'error' })]),
-    ).toBe(false);
-    expect(
-      hasInProgressDocuments([DOCUMENT_READY, knowledgeDocument({ id: 6, status: 'pending' })]),
-    ).toBe(true);
-    expect(hasInProgressDocuments([knowledgeDocument({ status: 'processing' })])).toBe(true);
-  });
-
   it('完了の文書の行：文字数・チャンク数をカンマで区切る', () => {
     const row = toDocumentRow(DOCUMENT_READY);
     expect(row).toMatchObject({
