@@ -1,0 +1,38 @@
+/* ログイン画面（画面の中央にフォーム） */
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 360px;
+  padding: var(--space-lg);
+}
+
+.login-form__service {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+
+.login-form__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* パスワードの変更画面 */
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 400px;
+}

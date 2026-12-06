@@ -1,0 +1,123 @@
+/* 画像検索の画面（16_screen_image_search.md の「4.」。外側は上の「画像の画面の外側」） */
+.image-search__form form {
+  gap: var(--space-md);
+}
+
+.image-search__mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.image-search__mode .form-note {
+  margin-left: var(--space-lg);
+}
+
+.image-search__query {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+}
+
+.image-search__query-image {
+  display: block;
+  max-width: 240px;
+  max-height: 240px;
+  object-fit: contain;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.image-search__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin: 0 0 var(--space-sm);
+  color: var(--text-secondary);
+}
+
+/* 結果の 1 枚分（グリッドと縦の並びは、上の画像ライブラリの画像の一覧と共通） */
+.image-search-result {
+  padding: var(--space-xs);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+/* 「ほぼ同じ」の画像は、枠の色を変える */
+.image-search-result--near-duplicate {
+  border-color: var(--success);
+}
+
+.image-search-result__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  font-size: var(--text-sm);
+}
+
+.image-search-result__rank {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.image-search-result__badge {
+  padding: 0 var(--space-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--success);
+  background: var(--success-soft-bg);
+  border-radius: var(--radius-pill);
+}
+
+/* 元の画像のダイアログ（問い合わせの画像と並べる） */
+.image-search-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  justify-content: center;
+}
+
+.image-search-preview figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: center;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.image-search-preview__image {
+  display: block;
+  max-width: min(40vw, 480px);
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+/* 画像ライブラリの画面（16_screen_image_search.md の「8.」。外側は上の「画像の画面の外側」） */
+.image-libraries__library {
+  max-width: 480px;
+}
+
+.image-libraries__description {
+  margin: var(--space-xs) 0 0;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+/* 元の画像のダイアログ */
+.image-libraries-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: center;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* 大きさは上の「元の画像のダイアログ」と共通 */
+.image-libraries-preview__image {
+  object-fit: contain;
+}

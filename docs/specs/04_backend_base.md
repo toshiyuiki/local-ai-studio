@@ -73,11 +73,11 @@ backend/
 │   ├── models/           # テーブルの定義（user.py、session.py、project.py（機能の名前 Feature・FEATURES もここ）、llm.py、chat.py、knowledge.py、image.py、audit.py、
 │   │                     #   image_library.py（画像ライブラリ・ライブラリの画像・プロジェクトへの割り当て）、model3d.py（3D モデル）、
 │   │                     #   sound.py（効果音の生成。「15.」）、voice.py（ボイスの生成。「16.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
-│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、image_search.py、model3d.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
+│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py（ユーザー・プロジェクト・メンバー）・admin_models.py・admin_knowledge.py・admin_image_libraries.py（フェーズ19 で admin.py から分けた）、chat.py、rag.py、image.py、image_search.py、model3d.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認、省略できる項目の既定値 omittable、パスの区切りの確認）、
 │   │                     #   query.py（一覧の問い合わせの期間・ID の確認。操作ログと利用量で共通））
 │   ├── services/         # 業務の処理（auth.py、initial_admin.py、projects.py、admin_users.py、admin_projects.py、
 │   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。「10.」）、
-│   │                     #   knowledge_bases.py、chunking.py、embedding_worker.py（埋め込みの作業者。「11.」）、
+│   │                     #   knowledge_bases.py（ナレッジ・割り当て）・knowledge_documents.py（文書。フェーズ19 で分けた）、chunking.py、embedding_worker.py（埋め込みの作業者。「11.」）、
 │   │                     #   embedding.py（作業者と RAG の会話で共通の、埋め込みのモデルがないときの文言・次元の確認）、
 │   │                     #   rag.py（ナレッジが使えるかの確認、チャンクの検索、システムプロンプト）、
 │   │                     #   comfyui.py（ComfyUI の呼び出し。「12.」）、image_models.py（画像生成モデル・LoRA の許可）、
@@ -90,7 +90,7 @@ backend/
 │   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
 │   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
 │   │                     #   image_embedder.py（image-embedder の呼び出し。「13.」）、forma_runner.py（forma-runner の呼び出し。「14.」）、
-│   │                     #   image_libraries.py（画像ライブラリ・画像・割り当ての管理、利用者の画像の一覧）、image_files.py（画像の大きさと形式の確認）、
+│   │                     #   image_libraries.py（画像ライブラリ・割り当ての管理、利用者の画像の一覧）・library_images.py（画像の管理。フェーズ19 で分けた）、image_files.py（画像の大きさと形式の確認）、
 │   │                     #   image_embedding_worker.py（画像の特徴を作る作業者。「13.」）、image_search.py（画像検索・ライブラリの画像の取得）、
 │   │                     #   model3d_items.py（3D モデルの保存・一覧・名前の変更・削除）、
 │   │                     #   voice_client.py（voice の呼び出し。「16.」）、voice_generations.py（ボイスの生成・音の取得）、
@@ -127,7 +127,8 @@ backend/
 │           ├── sound.py           # /api/projects/{id}/sound-generations...（効果音。27_api_sound.md）
 │           ├── voice.py           # /api/projects/{id}/voices・/api/projects/{id}/voice-generations...（ボイス。28_api_voice.md）
 │           ├── admin_users.py     # /api/admin/users...
-│           ├── admin_projects.py  # /api/admin/projects...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジを含む）
+│           ├── admin_projects.py  # /api/admin/projects...（プロジェクトとメンバー）
+│           ├── admin_project_allowances.py  # /api/admin/projects/{id}/...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジ・画像ライブラリ。フェーズ19 で admin_projects.py から分けた）
 │           ├── admin_llm_models.py  # /api/admin/llm-models
 │           ├── admin_image_models.py  # /api/admin/image-models・/api/admin/loras
 │           ├── admin_knowledge_bases.py  # /api/admin/knowledge-bases...（ナレッジと文書）
@@ -730,3 +731,42 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 - 作業者を始める途中で例外が起きると、始めた作業者は止まり、5 つのクライアントは閉じ、その例外が出る（レビューの指摘で追加）
 - 2 つのクライアントの `aclose` が例外を投げると、ほかの 3 つは閉じ、lifespan は例外を出さず、2 つの例外がどちらもログに出る（レビューの指摘で追加）
 - 作業者を止めてからクライアントを閉じる（今の各作業者のテスト `test_lifespan_starts_and_stops_*` がそのまま通る）
+
+## 20. フェーズ19（長いファイルの分割）での追加
+
+> ステータス：決定（2026-12-07）
+
+長いファイルを、動きを変えずに分ける（`feature/19-backend-split`）。frontend の分は `06_frontend_architecture.md` の「12.」。
+
+### ① `app/api/routes/admin_projects.py`（601 行）
+
+- 後半の「プロジェクトで使えるもの」の API（LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリの許可。`/api/admin/projects/{id}/llm-models` など 10 本）を、`app/api/routes/admin_project_allowances.py`（新しいルーター）に移す
+- `admin_projects.py` に残すもの：プロジェクトの一覧・作成・取得・変更、メンバーの一覧・追加・外す
+- URL・タグ・権限の確認（管理者だけ）・レスポンスは変えない。`app/api/router.py` で `admin_projects` のすぐ後に登録し、OpenAPI の並びも変えない
+- 両方で使う `_get_project_or_404`（プロジェクトがなければ 404）は、`admin_projects.py` で `get_project_or_404` に名前を変えて残し、`admin_project_allowances.py` から import する。移す API だけで使う関数（`_replace_allowed`・`_to_project_*` など）は一緒に移す
+
+### ② `app/schemas/admin.py`（527 行）
+
+- 節ごとに、次のファイルに分ける。型の名前（frontend の型の名前になる）は変えない
+
+| ファイル | 中身 |
+|---|---|
+| `app/schemas/admin.py` | ユーザー、プロジェクト、メンバー（プロジェクトの名前・説明の長さの値を含む） |
+| `app/schemas/admin_models.py` | LLM、画像生成モデル・LoRA（一覧と、プロジェクトの許可） |
+| `app/schemas/admin_knowledge.py` | ナレッジ、文書、プロジェクトへの割り当て |
+| `app/schemas/admin_image_libraries.py` | 画像ライブラリ、画像、プロジェクトへの割り当て |
+
+- 複数のファイルで使う部品は、`app/schemas/validators.py` に移し、`_` を外した名前にする：変更のリクエストで省略できる項目の既定値 `omittable()`（中で使う `_drop_default` も一緒に移す）、パスの区切りの文字を拒む `reject_path_separators`（文書の名前・画像の名前で使う）
+- `KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH` は `admin_knowledge.py` に、`IMAGE_LIBRARY_DESCRIPTION_MAX_LENGTH` は `admin_image_libraries.py` に移す（それぞれの節だけで使う）
+- 使う側（`app/api/routes/admin_*.py`・テスト）の import を、新しいファイルに直す（`admin.py` から書き出し直すことはしない）
+
+### ③ `app/services/knowledge_bases.py`（456 行）・`app/services/image_libraries.py`（526 行）
+
+- 文書・画像の部分を、それぞれ `app/services/knowledge_documents.py`・`app/services/library_images.py` に移す（一覧・取得・登録・削除・やり直し、画像のサムネイル・元の画像の取得（`get_thumbnail`・`get_original`・型 `ImageContent`）、文書の拡張子・画像の数の上限・名前の一意制約の名前、文書・画像だけで使う例外）
+- 元のファイルに残すもの：ナレッジ・画像ライブラリの一覧・取得・作成・変更、プロジェクトへの割り当てと使えるかの判定（画像検索で使う `list_available_library_ready_images` も、使えるライブラリの判定なので残す）、両方で使う値と例外（移した側が import する）
+- 使う側（API のルーター・サービス・テスト）の import を直す（元のファイルから書き出し直すことはしない）
+
+### 確かめ方
+
+- 今のテストが、import の直し以外は中身を変えずに通る（pytest・ruff・ruff format）
+- `/api/openapi.json` が、分ける前と同じになる（パス・型の名前・並び）
