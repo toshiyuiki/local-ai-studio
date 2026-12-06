@@ -1,7 +1,7 @@
 import {
   GenerationAudioDownload,
   GenerationAudioPlayer,
-} from '../../components/generations/GenerationAudio';
+} from '../../components/generations/GenerationAudioView';
 import GenerationListView, {
   type GenerationListStatus,
   type GenerationListViewProps,

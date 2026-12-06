@@ -216,7 +216,7 @@ frontend/src/
 │   ├── generations/                # 画像生成・効果音・ボイスの生成の一覧で共通（refactor/10。フェーズ18 で View を足した）
 │   │   ├── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
 │   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（クラス名の前置きと 1 件の中身は各画面の View が渡す。フェーズ18 の「11.」の②）
-│   │   └── GenerationAudio.tsx     # 効果音・ボイスの音の再生とダウンロード（フェーズ18 の「11.」の②）
+│   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18 の「11.」の②）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
 │   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える）
 │   │   ├── ConversationView.tsx・ConversationMessageListView.tsx・ConversationComposerView.tsx  # 画面・メッセージの一覧・入力欄
@@ -260,7 +260,7 @@ frontend/src/
 │   ├── images/                     # /projects/:projectId/images（14_screen_image.md の「3.」）
 │   │   ├── ImagesPage.tsx・useImagesPresenter.ts・ImagesView.tsx
 │   │   ├── ImageGenerationFormView.tsx   # 入力欄
-│   │   ├── ImageGenerationListView.tsx   # 生成の一覧（削除の確認のダイアログを含む）
+│   │   ├── ImageGenerationListView.tsx   # 生成の一覧（共通の components/generations/GenerationListView.tsx に、画像の並び・プロンプト・設定の要約を渡す。フェーズ18）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
 │   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
 │   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts。
@@ -287,14 +287,14 @@ frontend/src/
 │   ├── sound/                      # /projects/:projectId/sound（19_screen_sound.md。feature/10-sound-screen。作りは画像生成と同じ）
 │   │   ├── SoundPage.tsx・useSoundPresenter.ts・SoundView.tsx  # View は一番下にライセンスの説明を出す
 │   │   ├── SoundFormView.tsx             # 入力欄（例のボタン、日本語の注意）
-│   │   ├── SoundGenerationListView.tsx   # 生成の一覧（再生の <audio>、ダウンロードの <a download>、削除の確認のダイアログを含む）
+│   │   ├── SoundGenerationListView.tsx   # 生成の一覧（共通の GenerationListView.tsx に、説明・設定の要約・音（GenerationAudioView.tsx）を渡す。フェーズ18）
 │   │   ├── soundForm.ts                  # この画面の Model（入力の確認、日本語の文字の判定、本文への変換、同じ設定で入力、例・目安の文言）
 │   │   ├── soundGenerationList.ts        # この画面の Model（設定の要約、ダウンロードのファイル名、一覧の1件、送信のエラーの文言）
 │   │   └── soundLicense.ts               # ライセンスの説明の文言と、本文のアドレス
 │   ├── voice/                      # /projects/:projectId/voice（1A_screen_voice.md。feature/11-voice-screen。作りは効果音と同じ）
 │   │   ├── VoicePage.tsx・useVoicePresenter.ts・VoiceView.tsx  # View は一番下にライセンスの説明（リンク付き）を出す
 │   │   ├── VoiceFormView.tsx             # 入力欄（文字数、声・スタイルの選択欄（読み込み中・声がない・エラーの表示）、数値と説明）
-│   │   ├── VoiceGenerationListView.tsx   # 生成の一覧（音の長さ、再生の <audio>、ダウンロードの <a download>、削除の確認のダイアログを含む）
+│   │   ├── VoiceGenerationListView.tsx   # 生成の一覧（共通の GenerationListView.tsx に、音の長さ・文章・設定の要約・音（GenerationAudioView.tsx）を渡す。フェーズ18）
 │   │   ├── voiceForm.ts                  # この画面の Model（入力の確認、文字数の表示、声を変えたときのスタイルの選び直し、最初の声、
 │   │   │                                 #   選択肢、本文への変換、同じ設定で入力、説明・目安の文言。
 │   │   │                                 #   声・スタイルの選択欄の状態 toVoiceSelectState と、声がないときの文言。refactor/11 で Presenter から移した）
@@ -586,7 +586,7 @@ frontend/src/
 
 - 共通の部分：区画（見出し「生成の一覧」）、一覧の上のエラー、読み込み中・エラー（再読み込み）・空の文言、リスト、1 件の見出し（状態・日時）、「取り消す」「同じ設定で入力」「削除」、削除の確認のダイアログ。一覧の取得の状態の型 `GenerationListStatus` も、ここに 1 つだけ置く
 - 画面ごとに渡すもの：クラス名の前置き（`image`・`sound`・`voice`。今のクラス名 `image-generation__status` などをそのまま作る）と、1 件の中身を描く関数（日時の後ろに足すもの（ボイスの音の長さ）、本文（画像の並び・説明・設定の要約・音）、「取り消す」の後ろに足すボタン（音のダウンロード））
-- 効果音とボイスで同じ音の再生とダウンロードは、`components/generations/GenerationAudio.tsx` にまとめる
+- 効果音とボイスで同じ音の再生とダウンロードは、`components/generations/GenerationAudioView.tsx` にまとめる
 - 各画面の `*GenerationListView.tsx` は、共通の View に前置きと中身を渡すだけの薄い部品として残す（props の型は変えない。Presenter と各画面の View は変えない）
 
 ### ③ Presenter の一覧の部分（`feature/18-generation-list-presenter`。①② のあと）
