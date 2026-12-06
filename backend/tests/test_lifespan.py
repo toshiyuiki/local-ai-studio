@@ -203,15 +203,22 @@ async def test_create_error_closes_created_clients(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.anyio
 async def test_start_error_stops_started_workers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """作業者を始める途中で例外が起きると、始めた作業者は止まり、クライアントは閉じ、例外が出る。"""
+    """作業者を始める途中で例外が起きると、始めたタスクはキャンセルされ、クライアントは閉じ、
+    例外が出る。
+
+    _start_workers は同期の関数なので、始めたタスクは一度も動かないうちにキャンセルされる。
+    作業者が動き出したあとで止まることは、各作業者の test_lifespan_starts_and_stops_* で確かめる。
+    """
     created = _record_clients(monkeypatch)
-    # lifespan が始めた作業者のタスクを記録する
+    # 偽物の作業者（waiting_worker）のタスクだけを記録する。asyncio.create_task は
+    # プロセス全体で差し替わるので、ほかの所が作るタスクは数えない
     tasks: list[asyncio.Task[None]] = []
     original_create_task = asyncio.create_task
 
     def recording_create_task(coro: Any, **kwargs: Any) -> asyncio.Task[None]:
         task = original_create_task(coro, **kwargs)
-        tasks.append(task)
+        if getattr(coro, "__name__", None) == "waiting_worker":
+            tasks.append(task)
         return task
 
     async def waiting_worker(*_: Any) -> None:
