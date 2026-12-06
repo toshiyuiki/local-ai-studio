@@ -10,14 +10,10 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.models import Model3dItem as Model3dItemRow
 from app.models.model3d import MODEL3D_SCRIPT_MAX_LENGTH, MODEL3D_TITLE_MAX_LENGTH
-from app.schemas.validators import reject_nul
+from app.schemas.validators import blank_rejector, reject_nul
 
-
-def _reject_blank(value: str) -> str:
-    """空白だけの文字列を拒む（422）。"""
-    if not value.strip():
-        raise ValueError("空白だけの台本は送れません")
-    return value
+# 空白だけの台本を拒む（422）
+_reject_blank = blank_rejector("空白だけの台本は送れません")
 
 
 # 名前（前後の空白を取り除いてから 0〜100 文字）

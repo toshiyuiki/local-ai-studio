@@ -9,15 +9,13 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field
 
 from app.models.generation import GENERATION_SEED_MAX
-from app.schemas.validators import reject_nul
+from app.schemas.validators import blank_rejector, reject_nul, tenths_validator
 
 # 説明・除きたい音の最大の長さ
 SOUND_PROMPT_MAX_LENGTH = 500
 # 長さ（秒）の範囲（0.1 秒刻み）・ステップ数の範囲と、ステップ数の既定値（27_api_sound.md の「1.」）
 SOUND_SECONDS_MIN = 0.1
 SOUND_SECONDS_MAX = 10.0
-# 長さの刻みを確かめるときの誤差（0.3 は 2 進数では 0.1 の 3 倍ちょうどにならないため）
-_SECONDS_TOLERANCE = 1e-6
 SOUND_STEPS_MIN = 10
 SOUND_STEPS_MAX = 50
 SOUND_STEPS_DEFAULT = 25
@@ -27,19 +25,10 @@ SOUND_STEPS_DEFAULT = 25
 SoundGenerationStatus = Literal["queued", "running", "completed", "error", "canceled"]
 
 
-def _reject_blank(value: str) -> str:
-    """空白だけの文字列を拒む（422）。"""
-    if not value.strip():
-        raise ValueError("空白だけの説明は使えません")
-    return value
-
-
-def _to_tenths(value: float) -> float:
-    """長さを小数第 1 位までの数にする。0.1 の倍数でなければ拒む（422）。"""
-    tenths = round(value * 10)
-    if abs(value * 10 - tenths) > _SECONDS_TOLERANCE:
-        raise ValueError("長さは 0.1 秒刻みで指定してください")
-    return tenths / 10
+# 空白だけの説明を拒む（422）
+_reject_blank = blank_rejector("空白だけの説明は使えません")
+# 長さを小数第 1 位までの数にする。0.1 の倍数でなければ拒む（422）
+_to_tenths = tenths_validator("長さは 0.1 秒刻みで指定してください")
 
 
 SoundSeconds = Annotated[

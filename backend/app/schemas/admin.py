@@ -21,7 +21,7 @@ from app.schemas.auth import (
     PASSWORD_MIN_LENGTH,
 )
 from app.schemas.project import ProjectFeatures
-from app.schemas.validators import StrictBase64Bytes, reject_nul
+from app.schemas.validators import StrictBase64Bytes, blank_rejector, reject_nul
 
 # プロジェクトの入力の規則（20_api_auth_user_project.md の「5. プロジェクトの管理」）
 PROJECT_NAME_MAX_LENGTH = 100
@@ -318,11 +318,8 @@ def _reject_path_separators(value: str) -> str:
     return value
 
 
-def _reject_blank(value: str) -> str:
-    """空白・改行だけの文字列を拒む（422）。"""
-    if not value.strip():
-        raise ValueError("空白・改行だけの文字列は登録できません")
-    return value
+# 空白・改行だけの文字列を拒む（422）
+_reject_blank = blank_rejector("空白・改行だけの文字列は登録できません")
 
 
 KnowledgeBaseName = Annotated[
