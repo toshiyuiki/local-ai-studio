@@ -337,14 +337,12 @@ frontend/src/
 │   │       ├── MemberAddDialog.tsx・useMemberAddDialogPresenter.ts・MemberAddDialogView.tsx
 │   │       ├── ProjectLlmModelsSection.tsx・useProjectLlmModelsPresenter.ts・ProjectLlmModelsSectionView.tsx  # 詳細の「利用できる LLM」の区画（Page が組み立てて View に渡す）
 │   │       ├── projectLlmModels.ts  # この区画だけで使う Model（並べる LLM、注意の文言）
-│   │       ├── ProjectKnowledgeBasesSection.tsx・useProjectKnowledgeBasesPresenter.ts・ProjectKnowledgeBasesSectionView.tsx  # 詳細の「利用できるナレッジ」の区画
-│   │       ├── projectKnowledgeBases.ts  # この区画だけで使う Model（並べるナレッジ、注意の文言）
-│   │       ├── ProjectImageLibrariesSection.tsx・useProjectImageLibrariesPresenter.ts・ProjectImageLibrariesSectionView.tsx  # 詳細の「利用できる画像ライブラリ」の区画
-│   │       ├── projectImageLibraries.ts  # この区画だけで使う Model（並べる画像ライブラリ、注意の文言）
+│   │       ├── ProjectAssignmentSection.tsx・useProjectAssignmentPresenter.ts・ProjectAssignmentSectionView.tsx  # 詳細の「利用できるナレッジ」「利用できる画像ライブラリ」の区画（kind で切り替える。フェーズ16 の「9.」でまとめた）
+│   │       ├── projectAssignments.ts  # この区画だけで使う Model（区画ごとの文言、並べるもの、注意の文言）
 │   │       ├── ProjectImageAllowanceSection.tsx・useProjectImageAllowancePresenter.ts・ProjectImageAllowanceSectionView.tsx  # 詳細の「利用できる画像生成モデル」「利用できる LoRA」の区画（kind で切り替える）
 │   │       ├── projectImageAllowances.ts  # この区画だけで使う Model（区画ごとの文言、注意の文言）
 │   │       ├── sameSet.ts          # 許可・割り当ての区画で共通の Model（2つの集まりが同じか。チェックを変えたかの判定。refactor/8-shared で
-│   │       │                       #   projectKnowledgeBases.ts の sameIds・projectLlmModels.ts の sameNames を 1 つにした）
+│   │       │                       #   projectKnowledgeBases.ts（今の projectAssignments.ts）の sameIds・projectLlmModels.ts の sameNames を 1 つにした）
 │   │       ├── FeatureCheckboxesView.tsx  # 有効な機能のチェックボックス（追加と詳細で使う）
 │   │       ├── useRefreshAfterProjectChange.ts  # プロジェクト・メンバーを変えたあとに、関係するデータを最新にする（Presenter で共通に使うフック）
 │   │       └── projectForm.ts      # この画面だけで使う Model（変えた項目の取り出し、確認の文言）
@@ -494,3 +492,32 @@ frontend/src/
 
 - 「7.」の移し替えに加えて、@hey-api/openapi-ts の導入（認証・ヘルスチェックの型を作った型に置き換える）と、上の3つの UI 部品を作る
 - TanStack Query は入れない（`feature/2-user-project` で入れる）
+
+## 9. フェーズ16（「利用できるナレッジ」「利用できる画像ライブラリ」の区画の共通化）
+
+> ステータス：決定（2026-12-06）
+
+プロジェクトの詳細の「利用できるナレッジ」（`13_screen_rag.md` の「2.」）と「利用できる画像ライブラリ」（`16_screen_image_search.md` の「3.」）の区画は、名前・文言・API を除くと同じ作りになっている（Presenter・View・Model がほぼ行ごとに同じ）。「利用できる画像生成モデル」「利用できる LoRA」の区画（`ProjectImageAllowanceSection`。`kind` で切り替える）と同じやり方で、1 つの区画にまとめる（`feature/16-assignment-section`）。**画面の見た目と動きは変えない**（リファクタリング）。
+
+### まとめたあとのファイル（`pages/admin/projects/`）
+
+| ファイル | 中身 |
+|---|---|
+| `projectAssignments.ts`（Model） | `AssignmentKind`（`'knowledgeBases' \| 'imageLibraries'`）、区画ごとの文言 `ASSIGNMENT_TEXTS`（見出し・見出しの id・チェックボックスの並びの見出し・ないときの文言・一覧へのリンク・機能が無効のときの注意・読み込めなかったときの名前 2 つ・チェックボックスの name の前につける文字列）、並べるものを作る `toAssignmentOptions`・ラベルの `assignmentOptionLabel`、区画に渡す値 `ProjectAssignmentSectionProps`（`kind`・`projectId`・`featureEnabled`） |
+| `useProjectAssignmentPresenter.ts` | 区画ごとの API と問い合わせのキーを `kind` で選ぶ（`useProjectImageAllowancePresenter.ts` の `APIS` と同じ形）。中身は今の 2 つの Presenter と同じ |
+| `ProjectAssignmentSectionView.tsx` | 文言を `texts` で受け取る（`ProjectImageAllowanceSectionView.tsx` と同じ形）。チェックボックスの並びは `items` |
+| `ProjectAssignmentSection.tsx` | Presenter と View をつなぐ |
+
+- 消すファイル：`projectKnowledgeBases.ts`・`useProjectKnowledgeBasesPresenter.ts`・`ProjectKnowledgeBasesSection.tsx`・`ProjectKnowledgeBasesSectionView.tsx` と、画像ライブラリの同じ 4 つ
+- 詳細の Presenter（`useProjectDetailPresenter.ts`）が渡す値は `{ projectId, featureEnabled }` にする（ナレッジは `features.rag`、画像ライブラリは `features.image_search`）。Page は `<ProjectAssignmentSection kind="knowledgeBases" … />` のように `kind` を付けて置く
+- 「利用できる LLM」の区画はまとめない（名前で選ぶ・Ollama に接続できないときの扱いがあり、作りが違うため）
+
+### 変えないこと
+
+- 見出し・文言・注意・一覧へのリンク・チェックボックスの `name`（`knowledge_base_<id>`・`image_library_<id>`）・見出しの id
+- 取得・保存の API、問い合わせのキー、保存のあとに取り直すもの・消すキャッシュ、400・409 のときの取り直し、読み込めなかったときの文言
+
+### テスト
+
+- 今の 2 つずつのテスト（Model・Presenter・View）を、まとめたファイルのテスト（`projectAssignments.test.ts`・`useProjectAssignmentPresenter.test.ts`・`ProjectAssignmentSectionView.test.tsx`）に移す。確かめる内容は減らさず、Presenter は 2 つの `kind` それぞれで今のテストを流す（API・問い合わせのキー・文言の取り違えを見つけるため）
+- `AppProjectImageLibraries.test.tsx` など、画面を通したテストはそのまま通る
