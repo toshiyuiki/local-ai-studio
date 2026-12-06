@@ -61,7 +61,7 @@ backend/
 │                         #   projects の image_search_enabled・image_libraries・library_images・project_image_libraries、projects の model3d_enabled・model3d_items、
 │                         #   projects の sound_enabled・sound_generations、sound_generations の seconds の小数化、projects の voice_enabled・voice_generations）
 ├── app/
-│   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI の HTTP クライアント）、Content-Type の確認
+│   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI・image-embedder・forma-runner・voice の HTTP クライアント）、Content-Type の確認
 │   ├── core/
 │   │   ├── config.py     # 設定値（環境変数から読む）
 │   │   └── security.py   # パスワードのハッシュ化・照合、セッションの ID
@@ -101,7 +101,7 @@ backend/
 │       ├── router.py     # /api 配下のルーターをまとめる
 │       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client・get_image_embedder_client・get_forma_runner_client・get_voice_client、
 │       │                 #   管理者のルーターを作る admin_router
-│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、効果音、ボイス）
+│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、画像ライブラリ・画像検索、3D モデル、効果音、ボイス）
 │       ├── external_service.py  # API から外部サービスを呼ぶときの共通の処理（call_service_or_503：呼ぶ前にトランザクションを終え、503 に変える。「10.」「17.」）
 │       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（call_ollama_or_503。503 への変換。「10.」）
 │       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（call_comfyui_or_503。503 への変換。「12.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
@@ -643,13 +643,28 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 | `ollama.py` の埋め込み（`_to_vector`） | 大きすぎる整数は上と同じく `OverflowError`（RAG の送信では途中で例外のまま終わる）。NaN・Infinity（Python の json は `NaN`・`Infinity`・`1e400` を読める）を確かめておらず、そのまま DB に保存・検索しようとして、pgvector のエラーになる | 1 つずつ `parse_finite_number`（`OllamaEmbedError`）で確かめる。数でない・有限でない・大きすぎるときは `OllamaEmbedError`（作業者は「埋め込みを作れませんでした」、RAG の送信は応答の失敗。`22_api_rag.md` の「4.」「6.」の今の扱い） |
 
 - 値の範囲（負を許すか）は今までどおり。埋め込みは負の数を許す
-- 大きすぎる整数の判定は `float()` が `OverflowError` を投げるかで決める（`1e308` を超える整数）。それより小さい大きな数（例：`1e300`）は有限の数として受け取る。寸法・特徴・長さの上限は、それぞれの仕様の今の確かめのまま（増やさない）
+- 大きすぎる整数の判定は `float()` が `OverflowError` を投げるかで決める（float の最大値（約 1.8e308）を超える整数）
+
+### DB の列に入らない値（レビューの指摘で追加。2026-12-06）
+
+float64 の有限の数・Python の整数として正しくても、保存する DB の列に入らない値は、保存のときに DB のエラー（API では 500、作業者では「想定しない例外」）になる。応答を読むときに、上と同じくサービスの想定しない応答の例外にする。
+
+| 値 | 保存する列 | 受け取る範囲 |
+|---|---|---|
+| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値は、pgvector が 0 にするので受け取る |
+| forma-runner の `vertex_count`・`face_count`・`components`・`elapsed_ms`、image-embedder の `width`・`height` | `integer` | 2^31 - 1 以下（Ollama のトークン数と同じ）。`http_service.py` の `is_non_negative_int`・`is_positive_int` で確かめる（使う所はすべて `integer` の列に入れるため、関数の中で上限を見る） |
+| voice の `duration_sec` | `voice_generations.audio_seconds`（`numeric(5,1)`。小数第 1 位に丸めて入れる） | 9999.9 以下 |
+
+- forma-runner の寸法（`double precision`）は float64 の有限の数ならすべて入るので、上のまま
+- 実際の外部サービスがこの範囲を超える値を返すことはまずない。壊れた応答で 500 にしないための確かめ
 
 ### テスト
 
 - `parse_finite_number`：大きすぎる整数で、渡した例外になる
 - 各クライアント（forma-runner・image-embedder・voice・Ollama の埋め込み）：応答に大きすぎる整数があると、サービスの想定しない応答の例外になる
 - Ollama の埋め込み：`NaN`・`Infinity`・`-Infinity` があると `OllamaEmbedError`
+- `parse_vector_value`・`is_non_negative_int`・`is_positive_int`：範囲の境目（ちょうど上限は受け取り、超えると拒む）
+- 各クライアント：上の表の範囲を超える値があると、サービスの想定しない応答の例外になる
 
 ### 合わせて直す文書
 

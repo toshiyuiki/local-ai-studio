@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx2
 
+from app.models.voice import VOICE_AUDIO_SECONDS_MAX
 from app.services.http_service import (
     decode_base64,
     parse_finite_number,
@@ -175,6 +176,9 @@ def _parse_synthesize_result(data: Any) -> VoiceSynthesizeResult:
     duration_sec = parse_finite_number(
         data.get("duration_sec"), VoiceServiceError, non_negative=True
     )
+    if duration_sec > VOICE_AUDIO_SECONDS_MAX:
+        # audio_seconds（numeric(5,1)）に入らない（04_backend_base.md の「18.」）
+        raise VoiceServiceError
     return VoiceSynthesizeResult(
         audio=decode_base64(data.get("audio"), VoiceServiceError), duration_sec=duration_sec
     )

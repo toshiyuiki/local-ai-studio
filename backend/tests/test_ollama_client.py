@@ -402,6 +402,8 @@ async def test_embed_model_not_found() -> None:
         httpx2.Response(200, content=b'{"embeddings": [[0.1], [Infinity]]}'),
         httpx2.Response(200, content=b'{"embeddings": [[0.1], [-Infinity]]}'),
         httpx2.Response(200, content=b'{"embeddings": [[0.1], [1e400]]}'),
+        httpx2.Response(200, json={"embeddings": [[0.1], [1e300]]}),  # float32 に入らない
+        httpx2.Response(200, json={"embeddings": [[0.1], [-3.41e38]]}),
         httpx2.Response(200, json=[1, 2]),
     ],
 )

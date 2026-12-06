@@ -185,6 +185,8 @@ async def test_synthesize_error(code: str) -> None:
         (200, {"audio": b64(FLAC), "duration_sec": -1}),
         # float に入らないほど大きい整数（04 の「18.」）
         (200, {"audio": b64(FLAC), "duration_sec": 10**400}),
+        # audio_seconds（numeric(5,1)）に入らない（04 の「18.」）
+        (200, {"audio": b64(FLAC), "duration_sec": 10000}),
         (200, {"audio": b64(FLAC)}),
         (200, []),
     ],
@@ -192,6 +194,15 @@ async def test_synthesize_error(code: str) -> None:
 async def test_synthesize_unexpected(status: int, body: Any) -> None:
     with pytest.raises(VoiceServiceError):
         await _client(_respond(status, body)).synthesize(PARAMS)
+
+
+async def test_synthesize_max_duration() -> None:
+    """audio_seconds（numeric(5,1)）に入る最大の 9999.9 秒は受け取る（04 の「18.」）。"""
+    handler = _respond(200, {"audio": b64(FLAC), "duration_sec": 9999.9})
+
+    result = await _client(handler).synthesize(PARAMS)
+
+    assert result.duration_sec == 9999.9
 
 
 async def test_synthesize_not_json() -> None:

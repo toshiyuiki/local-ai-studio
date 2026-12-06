@@ -27,6 +27,9 @@ from app.models.generation import GENERATION_ERROR_MESSAGE_MAX_LENGTH
 VOICE_NAME_MAX_LENGTH = 100
 VOICE_STYLE_MAX_LENGTH = 50
 
+# audio_seconds（numeric(5,1)）に入る最大の秒数（04_backend_base.md の「18.」）
+VOICE_AUDIO_SECONDS_MAX = 9999.9
+
 
 class VoiceGeneration(Base):
     """ボイスの生成（ジョブ）。「プロジェクト × ユーザー」に保存し、本人だけが見られる。

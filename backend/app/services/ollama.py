@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx2
 
-from app.services.http_service import parse_finite_number
+from app.services.http_service import parse_vector_value
 
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
@@ -211,12 +211,13 @@ class OllamaClient:
 def _to_vector(item: object) -> list[float]:
     """/api/embed の embeddings の1件を、数の配列にする。
 
-    空・数でない・有限でない（NaN・Infinity・float に入らないほど大きい整数）値があれば
-    OllamaEmbedError（04_backend_base.md の「18.」）。pgvector は NaN・Infinity を保存できない。
+    空・数でない・有限でない（NaN・Infinity・float に入らないほど大きい整数）・float32 に
+    入らない値があれば OllamaEmbedError（04_backend_base.md の「18.」）。pgvector は
+    これらを保存・検索できない。
     """
     if not isinstance(item, list) or not item:
         raise OllamaEmbedError
-    return [parse_finite_number(value, OllamaEmbedError) for value in item]
+    return [parse_vector_value(value, OllamaEmbedError) for value in item]
 
 
 def _parse_chat_line(line: str) -> dict[str, Any]:

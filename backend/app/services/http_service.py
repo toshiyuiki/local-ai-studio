@@ -12,6 +12,13 @@ from typing import Any
 
 import httpx2
 
+# 整数として受け取る最大の値（使う所の値は、すべて DB の integer の列に入れるため。
+# 04_backend_base.md の「18.」）
+INT4_MAX = 2**31 - 1
+
+# 埋め込みの値の絶対値の最大（pgvector の vector は float32 で持つため）
+FLOAT32_MAX = 3.4028234663852886e38
+
 
 def raise_for_status(response: httpx2.Response, error: type[Exception]) -> None:
     """エラーの応答（200 番台以外）なら error。"""
@@ -63,13 +70,13 @@ def decode_base64(value: Any, error: type[Exception]) -> bytes:
 
 
 def is_non_negative_int(value: Any) -> bool:
-    """0 以上の整数か（bool は int の一種のため除く）。"""
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    """0 以上 INT4_MAX 以下の整数か（bool は int の一種のため除く）。"""
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= INT4_MAX
 
 
 def is_positive_int(value: Any) -> bool:
-    """1 以上の整数か（bool は除く）。"""
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+    """1 以上 INT4_MAX 以下の整数か（bool は除く）。"""
+    return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= INT4_MAX
 
 
 def parse_finite_number(value: Any, error: type[Exception], *, non_negative: bool = False) -> float:
@@ -86,5 +93,17 @@ def parse_finite_number(value: Any, error: type[Exception], *, non_negative: boo
         # JSON の整数は桁数に上限がないため、float に入らないことがある
         raise error from cause
     if not math.isfinite(number) or (non_negative and number < 0):
+        raise error
+    return number
+
+
+def parse_vector_value(value: Any, error: type[Exception]) -> float:
+    """埋め込みの値（pgvector の vector に入れる数）を float で返す。
+
+    parse_finite_number の確かめに加えて、絶対値が float32 の最大値を超えるときも error
+    （pgvector が「out of range」のエラーにするため。04_backend_base.md の「18.」）。
+    """
+    number = parse_finite_number(value, error)
+    if abs(number) > FLOAT32_MAX:
         raise error
     return number

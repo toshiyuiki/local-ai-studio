@@ -9,7 +9,14 @@ from typing import Any
 
 import pytest
 
-from app.services.http_service import parse_finite_number
+from app.services.http_service import (
+    FLOAT32_MAX,
+    INT4_MAX,
+    is_non_negative_int,
+    is_positive_int,
+    parse_finite_number,
+    parse_vector_value,
+)
 
 
 class _ServiceError(Exception):
@@ -44,3 +51,41 @@ def test_parse_finite_number_non_negative() -> None:
     assert parse_finite_number(0, _ServiceError, non_negative=True) == 0.0
     with pytest.raises(_ServiceError):
         parse_finite_number(-0.1, _ServiceError, non_negative=True)
+
+
+# ---- DB の列に入らない値（04_backend_base.md の「18.」） ----
+
+
+@pytest.mark.parametrize("value", [FLOAT32_MAX, -FLOAT32_MAX, 0, -0.5, 1e-50])
+def test_parse_vector_value(value: Any) -> None:
+    """絶対値が float32 の最大値以下なら受け取る（float32 で 0 になる小さな値も受け取る）。"""
+    assert parse_vector_value(value, _ServiceError) == float(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [3.41e38, -3.41e38, 1e300, 10**39, math.nan, math.inf, 10**400, "0.1", True],
+    ids=["over", "-over", "1e300", "int", "nan", "inf", "huge", "str", "bool"],
+)
+def test_parse_vector_value_invalid(value: Any) -> None:
+    """float32 に入らない値・有限の数でない値は、渡した例外にする。"""
+    with pytest.raises(_ServiceError):
+        parse_vector_value(value, _ServiceError)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(0, True), (INT4_MAX, True), (-1, False), (INT4_MAX + 1, False), (True, False), (1.0, False)],
+)
+def test_is_non_negative_int(value: Any, expected: bool) -> None:
+    """0 以上 2^31 - 1 以下の整数だけ（bool・float は除く）。"""
+    assert is_non_negative_int(value) is expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(1, True), (INT4_MAX, True), (0, False), (INT4_MAX + 1, False), (True, False)],
+)
+def test_is_positive_int(value: Any, expected: bool) -> None:
+    """1 以上 2^31 - 1 以下の整数だけ（bool は除く）。"""
+    assert is_positive_int(value) is expected

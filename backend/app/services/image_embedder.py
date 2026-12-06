@@ -18,7 +18,7 @@ from app.models.image_library import (
 from app.services.http_service import (
     decode_base64,
     is_positive_int,
-    parse_finite_number,
+    parse_vector_value,
     read_json,
 )
 
@@ -117,7 +117,7 @@ def _parse_vector(value: Any, dimensions: int) -> list[float]:
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError
-    vector = [parse_finite_number(item, ImageEmbedderError) for item in value]
+    vector = [parse_vector_value(item, ImageEmbedderError) for item in value]
     if not any(vector):
         raise ImageEmbedderError
     return vector
