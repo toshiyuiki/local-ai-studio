@@ -16,6 +16,7 @@ from app.services.http_service import (
     is_positive_int,
     parse_finite_number,
     parse_vector_value,
+    round_to_float32,
 )
 
 
@@ -89,3 +90,17 @@ def test_is_non_negative_int(value: Any, expected: bool) -> None:
 def test_is_positive_int(value: Any, expected: bool) -> None:
     """1 以上 2^31 - 1 以下の整数だけ（bool は除く）。"""
     assert is_positive_int(value) is expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(0.5, 0.5), (1e-50, 0.0), (1e-46, 0.0), (FLOAT32_MAX, FLOAT32_MAX), (-2.0, -2.0)],
+)
+def test_round_to_float32(value: float, expected: float) -> None:
+    """float32 に丸める（pgvector と同じく、float32 で 0 になる小さな値は 0.0）。"""
+    assert round_to_float32(value) == expected
+
+
+def test_round_to_float32_keeps_subnormal() -> None:
+    """float32 の非正規化数（pgvector も 0 にしない）は 0 にしない。"""
+    assert round_to_float32(1e-45) != 0.0

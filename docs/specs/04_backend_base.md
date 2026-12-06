@@ -640,7 +640,7 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 | 対象 | 今の動き | 直したあと |
 |---|---|---|
 | `http_service.py` の `parse_finite_number`（forma-runner の寸法、image-embedder の特徴、voice の長さで使う） | float に入らないほど大きい整数（例：`1` の後ろに `0` が 400 個）だと、`float()` が `OverflowError` を投げる。サービスの例外に変わらず、API では 500、作業者では「想定しない例外」になる | `OverflowError` も、引数で渡したサービスの想定しない応答の例外にする（API では 503、作業者ではサービスごとの「想定しない応答」の扱い。「17.」と同じ） |
-| `ollama.py` の埋め込み（`_to_vector`） | 大きすぎる整数は上と同じく `OverflowError`（RAG の送信では途中で例外のまま終わる）。NaN・Infinity（Python の json は `NaN`・`Infinity`・`1e400` を読める）を確かめておらず、そのまま DB に保存・検索しようとして、pgvector のエラーになる | 1 つずつ `parse_finite_number`（`OllamaEmbedError`）で確かめる。数でない・有限でない・大きすぎるときは `OllamaEmbedError`（作業者は「埋め込みを作れませんでした」、RAG の送信は応答の失敗。`22_api_rag.md` の「4.」「6.」の今の扱い） |
+| `ollama.py` の埋め込み（`_to_vector`） | 大きすぎる整数は上と同じく `OverflowError`（RAG の送信では途中で例外のまま終わる）。NaN・Infinity（Python の json は `NaN`・`Infinity`・`1e400` を読める）を確かめておらず、そのまま DB に保存・検索しようとして、pgvector のエラーになる | 1 つずつ `parse_vector_value`（`OllamaEmbedError`。下の「DB の列に入らない値」）で確かめる。数でない・有限でない・大きすぎるときは `OllamaEmbedError`（作業者は「埋め込みを作れませんでした」、RAG の送信は応答の失敗。`22_api_rag.md` の「4.」「6.」の今の扱い） |
 
 - 値の範囲（負を許すか）は今までどおり。埋め込みは負の数を許す
 - 大きすぎる整数の判定は `float()` が `OverflowError` を投げるかで決める（float の最大値（約 1.8e308）を超える整数）
@@ -651,7 +651,7 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 | 値 | 保存する列 | 受け取る範囲 |
 |---|---|---|
-| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値は、pgvector が 0 にするので受け取る |
+| 埋め込みの値（Ollama の埋め込み、image-embedder の 2 つの特徴） | pgvector の `vector`（float32） | 絶対値が float32 の最大値（約 3.4e38）以下。`http_service.py` の `parse_vector_value` で確かめる。float32 で 0 になるほど小さい値（例：`1e-50`）は、pgvector が 0 にするので受け取る。ただし image-embedder の「すべて 0 の特徴は拒む」（`25_api_image_search.md`）は、float32 に丸めた値（`round_to_float32`）で判定する（`1e-50` だけの特徴は DB では 0 になり、コサイン距離が NaN になるため） |
 | forma-runner の `vertex_count`・`face_count`・`components`・`elapsed_ms`、image-embedder の `width`・`height` | `integer` | 2^31 - 1 以下（Ollama のトークン数と同じ）。`http_service.py` の `is_non_negative_int`・`is_positive_int` で確かめる（使う所はすべて `integer` の列に入れるため、関数の中で上限を見る） |
 | voice の `duration_sec` | `voice_generations.audio_seconds`（`numeric(5,1)`。小数第 1 位に丸めて入れる） | 9999.9 以下 |
 

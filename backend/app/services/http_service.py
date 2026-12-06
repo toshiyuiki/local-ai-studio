@@ -8,6 +8,7 @@ voice_client.py）から使う。投げる例外のクラスは、サービス�
 import base64
 import binascii
 import math
+import struct
 from typing import Any
 
 import httpx2
@@ -107,3 +108,11 @@ def parse_vector_value(value: Any, error: type[Exception]) -> float:
     if abs(number) > FLOAT32_MAX:
         raise error
     return number
+
+
+def round_to_float32(number: float) -> float:
+    """float32 に丸めた値を返す（pgvector の vector に入れたときの値。number は FLOAT32_MAX 以下）。
+
+    float32 で 0 になるほど小さい値（例：1e-50）は 0.0 になる。
+    """
+    return struct.unpack("f", struct.pack("f", number))[0]

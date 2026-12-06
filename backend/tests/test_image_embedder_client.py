@@ -162,6 +162,8 @@ async def test_embed_bad_request(detail: str, error: type[Exception]) -> None:
         httpx2.Response(200, json=_embed_body(character=[10**400] * CHARACTER_DIMENSIONS)),
         # DB の列に入らない値（float32 の vector・integer。04 の「18.」）
         httpx2.Response(200, json=_embed_body(similar=[1e300] * SIMILAR_DIMENSIONS)),
+        # float32（DB）ではすべて 0 になる特徴
+        httpx2.Response(200, json=_embed_body(character=[1e-50] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(width=2**31)),
         httpx2.Response(200, json=_embed_body(height=2**31)),
         httpx2.Response(200, json=_embed_body(models={"character": "clip"})),

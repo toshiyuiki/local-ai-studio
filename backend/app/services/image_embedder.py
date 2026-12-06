@@ -20,6 +20,7 @@ from app.services.http_service import (
     is_positive_int,
     parse_vector_value,
     read_json,
+    round_to_float32,
 )
 
 # 接続は 5 秒、読み込みは 60 秒（1 枚 1 秒ほどだが、作業者と検索が重なると待つことがあるため）
@@ -114,11 +115,12 @@ def _parse_vector(value: Any, dimensions: int) -> list[float]:
     """特徴の配列を読む。有限の数の配列で、長さが dimensions でなければ ImageEmbedderError。
 
     すべて 0 の特徴も ImageEmbedderError にする（コサイン距離が NaN になり、並べられないため）。
+    0 かどうかは、DB（pgvector の float32）に入れたときの値で見る（04_backend_base.md の「18.」）。
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError
     vector = [parse_vector_value(item, ImageEmbedderError) for item in value]
-    if not any(vector):
+    if not any(round_to_float32(item) for item in vector):
         raise ImageEmbedderError
     return vector
 
