@@ -59,7 +59,7 @@ export function processingStatusLabel(status: ProcessingStatus): string {
 }
 
 /** 状態の文字の色（03_ui_policy.md の「4.」の「色」の注） */
-export const PROCESSING_STATUS_TONES: Record<ProcessingStatus, StatusTone> = {
+export const PROCESSING_STATUS_TONES: Readonly<Record<ProcessingStatus, StatusTone>> = {
   pending: 'warning',
   processing: 'warning',
   ready: 'success',

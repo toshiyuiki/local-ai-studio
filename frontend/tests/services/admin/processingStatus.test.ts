@@ -15,7 +15,7 @@ import {
 } from '../../helpers/adminFixtures';
 
 describe('admin/processingStatus', () => {
-  it('待機中・処理中の文書が1つでもあれば true', () => {
+  it('待機中・処理中の文書が1つでもあれば true（なし・空は false）', () => {
     expect(hasInProgressItems(undefined)).toBe(false);
     expect(hasInProgressItems([])).toBe(false);
     expect(
