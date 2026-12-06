@@ -377,7 +377,7 @@ pre code {
 }
 
 /* 入力欄（1行・選択・複数行）。暗い背景と枠。選んだときはアクセントの枠と光。
-   手でコピーするダイアログの文も同じ見た目にする（18_screen_model3d.md の「9.」。フォントは下で別に決める） */
+   手でコピーするダイアログの文も同じ見た目にする（18_screen_model3d.md の「9.」。その文のフォントは .manual-copy-dialog__text の規則で決める） */
 .form-field input,
 .form-field select,
 .form-field textarea,
