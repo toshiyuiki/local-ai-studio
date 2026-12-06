@@ -283,6 +283,10 @@ describe('useChatPresenter', () => {
     });
 
     await waitFor(() => expect(signal()?.aborted).toBe(true));
+    // 切った送信の後処理（catch）が終わるまで待つ。停止（stop）と違い、移ったとき（leave）は入力を戻さない
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     // 移った先の入力欄には、前の入力を戻さない
     expect(viewProps(result).composer?.input).toBe('');
   });
