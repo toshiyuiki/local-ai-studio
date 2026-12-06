@@ -4,13 +4,17 @@ API には get_voice_client（app/api/deps.py）で渡す。テストでは偽�
 ボイスの作業者（app/services/voice_worker.py）も、このクライアントで voice を呼ぶ。
 """
 
-import base64
-import binascii
-import math
 from dataclasses import dataclass
 from typing import Any
 
 import httpx2
+
+from app.services.http_service import (
+    decode_base64,
+    parse_finite_number,
+    read_code_message_detail,
+    read_json,
+)
 
 # 接続は 5 秒。読み込みは、声の一覧が 10 秒、声の生成が 600 秒
 # （300 文字・速さ 0.5 で音が約 2 分、最初の 1 本は読み込みが加わるため。28_api_voice.md の「2.」）
@@ -97,7 +101,7 @@ class VoiceClient:
         except VoiceTimeoutError as error:
             # 一覧は 10 秒で返るはずのため、利用者には接続できないときと同じに見せる
             raise VoiceUnavailableError from error
-        return _parse_voices(_read_json(response))
+        return _parse_voices(read_json(response, VoiceServiceError))
 
     async def synthesize(self, params: VoiceSynthesizeParams) -> VoiceSynthesizeResult:
         """声を作る（POST /synthesize）。
@@ -118,11 +122,11 @@ class VoiceClient:
             "POST", "/synthesize", json=body, timeout=VOICE_SYNTHESIZE_TIMEOUT
         )
         if response.status_code == httpx2.codes.BAD_REQUEST:
-            code, message = _read_error_detail(response)
+            code, message = read_code_message_detail(response, VoiceServiceError)
             if code not in SYNTHESIZE_ERROR_CODES:
                 raise VoiceServiceError
             raise VoiceSynthesizeError(code, message)
-        return _parse_synthesize_result(_read_json(response))
+        return _parse_synthesize_result(read_json(response, VoiceServiceError))
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
         """voice を呼ぶ。
@@ -142,29 +146,6 @@ class VoiceClient:
             raise VoiceUnavailableError from error
         except httpx2.HTTPError as error:
             raise VoiceServiceError from error
-
-
-def _read_json(response: httpx2.Response) -> Any:
-    """成功の応答の JSON を読む。エラーの応答・JSON でないときは VoiceServiceError。"""
-    try:
-        response.raise_for_status()
-        return response.json()
-    except (httpx2.HTTPError, ValueError) as error:
-        raise VoiceServiceError from error
-
-
-def _read_error_detail(response: httpx2.Response) -> tuple[str, str]:
-    """400 の応答の detail（{"code", "message"}）を読む。形が違えば VoiceServiceError。"""
-    try:
-        detail = response.json().get("detail")
-    except (ValueError, AttributeError) as error:
-        raise VoiceServiceError from error
-    if not isinstance(detail, dict):
-        raise VoiceServiceError
-    code, message = detail.get("code"), detail.get("message")
-    if not isinstance(code, str) or not isinstance(message, str):
-        raise VoiceServiceError
-    return code, message
 
 
 def _parse_voices(data: Any) -> list[VoiceEntry]:
@@ -191,17 +172,9 @@ def _parse_synthesize_result(data: Any) -> VoiceSynthesizeResult:
     """POST /synthesize の応答（{"audio", "duration_sec", ...}）を読む。"""
     if not isinstance(data, dict):
         raise VoiceServiceError
-    audio, duration = data.get("audio"), data.get("duration_sec")
-    if not isinstance(audio, str):
-        raise VoiceServiceError
-    if isinstance(duration, bool) or not isinstance(duration, int | float):
-        raise VoiceServiceError
-    if not math.isfinite(duration) or duration < 0:
-        raise VoiceServiceError
-    try:
-        decoded = base64.b64decode(audio, validate=True)
-    except (binascii.Error, ValueError) as error:
-        raise VoiceServiceError from error
-    if not decoded:
-        raise VoiceServiceError
-    return VoiceSynthesizeResult(audio=decoded, duration_sec=float(duration))
+    duration_sec = parse_finite_number(
+        data.get("duration_sec"), VoiceServiceError, non_negative=True
+    )
+    return VoiceSynthesizeResult(
+        audio=decode_base64(data.get("audio"), VoiceServiceError), duration_sec=duration_sec
+    )

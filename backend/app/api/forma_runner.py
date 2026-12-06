@@ -4,7 +4,6 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import HTTPException, status
-from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.errors import (
@@ -15,6 +14,7 @@ from app.api.errors import (
     MODEL3D_TIMEOUT_DETAIL,
     MODEL3D_TOO_LARGE_DETAIL,
 )
+from app.api.external_service import call_service_or_503
 from app.core.config import get_settings
 from app.services.forma_runner import (
     FormaRunnerError,
@@ -46,24 +46,19 @@ async def call_forma_runner_or_503[T](call: Callable[[], Awaitable[T]], db: Sess
       （「3D モデルを作るサービスに接続できません」）。想定しない応答はログに出す
     - 台本から作れないとき（FormaScriptError）は 400（code ごとの文）
 
-    forma-runner を待つ間に DB の接続をトランザクションの途中のまま持ち続けないよう、
-    呼ぶ前にトランザクションを終える（04_backend_base.md の「10.」）。
+    呼ぶ前にトランザクションを終える（call_service_or_503。04_backend_base.md の「10.」）。
     """
-    await run_in_threadpool(db.rollback)
     try:
-        return await call()
-    except FormaRunnerUnavailableError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=FORMA_RUNNER_UNAVAILABLE_DETAIL,
-        ) from None
-    except FormaRunnerError:
         # 想定しない応答（5xx・形の違い・base64 の誤り）も、利用者には接続できないときと同じに見せる
-        logger.exception("forma-runner から想定しない応答が返りました")
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        return await call_service_or_503(
+            call,
+            db,
             detail=FORMA_RUNNER_UNAVAILABLE_DETAIL,
-        ) from None
+            unavailable=FormaRunnerUnavailableError,
+            unexpected=FormaRunnerError,
+            logger=logger,
+            service_name="forma-runner",
+        )
     except FormaScriptError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=script_error_detail(error)

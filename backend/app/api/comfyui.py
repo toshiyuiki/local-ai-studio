@@ -2,11 +2,10 @@
 
 from collections.abc import Awaitable, Callable
 
-from fastapi import HTTPException, status
-from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.api.errors import COMFYUI_UNAVAILABLE_DETAIL
+from app.api.external_service import call_service_or_503
 from app.core.config import get_settings
 from app.services.comfyui import ComfyUIClient, ComfyUIUnavailableError
 
@@ -25,14 +24,8 @@ async def list_image_checkpoints(comfyui: ComfyUIClient) -> list[str]:
 async def call_comfyui_or_503[T](call: Callable[[], Awaitable[T]], db: Session) -> T:
     """ComfyUI を呼んだ結果を返す。接続できない・エラーのときは 503。
 
-    ComfyUI を待つ間に DB の接続をトランザクションの途中のまま持ち続けないよう、
-    呼ぶ前にトランザクションを終える（04_backend_base.md の「10.」）。
-    そのため、それまでに読んだ行は、次に使うときに読み直される。
+    呼ぶ前にトランザクションを終える（call_service_or_503。04_backend_base.md の「10.」）。
     """
-    await run_in_threadpool(db.rollback)
-    try:
-        return await call()
-    except ComfyUIUnavailableError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=COMFYUI_UNAVAILABLE_DETAIL
-        ) from None
+    return await call_service_or_503(
+        call, db, detail=COMFYUI_UNAVAILABLE_DETAIL, unavailable=ComfyUIUnavailableError
+    )

@@ -34,7 +34,7 @@ from app.api.errors import (
     PROJECT_NOT_FOUND_DETAIL,
     USER_NOT_FOUND_DETAIL,
 )
-from app.api.ollama import list_ollama_models_or_503
+from app.api.ollama import call_ollama_or_503
 from app.models import Project, User
 from app.models import ProjectImageModel as ProjectImageModelRow
 from app.models import ProjectLlmModel as ProjectLlmModelRow
@@ -296,7 +296,7 @@ async def update_project_llm_models(
     # Ollama にあると確かめたモデルの名前（Ollama を呼ばなければ空）
     verified: set[str] = set()
     if added:
-        verified = {model.name for model in await list_ollama_models_or_503(ollama, db)}
+        verified = {model.name for model in await call_ollama_or_503(ollama.list_models, db)}
         missing = sorted(added - verified)
         if missing:
             raise HTTPException(
