@@ -227,7 +227,7 @@ describe('useProjectDetailPresenter の区画に渡す値', () => {
       chatEnabled: false,
       ragEnabled: true,
     });
-    expect(result.current.knowledgeBases).toEqual({ projectId: 1, ragEnabled: true });
+    expect(result.current.knowledgeBases).toEqual({ projectId: 1, featureEnabled: true });
   });
 
   it('「利用できる画像ライブラリ」の区画に、プロジェクトの ID と画像検索の有効・無効を渡す', async () => {
@@ -246,6 +246,6 @@ describe('useProjectDetailPresenter の区画に渡す値', () => {
 
     const result = await renderLoaded();
 
-    expect(result.current.imageLibraries).toEqual({ projectId: 1, imageSearchEnabled: true });
+    expect(result.current.imageLibraries).toEqual({ projectId: 1, featureEnabled: true });
   });
 });

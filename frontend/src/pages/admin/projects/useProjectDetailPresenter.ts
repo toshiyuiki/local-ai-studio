@@ -42,8 +42,6 @@ import {
   toProjectDraft,
   type ProjectDraft,
 } from './projectForm';
-import type { ProjectImageLibrariesSectionProps } from './projectImageLibraries';
-import type { ProjectKnowledgeBasesSectionProps } from './projectKnowledgeBases';
 import type { ProjectLlmModelsSectionProps } from './projectLlmModels';
 import { useRefreshAfterProjectChange } from './useRefreshAfterProjectChange';
 
@@ -63,11 +61,11 @@ type ProjectDetailPresenter = {
   /** 「利用できる LLM」の区画に渡す値（プロジェクトを読み込めていないときは null） */
   llmModels: ProjectLlmModelsSectionProps | null;
   /** 「利用できるナレッジ」の区画に渡す値（プロジェクトを読み込めていないときは null） */
-  knowledgeBases: ProjectKnowledgeBasesSectionProps | null;
+  knowledgeBases: { projectId: number; featureEnabled: boolean } | null;
   /** 「利用できる画像生成モデル」「利用できる LoRA」の区画に渡す値（プロジェクトを読み込めていないときは null） */
   imageAllowances: { projectId: number; imageEnabled: boolean } | null;
   /** 「利用できる画像ライブラリ」の区画に渡す値（プロジェクトを読み込めていないときは null） */
-  imageLibraries: ProjectImageLibrariesSectionProps | null;
+  imageLibraries: { projectId: number; featureEnabled: boolean } | null;
   /** メンバーの追加のダイアログ（閉じているときは null） */
   memberDialog: MemberDialogProps | null;
 };
@@ -264,12 +262,14 @@ export function useProjectDetailPresenter(): ProjectDetailPresenter {
           ragEnabled: project.features.rag,
         }
       : null,
-    knowledgeBases: project ? { projectId: project.id, ragEnabled: project.features.rag } : null,
+    knowledgeBases: project
+      ? { projectId: project.id, featureEnabled: project.features.rag }
+      : null,
     imageAllowances: project
       ? { projectId: project.id, imageEnabled: project.features.image }
       : null,
     imageLibraries: project
-      ? { projectId: project.id, imageSearchEnabled: project.features.image_search }
+      ? { projectId: project.id, featureEnabled: project.features.image_search }
       : null,
     memberDialog:
       memberDialogOpen && projectId !== null

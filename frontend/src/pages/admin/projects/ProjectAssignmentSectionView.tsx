@@ -7,21 +7,24 @@ import SaveButton from '../../../components/ui/SaveButton';
 import type { FormMessage } from '../formMessage';
 import type { LoadStatus } from '../loadStatus';
 import LoadStatusView from '../LoadStatusView';
+import type { AssignmentTexts } from './projectAssignments';
 
-/** 画像ライブラリのチェックボックス 1つ分 */
-export type ImageLibraryCheckbox = {
+/** チェックボックス 1つ分 */
+export type AssignmentCheckbox = {
   id: number;
-  /** 「キャラクター資料」「古い資料（アーカイブ済み）」 */
+  /** 「社内規程」「古い規程（アーカイブ済み）」 */
   label: string;
   checked: boolean;
 };
 
-export type ProjectImageLibrariesSectionViewProps = {
+export type ProjectAssignmentSectionViewProps = {
+  /** 区画の文言（ナレッジか画像ライブラリか） */
+  texts: AssignmentTexts;
   /** 取得中・エラーの表示（読み込めたときは null） */
   status: LoadStatus | null;
-  /** 区画の上に出す注意（画像検索が無効） */
+  /** 区画の上に出す注意（RAG・画像検索が無効） */
   notices: readonly string[];
-  imageLibraries: readonly ImageLibraryCheckbox[];
+  items: readonly AssignmentCheckbox[];
   /** 「保存する」を押せるか（変えたものがあり、送信中でない） */
   canSave: boolean;
   saving: boolean;
@@ -31,13 +34,12 @@ export type ProjectImageLibrariesSectionViewProps = {
   onSave: () => void;
 };
 
-// プロジェクトの詳細の「利用できる画像ライブラリ」の区画の表示
-export default function ProjectImageLibrariesSectionView(
-  props: ProjectImageLibrariesSectionViewProps,
-) {
+// プロジェクトの詳細の「利用できるナレッジ」「利用できる画像ライブラリ」の区画の表示
+export default function ProjectAssignmentSectionView(props: ProjectAssignmentSectionViewProps) {
+  const { texts } = props;
   return (
-    <section className="admin-section" aria-labelledby="project-image-libraries-heading">
-      <h2 id="project-image-libraries-heading">利用できる画像ライブラリ</h2>
+    <section className="admin-section" aria-labelledby={texts.headingId}>
+      <h2 id={texts.headingId}>{texts.heading}</h2>
       {props.status ? (
         <LoadStatusView status={props.status} onReload={props.onReload} />
       ) : (
@@ -49,22 +51,22 @@ export default function ProjectImageLibrariesSectionView(
           ))}
           <OptionalMessage message={props.message} />
           <fieldset className="form-fieldset">
-            <legend className="form-field__label">割り当てる画像ライブラリ</legend>
-            {props.imageLibraries.length === 0 ? (
+            <legend className="form-field__label">{texts.legend}</legend>
+            {props.items.length === 0 ? (
               <>
-                <p>画像ライブラリがありません</p>
+                <p>{texts.emptyMessage}</p>
                 <p>
-                  <Link to="/admin/image-libraries">画像ライブラリの一覧へ</Link>
+                  <Link to={texts.listLink.to}>{texts.listLink.label}</Link>
                 </p>
               </>
             ) : (
-              props.imageLibraries.map((library) => (
+              props.items.map((item) => (
                 <CheckboxField
-                  key={library.id}
-                  label={library.label}
-                  name={`image_library_${library.id}`}
-                  checked={library.checked}
-                  onChange={(e) => props.onChange(library.id, e.target.checked)}
+                  key={item.id}
+                  label={item.label}
+                  name={`${texts.checkboxNamePrefix}${item.id}`}
+                  checked={item.checked}
+                  onChange={(e) => props.onChange(item.id, e.target.checked)}
                 />
               ))
             )}

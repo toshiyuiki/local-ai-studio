@@ -1,9 +1,8 @@
 import { useParams } from 'react-router';
 import MemberAddDialog from './MemberAddDialog';
 import ProjectDetailView from './ProjectDetailView';
+import ProjectAssignmentSection from './ProjectAssignmentSection';
 import ProjectImageAllowanceSection from './ProjectImageAllowanceSection';
-import ProjectImageLibrariesSection from './ProjectImageLibrariesSection';
-import ProjectKnowledgeBasesSection from './ProjectKnowledgeBasesSection';
 import ProjectLlmModelsSection from './ProjectLlmModelsSection';
 import { useProjectDetailPresenter } from './useProjectDetailPresenter';
 
@@ -16,7 +15,7 @@ function ProjectDetailContent() {
         {...viewProps}
         llmModelsSection={llmModels && <ProjectLlmModelsSection {...llmModels} />}
         knowledgeBasesSection={
-          knowledgeBases && <ProjectKnowledgeBasesSection {...knowledgeBases} />
+          knowledgeBases && <ProjectAssignmentSection kind="knowledgeBases" {...knowledgeBases} />
         }
         imageModelsSection={
           imageAllowances && (
@@ -27,7 +26,7 @@ function ProjectDetailContent() {
           imageAllowances && <ProjectImageAllowanceSection kind="loras" {...imageAllowances} />
         }
         imageLibrariesSection={
-          imageLibraries && <ProjectImageLibrariesSection {...imageLibraries} />
+          imageLibraries && <ProjectAssignmentSection kind="imageLibraries" {...imageLibraries} />
         }
       />
       {memberDialog && <MemberAddDialog {...memberDialog} />}
