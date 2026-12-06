@@ -213,8 +213,10 @@ frontend/src/
 │   │   ├── FilterSelectView.tsx    # 絞り込みの選択欄（View のみ。型 SelectFilter）
 │   │   ├── PeriodFilterView.tsx    # 期間の選択欄と「期間を指定」の日付の入力欄（View のみ。型 PeriodFilter）
 │   │   └── usePeriodFilter.ts      # 期間の state・「期間を指定」を初めて選んだときの日付・期間の計算の結果と View に渡す値（Presenter で使う共通のフック）
-│   ├── generations/                # 画像生成・効果音・ボイスの生成の一覧で共通（refactor/10。フェーズ18 で View を足した）
+│   ├── generations/                # 画像生成・効果音・ボイスの生成の一覧で共通（refactor/10。フェーズ18 で View とフックを足した）
 │   │   ├── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
+│   │   ├── useGenerationList.ts    # 生成の一覧の処理（取得・2 秒ごとの取り直し・経過時間・取り消し・削除と確認・一覧の上のエラー）と、
+│   │   │                           #   一覧の View に渡す値。Presenter で使う共通のフック（フェーズ18 の「11.」の③）
 │   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（クラス名の前置きと 1 件の中身は各画面の View が渡す。フェーズ18 の「11.」の②）
 │   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18 の「11.」の②）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
@@ -263,7 +265,8 @@ frontend/src/
 │   │   ├── ImageGenerationListView.tsx   # 生成の一覧（共通の components/generations/GenerationListView.tsx に、画像の並び・プロンプト・設定の要約を渡す。フェーズ18）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
 │   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
-│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts。
+│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts
+│   │                                     #   （components/generations/useGenerationList.ts の中で使う）。
 │   │                                     #   取り消し・削除のエラーの文言は services/errors/operationErrors.ts）
 │   ├── image-search/               # /projects/:projectId/image-search（16_screen_image_search.md の「4.」〜「6.」）
 │   │   ├── ImageSearchPage.tsx・useImageSearchPresenter.ts・ImageSearchView.tsx
@@ -602,4 +605,4 @@ frontend/src/
 
 - ①：`tests/services/generations/createError.test.ts`（表のとおりになるか）。各画面の `*GenerationList.test.ts` の `toCreateErrorAction` のテストはそのまま通る
 - ②：今の各画面の `*View.test.tsx` がそのまま通る（クラス名・文言・ボタン）。共通の View は、それらのテストで確かめる
-- ③：今の各画面の `use*Presenter.test.ts` がそのまま通る
+- ③：今の各画面の `use*Presenter.test.ts` がそのまま通る。フックだけのテスト `tests/components/generations/useGenerationList.test.ts`（画面から渡す値の使い方と、プロジェクトを切り替えたときに一覧の上のエラー・削除の確認を捨てること）も足す
