@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router';
+import { lazyPage } from './components/LazyPage';
 import LoadingText from './components/ui/LoadingText';
 import ReloadableError from './components/ui/ReloadableError';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -8,33 +9,43 @@ import AdminLayout from './layouts/AdminLayout/AdminLayout';
 import AppLayout from './layouts/AppLayout';
 import NoSidebarLayout from './layouts/NoSidebarLayout';
 import ProjectLayout from './layouts/ProjectLayout/ProjectLayout';
-import AuditLogListPage from './pages/admin/audit-logs/AuditLogListPage';
-import ImageLibraryDetailPage from './pages/admin/image-libraries/ImageLibraryDetailPage';
-import ImageLibraryListPage from './pages/admin/image-libraries/ImageLibraryListPage';
-import ImageModelListPage from './pages/admin/image-models/ImageModelListPage';
-import KnowledgeBaseDetailPage from './pages/admin/knowledge-bases/KnowledgeBaseDetailPage';
-import KnowledgeBaseListPage from './pages/admin/knowledge-bases/KnowledgeBaseListPage';
-import LlmModelListPage from './pages/admin/llm-models/LlmModelListPage';
-import ProjectDetailPage from './pages/admin/projects/ProjectDetailPage';
-import ProjectListPage from './pages/admin/projects/ProjectListPage';
-import SystemStatusPage from './pages/admin/system-status/SystemStatusPage';
-import UserDetailPage from './pages/admin/users/UserDetailPage';
-import UserListPage from './pages/admin/users/UserListPage';
-import ChatPage from './pages/chat/ChatPage';
 import LoginPage from './pages/login/LoginPage';
-import NotFoundPage from './pages/NotFoundPage';
-import PasswordChangePage from './pages/password-change/PasswordChangePage';
-import ImageLibrariesPage from './pages/image-libraries/ImageLibrariesPage';
-import ImageSearchPage from './pages/image-search/ImageSearchPage';
-import ImagesPage from './pages/images/ImagesPage';
-import Model3dPage from './pages/model3d/Model3dPage';
-import ProjectIndexPage from './pages/project-feature/ProjectIndexPage';
-import ProjectSelectPage from './pages/project-select/ProjectSelectPage';
-import RagPage from './pages/rag/RagPage';
-import SoundPage from './pages/sound/SoundPage';
-import VoicePage from './pages/voice/VoicePage';
-import AccountUsagePage from './pages/usage/AccountUsagePage';
-import AdminUsagePage from './pages/usage/AdminUsagePage';
+
+// ログイン画面以外の画面は、開いたときに読み込む（05_frontend_base.md の「4.」の「画面ごとの読み込み」）
+const AuditLogListPage = lazyPage(() => import('./pages/admin/audit-logs/AuditLogListPage'));
+const ImageLibraryDetailPage = lazyPage(
+  () => import('./pages/admin/image-libraries/ImageLibraryDetailPage'),
+);
+const ImageLibraryListPage = lazyPage(
+  () => import('./pages/admin/image-libraries/ImageLibraryListPage'),
+);
+const ImageModelListPage = lazyPage(() => import('./pages/admin/image-models/ImageModelListPage'));
+const KnowledgeBaseDetailPage = lazyPage(
+  () => import('./pages/admin/knowledge-bases/KnowledgeBaseDetailPage'),
+);
+const KnowledgeBaseListPage = lazyPage(
+  () => import('./pages/admin/knowledge-bases/KnowledgeBaseListPage'),
+);
+const LlmModelListPage = lazyPage(() => import('./pages/admin/llm-models/LlmModelListPage'));
+const ProjectDetailPage = lazyPage(() => import('./pages/admin/projects/ProjectDetailPage'));
+const ProjectListPage = lazyPage(() => import('./pages/admin/projects/ProjectListPage'));
+const SystemStatusPage = lazyPage(() => import('./pages/admin/system-status/SystemStatusPage'));
+const UserDetailPage = lazyPage(() => import('./pages/admin/users/UserDetailPage'));
+const UserListPage = lazyPage(() => import('./pages/admin/users/UserListPage'));
+const ChatPage = lazyPage(() => import('./pages/chat/ChatPage'));
+const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'));
+const PasswordChangePage = lazyPage(() => import('./pages/password-change/PasswordChangePage'));
+const ImageLibrariesPage = lazyPage(() => import('./pages/image-libraries/ImageLibrariesPage'));
+const ImageSearchPage = lazyPage(() => import('./pages/image-search/ImageSearchPage'));
+const ImagesPage = lazyPage(() => import('./pages/images/ImagesPage'));
+const Model3dPage = lazyPage(() => import('./pages/model3d/Model3dPage'));
+const ProjectIndexPage = lazyPage(() => import('./pages/project-feature/ProjectIndexPage'));
+const ProjectSelectPage = lazyPage(() => import('./pages/project-select/ProjectSelectPage'));
+const RagPage = lazyPage(() => import('./pages/rag/RagPage'));
+const SoundPage = lazyPage(() => import('./pages/sound/SoundPage'));
+const VoicePage = lazyPage(() => import('./pages/voice/VoicePage'));
+const AccountUsagePage = lazyPage(() => import('./pages/usage/AccountUsagePage'));
+const AdminUsagePage = lazyPage(() => import('./pages/usage/AdminUsagePage'));
 
 // ルーティングの定義（11_screen_user_project.md の「1.」）
 function AppRoutes() {

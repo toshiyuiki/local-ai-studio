@@ -161,7 +161,8 @@ describe('プロジェクトの作成からメンバーの追加まで', () => {
     expect(screen.getByRole('button', { name: 'プロジェクトがありません' })).toBeDisabled();
 
     // 作成する
-    await user.click(screen.getByRole('button', { name: 'プロジェクトを追加' }));
+    // 「プロジェクトがありません」はヘッダーにも出るので、画面を読み込み終えるのはボタンで待つ
+    await user.click(await screen.findByRole('button', { name: 'プロジェクトを追加' }));
     const createDialog = screen.getByRole('dialog', { name: 'プロジェクトを追加' });
     await user.type(within(createDialog).getByLabelText('名称'), '新しいプロジェクト');
     await user.click(within(createDialog).getByRole('checkbox', { name: 'チャット' }));
