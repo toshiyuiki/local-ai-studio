@@ -1,0 +1,16 @@
+"""接続の失敗でない httpx2 の例外を起こす、MockTransport の応答（04_backend_base.md の「17.」）。
+
+外部サービスのクライアントのテストで使う。
+"""
+
+import httpx2
+
+
+def broken_gzip_response(request: httpx2.Request) -> httpx2.Response:
+    """gzip と名乗るのに中身が gzip でない応答。読むときに httpx2.DecodingError になる。"""
+    return httpx2.Response(200, headers={"Content-Encoding": "gzip"}, content=b"not gzip")
+
+
+def raise_too_many_redirects(request: httpx2.Request) -> httpx2.Response:
+    """リダイレクトが多すぎるとき（httpx2.TooManyRedirects）。"""
+    raise httpx2.TooManyRedirects("リダイレクトが多すぎます", request=request)

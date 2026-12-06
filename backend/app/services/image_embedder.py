@@ -77,7 +77,8 @@ class ImageEmbedderClient:
         - 接続できない・タイムアウトは ImageEmbedderUnavailableError
         - 画像として読めないときは ImageEmbedderInvalidImageError、
           画素数が多すぎるときは ImageEmbedderTooManyPixelsError
-        - ほかのエラーの応答・想定しない形の応答・次元の違いは ImageEmbedderError
+        - ほかのエラーの応答・想定しない形の応答・次元の違い・ほかの httpx2 の例外
+          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ImageEmbedderError
         """
         try:
             response = await self._http.post(
@@ -85,6 +86,8 @@ class ImageEmbedderClient:
             )
         except httpx2.TransportError as error:
             raise ImageEmbedderUnavailableError from error
+        except httpx2.HTTPError as error:
+            raise ImageEmbedderError from error
         if response.status_code == httpx2.codes.BAD_REQUEST:
             _raise_bad_request(response)
         try:

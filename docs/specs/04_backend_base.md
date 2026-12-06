@@ -583,3 +583,20 @@ backend とは別のプロジェクトとして、`voice/` に置く。image-emb
 
 - `scripts/setup-models.ps1` に、BERT（`ku-nlp/deberta-v2-large-japanese-char-wwm` の `config.json`・`model.safetensors`・`special_tokens_map.json`・`tokenizer_config.json`・`vocab.txt`）と声（`litagin/style_bert_vits2_jvnv` の `jvnv-F1-jp/`・`jvnv-M1-jp/` の 3 つずつのファイル）を足す。今のモデルと同じく Hugging Face の URL から取り、すでにファイルがあれば取らない。URL は `resolve/main` ではなく、コミットの ID（`01_architecture.md` の「3.」）で固定する
 - バックアップ（`07_backup.md` の「7.」）：`-IncludeModels` のときに `data/voice` も写す
+
+## 17. フェーズ13（backend の整理）での追加
+
+> ステータス：決定（2026-12-06）
+
+### 外部サービスを呼んだときの httpx2 の例外の分け方
+
+外部サービス（Ollama・ComfyUI・image-embedder・forma-runner・voice）のクライアント（`app/services/`）は、httpx2 の送信の例外を次のように分ける。
+
+| httpx2 の例外 | 変える先 | 例 |
+|---|---|---|
+| `TransportError`（とその子） | 接続できない（`*UnavailableError`） | 接続の失敗、タイムアウト、通信の途切れ |
+| それ以外の `HTTPError` | 想定しない応答（`ComfyUIError`・`ImageEmbedderError`・`FormaRunnerError`・`VoiceServiceError`） | 応答の圧縮が壊れている（`DecodingError`）、リダイレクトが多すぎる（`TooManyRedirects`） |
+
+- サービスごとに決めた区別は今までどおりにする。voice の時間切れ（`28_api_voice.md` の「9.」）、ComfyUI の一覧は何でも 503（`23_api_image.md` の「3.」）、Ollama の一覧・チャット・埋め込み（`21_api_llm_chat.md`・`22_api_rag.md`）
+- 想定しない応答は、API では 503（各サービスの「接続できません」の文。backend のログに出す）、作業者ではサービスごとの「想定しない応答」の扱いになる。各 API 仕様の「想定しない応答は 503」に合わせるため
+- 決めた理由：image-embedder・forma-runner・voice のクライアントは `TransportError` しか捕まえていなかった。そのため、`DecodingError` などは httpx2 の例外のまま API まで上がり、503 ではなく 500 になっていた。ComfyUI と Ollama は、すでに `HTTPError` まで捕まえている（2026-12-06）

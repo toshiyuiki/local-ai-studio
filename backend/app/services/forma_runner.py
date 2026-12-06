@@ -111,11 +111,17 @@ class FormaRunnerClient:
         return text
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
-        """forma-runner を呼ぶ。接続できない・タイムアウトは FormaRunnerUnavailableError。"""
+        """forma-runner を呼ぶ。
+
+        接続できない・タイムアウトは FormaRunnerUnavailableError、ほかの httpx2 の例外
+        （応答の圧縮が壊れているなど）は FormaRunnerError（04_backend_base.md の「17.」）。
+        """
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.TransportError as error:
             raise FormaRunnerUnavailableError from error
+        except httpx2.HTTPError as error:
+            raise FormaRunnerError from error
 
 
 def _raise_for_status(response: httpx2.Response) -> None:

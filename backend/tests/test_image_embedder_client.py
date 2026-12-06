@@ -39,6 +39,7 @@ from tests.fake_image_embedder import (
     SIMILAR_DIMENSIONS,
     unit_vector,
 )
+from tests.http_errors import broken_gzip_response, raise_too_many_redirects
 
 THUMBNAIL = b"RIFF\x00\x00\x00\x00WEBPthumb"
 
@@ -103,6 +104,20 @@ async def test_embed_unavailable(error: Exception) -> None:
         raise error
 
     with pytest.raises(ImageEmbedderUnavailableError):
+        await _client(handler).embed(TEST_PNG)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "handler",
+    [broken_gzip_response, raise_too_many_redirects],
+    ids=["decoding", "redirects"],
+)
+async def test_embed_other_http_error(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """接続の失敗でない httpx2 の例外は、想定しない応答（ImageEmbedderError。04 の「17.」）。"""
+    with pytest.raises(ImageEmbedderError):
         await _client(handler).embed(TEST_PNG)
 
 
