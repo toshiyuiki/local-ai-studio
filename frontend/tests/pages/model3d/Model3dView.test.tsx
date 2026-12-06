@@ -40,6 +40,8 @@ function formProps(
     onSubmit: vi.fn(),
     onCopyGuide: vi.fn(),
     onCopyScriptError: vi.fn(),
+    manualCopyText: null,
+    onManualCopyClose: vi.fn(),
     ...overrides,
   };
 }
@@ -162,6 +164,19 @@ describe('Model3dScriptFormView', () => {
 
     rerender(<Model3dScriptFormView {...formProps({ copyingGuide: true })} />);
     expect(screen.getByRole('button', { name: 'LLM 用の説明をコピー' })).toBeDisabled();
+  });
+
+  it('写せなかった文があるときは、手でコピーするダイアログを出す', async () => {
+    const props = formProps({ manualCopyText: '# Forma の説明' });
+    const { rerender } = render(<Model3dScriptFormView {...props} />);
+
+    expect(screen.getByRole('dialog', { name: '手でコピーしてください' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'コピーする文' })).toHaveValue('# Forma の説明');
+    await userEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    expect(props.onManualCopyClose).toHaveBeenCalled();
+
+    rerender(<Model3dScriptFormView {...formProps()} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

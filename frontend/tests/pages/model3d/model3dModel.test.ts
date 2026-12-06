@@ -11,10 +11,9 @@ import {
   hasSeparatedComponents,
   shouldConfirmReplace,
   toCreateErrorAction,
-  toGuideCopyErrorMessage,
+  toGuideFetchErrorMessage,
   validateModel3dTitle,
 } from '../../../src/pages/model3d/model3dModel';
-import { ClipboardError } from '../../../src/services/clipboard/clipboard';
 import { MUG_SCRIPT, model3dItem } from '../../helpers/model3dFixtures';
 
 describe('model3dModel', () => {
@@ -173,20 +172,17 @@ describe('model3dModel', () => {
       });
     });
 
-    it('LLM 用の説明のコピーのエラー', () => {
-      expect(toGuideCopyErrorMessage(new ApiError(503, 'x'))).toBe(
+    it('LLM 用の説明を取れなかったときの文言', () => {
+      expect(toGuideFetchErrorMessage(new ApiError(503, 'x'))).toBe(
         '3D モデルを作るサービスに接続できません',
       );
-      expect(toGuideCopyErrorMessage(new ApiError(500, 'x'))).toBe(
+      expect(toGuideFetchErrorMessage(new ApiError(500, 'x'))).toBe(
         'LLM 用の説明を取れませんでした（500）',
       );
-      expect(toGuideCopyErrorMessage(new TypeError('failed'))).toBe(
+      expect(toGuideFetchErrorMessage(new TypeError('failed'))).toBe(
         'LLM 用の説明を取れませんでした（サーバーに接続できませんでした）',
       );
-      expect(toGuideCopyErrorMessage(new ClipboardError())).toBe(
-        'クリップボードに写せませんでした',
-      );
-      expect(toGuideCopyErrorMessage(new ApiError(401, 'x'))).toBeNull();
+      expect(toGuideFetchErrorMessage(new ApiError(401, 'x'))).toBeNull();
     });
   });
 });

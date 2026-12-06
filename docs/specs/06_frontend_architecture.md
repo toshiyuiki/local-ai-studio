@@ -89,7 +89,7 @@ frontend/src/
 │   │   └── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
 │   │                               #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
 │   ├── clipboard/
-│   │   └── clipboard.ts            # クリップボードへの写し（copyText。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen）
+│   │   └── clipboard.ts            # クリップボードへの写し（copyText。writeText、なければ execCommand。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen、18 の「8.」で見直し）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
 │   │   ├── types.ts                # 共通の会話・メッセージ・ストリーミングの行の型、会話の種類（chat・rag）
 │   │   ├── conversationKinds.ts    # 種類ごとの API・問い合わせのキー・画面のアドレス・根拠を出すか・一覧の名前の下の文言
@@ -185,6 +185,8 @@ frontend/src/
 │   │   ├── ImagePreviewDialog.tsx  # 元の画像を大きく表示するダイアログ（中身は呼び出し側、下に「閉じる」。画像ライブラリの管理画面・
 │   │   │                           #   画像ライブラリの画面・画像検索で共通。refactor/8-shared）
 │   │   ├── ImageThumbnailButton.tsx  # サムネイルのボタン（「○○を大きく表示」。クラスは呼び出し側が渡す。同じ 3 か所で共通。refactor/8-shared）
+│   │   ├── ManualCopyDialog.tsx    # クリップボードに写せなかったときに、手でコピーしてもらうダイアログ（文をすべて選んで出す。3D モデルの説明とエラーのコピー。
+│   │   │                           #   18 の「8.」。feature/12-model3d-clipboard）
 │   │   ├── SaveButton.tsx          # フォームの「保存する」（主ボタン、送信中は「保存中…」。管理画面の詳細の区画と会話の名前の変更で共通。refactor/8-shared）
 │   │   ├── OptionalMessage.tsx     # あるときだけ出すメッセージ（種類と文言。管理画面の区画とパスワードの変更で共通。refactor/8-shared）
 │   │   ├── useAutoResizeTextArea.ts  # 複数行の入力欄の高さを入力に合わせる（メッセージの入力欄。View の中で使う。17 の「11.」）

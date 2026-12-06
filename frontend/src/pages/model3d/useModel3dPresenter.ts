@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import type { ProjectFeatureViewProps } from '../../components/ProjectFeatureView';
@@ -31,7 +31,6 @@ import type { Model3dListStatus } from './Model3dListView';
 import type { Model3dNotice } from './Model3dScriptFormView';
 import type { Model3dViewProps } from './Model3dView';
 import {
-  CLIPBOARD_FAILED_MESSAGE,
   DELETE_CONFIRM_MESSAGE,
   EMPTY_ITEMS_MESSAGE,
   ERROR_COPIED_MESSAGE,
@@ -50,7 +49,7 @@ import {
   hasSeparatedComponents,
   shouldConfirmReplace,
   toCreateErrorAction,
-  toGuideCopyErrorMessage,
+  toGuideFetchErrorMessage,
   validateModel3dTitle,
   type ScriptForm,
 } from './model3dModel';
@@ -68,6 +67,8 @@ type FormState = {
   notice: Model3dNotice | null;
   /** 区画までスクロールする合図（「台本を入力欄に写す」のたびに増やす） */
   scrollRequest: number;
+  /** クリップボードに写せなかった文（手でコピーするダイアログを出す） */
+  manualCopyText: string | null;
 };
 
 const INITIAL_FORM_STATE: FormState = {
@@ -77,6 +78,7 @@ const INITIAL_FORM_STATE: FormState = {
   sendError: null,
   notice: null,
   scrollRequest: 0,
+  manualCopyText: null,
 };
 
 /** 詳細の状態（別の 3D モデルを開いたら、まとめて捨てる） */
@@ -177,6 +179,11 @@ export function useModel3dPresenter(): Model3dPresenter {
     setScopeProjectId(projectId);
     setFormState(INITIAL_FORM_STATE);
   }
+  // 今のプロジェクト（写し終わったときに、押したときと同じプロジェクトかを確かめるため）
+  const projectIdRef = useRef(projectId);
+  useEffect(() => {
+    projectIdRef.current = projectId;
+  }, [projectId]);
   // 別の 3D モデルを開いたら、名前の変更・確認のダイアログ・エラーを捨てる
   const detailScope = `${projectId}/${params.itemId ?? ''}`;
   const [scopeDetail, setScopeDetail] = useState(detailScope);
@@ -195,10 +202,21 @@ export function useModel3dPresenter(): Model3dPresenter {
     queryFn: () => fetchModel3dItem(projectId, itemId ?? 0),
     enabled: enabled && itemId !== null,
   });
+  // LLM 用の説明は、画面を開いたときに取っておく（押したときに待たずに写すため。Safari は押した操作の直後でないと写させない）。
+  // forma-runner の起動中は変わらないため、一度取ったら取り直さない
+  const guideQuery = useQuery({
+    queryKey: model3dQueryKeys.guide(projectId),
+    queryFn: () => fetchModel3dGuide(projectId),
+    enabled,
+    staleTime: Infinity,
+  });
   const item = itemId !== null ? (itemQuery.data ?? null) : null;
 
   // 読み込みが 403（3D モデルが無効になった）なら、プロジェクトの情報を取り直す（無効の表示に変わる）
-  const forbidden = isForbiddenError(itemsQuery.error) || isForbiddenError(itemQuery.error);
+  const forbidden =
+    isForbiddenError(itemsQuery.error) ||
+    isForbiddenError(itemQuery.error) ||
+    isForbiddenError(guideQuery.error);
   useEffect(() => {
     if (forbidden) refreshProjectOf(queryClient, projectId);
   }, [forbidden, projectId, queryClient]);
@@ -224,10 +242,13 @@ export function useModel3dPresenter(): Model3dPresenter {
   });
 
   const guideMutation = useMutation({
-    mutationFn: async (sentProjectId: number) => {
-      const guide = await fetchModel3dGuide(sentProjectId);
-      await copyText(guide);
-    },
+    // 前もって取れなかった説明を、押したときに取り直す（取れたら上の問い合わせにも入る）
+    mutationFn: (sentProjectId: number) =>
+      queryClient.fetchQuery({
+        queryKey: model3dQueryKeys.guide(sentProjectId),
+        queryFn: () => fetchModel3dGuide(sentProjectId),
+        staleTime: Infinity,
+      }),
     onError: (error, sentProjectId) => {
       if (isForbiddenError(error)) refreshProjectOf(queryClient, sentProjectId);
     },
@@ -271,7 +292,9 @@ export function useModel3dPresenter(): Model3dPresenter {
   // 送っている途中の状態は、送ったプロジェクトを開いているときだけ出す（切り替えた先では押せる。
   // 切り替えてから上の reset が動くまでの 1 回の描画でも出さないため）
   const creating = createMutation.isPending && createMutation.variables?.projectId === projectId;
-  const copyingGuide = guideMutation.isPending && guideMutation.variables === projectId;
+  // 前もって取っている間・押して取り直している間は、「LLM 用の説明をコピー」を押せない
+  const copyingGuide =
+    guideQuery.isFetching || (guideMutation.isPending && guideMutation.variables === projectId);
   const renaming = renameMutation.isPending && renameMutation.variables?.projectId === projectId;
   const deleting = deleteMutation.isPending && deleteMutation.variables?.projectId === projectId;
 
@@ -303,16 +326,41 @@ export function useModel3dPresenter(): Model3dPresenter {
     );
   }
 
+  /**
+   * 文をクリップボードに写し、写せたらお知らせを出す。写せなかったら、手でコピーするダイアログを出す。
+   * Safari のため、押した処理の中で（ほかの await の前に）呼ぶ
+   */
+  async function copyToClipboard(text: string, copiedMessage: string) {
+    const sentProjectId = projectId;
+    let copied = true;
+    try {
+      await copyText(text);
+    } catch {
+      copied = false;
+    }
+    // 写している間にほかのプロジェクトへ移ったら、移った先にお知らせ・ダイアログを出さない
+    if (projectIdRef.current !== sentProjectId) return;
+    patchForm(
+      copied ? { notice: { kind: 'info', text: copiedMessage } } : { manualCopyText: text },
+    );
+  }
+
   function copyGuide() {
     if (copyingGuide) return;
     patchForm({ notice: null });
-    const sentProjectId = projectId;
-    guideMutation.mutate(sentProjectId, {
-      onSuccess: () => {
-        patchForm({ notice: { kind: 'info', text: GUIDE_COPIED_MESSAGE } });
+    // 取ってある説明は、待たずにその場で写す
+    const guide = guideQuery.data;
+    if (guide !== undefined) {
+      void copyToClipboard(guide, GUIDE_COPIED_MESSAGE);
+      return;
+    }
+    // 前もって取れなかったときは、取り直してから写す（Safari では手でコピーするダイアログになることがある）
+    guideMutation.mutate(projectId, {
+      onSuccess: (fetched) => {
+        void copyToClipboard(fetched, GUIDE_COPIED_MESSAGE);
       },
       onError: (error) => {
-        const text = toGuideCopyErrorMessage(error);
+        const text = toGuideFetchErrorMessage(error);
         patchForm({ notice: text ? { kind: 'error', text } : null });
       },
     });
@@ -353,15 +401,10 @@ export function useModel3dPresenter(): Model3dPresenter {
     );
   }
 
-  async function copyScriptError() {
+  function copyScriptError() {
     const text = formState.scriptError;
     if (text === null) return;
-    try {
-      await copyText(text);
-      patchForm({ notice: { kind: 'info', text: ERROR_COPIED_MESSAGE } });
-    } catch {
-      patchForm({ notice: { kind: 'error', text: CLIPBOARD_FAILED_MESSAGE } });
-    }
+    void copyToClipboard(text, ERROR_COPIED_MESSAGE);
   }
 
   /** 3D モデルの名前と台本を、台本の区画に写す */
@@ -491,7 +534,9 @@ export function useModel3dPresenter(): Model3dPresenter {
           setFormState((state) => ({ ...state, form: { ...state.form, script: value } })),
         onSubmit: submit,
         onCopyGuide: copyGuide,
-        onCopyScriptError: () => void copyScriptError(),
+        onCopyScriptError: copyScriptError,
+        manualCopyText: formState.manualCopyText,
+        onManualCopyClose: () => patchForm({ manualCopyText: null }),
       },
       detail: detail(),
       list: {

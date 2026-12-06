@@ -1,5 +1,4 @@
 import { ApiError } from '../../api/client';
-import { ClipboardError } from '../../services/clipboard/clipboard';
 import type { Model3dDownloadKind } from '../../services/model3d/paths';
 import type { Model3dItem, Model3dItemCreateRequest } from '../../services/model3d/types';
 import { countChars } from '../../services/text/charCount';
@@ -39,9 +38,6 @@ export const GUIDE_COPIED_MESSAGE = 'LLM 用の説明をコピーしました';
 
 /** エラーのメッセージを写せたときのお知らせ */
 export const ERROR_COPIED_MESSAGE = 'エラーのメッセージをコピーしました';
-
-/** クリップボードに写せなかったときのお知らせ */
-export const CLIPBOARD_FAILED_MESSAGE = 'クリップボードに写せませんでした';
 
 /** forma-runner に接続できないとき（503）の文言（26_api_model3d.md の「5.」） */
 export const SERVICE_UNAVAILABLE_MESSAGE = '3D モデルを作るサービスに接続できません';
@@ -220,9 +216,8 @@ export function toCreateErrorAction(error: unknown): CreateErrorAction {
   }
 }
 
-/** LLM 用の説明のコピーに失敗したときの文言（期限切れは null） */
-export function toGuideCopyErrorMessage(error: unknown): string | null {
-  if (error instanceof ClipboardError) return CLIPBOARD_FAILED_MESSAGE;
+/** LLM 用の説明を取れなかったときの文言（期限切れは null。写せなかったときは手でコピーするダイアログを出すため、ここでは扱わない） */
+export function toGuideFetchErrorMessage(error: unknown): string | null {
   if (error instanceof ApiError) {
     if (error.status === 401) return null;
     if (error.status === 503) return SERVICE_UNAVAILABLE_MESSAGE;

@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../src/api/client';
 import { useProjectOutletContext } from '../../../src/layouts/ProjectLayout/projectOutletContext';
 import { useModel3dPresenter } from '../../../src/pages/model3d/useModel3dPresenter';
+import { ClipboardError, copyText } from '../../../src/services/clipboard/clipboard';
 import {
   createModel3dItem,
   deleteModel3dItem,
+  fetchModel3dGuide,
   fetchModel3dItem,
   fetchModel3dItems,
 } from '../../../src/services/model3d/model3dApi';
@@ -31,6 +33,10 @@ vi.mock('../../../src/services/model3d/model3dApi', () => ({
   updateModel3dItemTitle: vi.fn(),
   deleteModel3dItem: vi.fn(),
   fetchModel3dGuide: vi.fn(),
+}));
+vi.mock('../../../src/services/clipboard/clipboard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/services/clipboard/clipboard')>()),
+  copyText: vi.fn(),
 }));
 
 const PROJECT: ProjectResponse = {
@@ -131,11 +137,13 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fetchModel3dItems).mockResolvedValue([]);
+    vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma');
+    vi.mocked(copyText).mockResolvedValue(undefined);
     vi.mocked(fetchModel3dItem).mockResolvedValue(model3dItem());
     withProject(1);
   });
 
-  it('ほかのプロジェクトへ移ったら、台本の区画の入力とメッセージを捨てる', async () => {
+  it('ほかのプロジェクトへ移ったら、台本の区画の入力・メッセージ・手でコピーするダイアログを捨てる', async () => {
     vi.mocked(createModel3dItem).mockRejectedValue(
       new ApiError(400, 'x', { detail: '台本にエラーがあります' }),
     );
@@ -144,12 +152,16 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
     act(() => form(result).onScriptChange('box('));
     act(() => form(result).onSubmit());
     await waitFor(() => expect(form(result).scriptError).not.toBeNull());
+    vi.mocked(copyText).mockRejectedValue(new ClipboardError());
+    act(() => form(result).onCopyScriptError());
+    await waitFor(() => expect(form(result).manualCopyText).not.toBeNull());
 
     await switchToProject2(result);
 
     expect(form(result).values).toEqual({ title: '', script: '' });
     expect(form(result).scriptError).toBeNull();
     expect(form(result).notice).toBeNull();
+    expect(form(result).manualCopyText).toBeNull();
   });
 
   it('作っている途中に切り替えたら、移った先では押せる。成功しても詳細に移らず、キャッシュは送ったプロジェクトに入れる', async () => {
@@ -226,5 +238,42 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
       model3dQueryKeys.items(1),
     );
+  });
+
+  it('LLM 用の説明を押して取り直している途中に切り替えたら、移った先では押せる。取れても写さず、何も出さない', async () => {
+    const guide = deferred<string>();
+    vi.mocked(fetchModel3dGuide)
+      .mockRejectedValueOnce(new ApiError(503, 'x'))
+      .mockReturnValueOnce(guide.promise);
+    const { result } = renderPresenter('/projects/1/model3d');
+    await waitFor(() => expect(result.current.viewProps.list.status).toBeNull());
+    await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+    act(() => form(result).onCopyGuide());
+    await waitFor(() => expect(form(result).copyingGuide).toBe(true));
+
+    await switchToProject2(result);
+    await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+
+    await act(async () => guide.resolve('# Forma 1'));
+
+    expect(copyText).not.toHaveBeenCalled();
+    expect(form(result).notice).toBeNull();
+    expect(form(result).manualCopyText).toBeNull();
+  });
+
+  it('写している途中に切り替えたら、写し終わっても移った先にお知らせ・ダイアログを出さない', async () => {
+    const copy = deferred<void>();
+    vi.mocked(copyText).mockReturnValue(copy.promise);
+    const { result } = renderPresenter('/projects/1/model3d');
+    await waitFor(() => expect(result.current.viewProps.list.status).toBeNull());
+    await waitFor(() => expect(form(result).copyingGuide).toBe(false));
+    act(() => form(result).onCopyGuide());
+    expect(copyText).toHaveBeenCalledWith('# Forma');
+
+    await switchToProject2(result);
+    await act(async () => copy.reject(new ClipboardError()));
+
+    expect(form(result).notice).toBeNull();
+    expect(form(result).manualCopyText).toBeNull();
   });
 });
