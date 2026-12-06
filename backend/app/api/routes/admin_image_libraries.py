@@ -26,7 +26,7 @@ from app.api.library_images import (
 )
 from app.models import ImageLibrary as ImageLibraryRow
 from app.models import LibraryImage as LibraryImageRow
-from app.schemas.admin import (
+from app.schemas.admin_image_libraries import (
     ImageLibrary,
     ImageLibraryCreate,
     ImageLibraryUpdate,
@@ -34,6 +34,7 @@ from app.schemas.admin import (
     LibraryImageCreate,
 )
 from app.services import image_libraries as image_libraries_service
+from app.services import library_images as library_images_service
 from app.services.image_files import (
     ImageTooLargeError,
     UnsupportedImageTypeError,
@@ -92,7 +93,7 @@ def _get_image_or_404(db: DbSession, library_id: int, image_id: int) -> LibraryI
     """ライブラリの画像を返す。ライブラリがなければ「画像ライブラリが見つかりません」の 404、
     画像がない・ほかのライブラリの画像なら「画像が見つかりません」の 404。"""
     _get_library_or_404(db, library_id)
-    image = image_libraries_service.get_image(db, library_id, image_id)
+    image = library_images_service.get_image(db, library_id, image_id)
     if image is None:
         raise library_image_not_found()
     return image
@@ -186,7 +187,7 @@ def list_images(library_id: ImageLibraryId, db: DbSession) -> list[LibraryImage]
     _get_library_or_404(db, library_id)
     return [
         LibraryImage.model_validate(image)
-        for image in image_libraries_service.list_images(db, library_id)
+        for image in library_images_service.list_images(db, library_id)
     ]
 
 
@@ -212,14 +213,14 @@ def create_image(
     """
     _get_library_or_404(db, library_id)
     try:
-        image = image_libraries_service.create_image(db, library_id, body.name, body.data, admin)
+        image = library_images_service.create_image(db, library_id, body.name, body.data, admin)
     except (UnsupportedImageTypeError, ImageTooLargeError) as error:
         raise image_data_bad_request(error) from None
-    except image_libraries_service.LibraryImageNameTakenError:
+    except library_images_service.LibraryImageNameTakenError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=LIBRARY_IMAGE_NAME_TAKEN_DETAIL
         ) from None
-    except image_libraries_service.LibraryImagesLimitError:
+    except library_images_service.LibraryImagesLimitError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=LIBRARY_IMAGES_LIMIT_DETAIL
         ) from None
@@ -237,7 +238,7 @@ def delete_image(
 ) -> Response:
     """画像を削除する。特徴を作っている途中でも削除できる。"""
     image = _get_image_or_404(db, library_id, image_id)
-    image_libraries_service.delete_image(db, actor, image)
+    library_images_service.delete_image(db, actor, image)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -258,10 +259,10 @@ def retry_image(
     """error の画像を pending に戻し、特徴をやり直す（本文は {}）。"""
     image = _get_image_or_404(db, library_id, image_id)
     try:
-        image = image_libraries_service.retry_image(db, actor, image)
-    except image_libraries_service.LibraryImageNotFoundError:
+        image = library_images_service.retry_image(db, actor, image)
+    except library_images_service.LibraryImageNotFoundError:
         raise library_image_not_found() from None
-    except image_libraries_service.LibraryImageNotRetryableError:
+    except library_images_service.LibraryImageNotRetryableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=LIBRARY_IMAGE_NOT_RETRYABLE_DETAIL
         ) from None
@@ -285,7 +286,7 @@ def retry_image(
 def get_thumbnail(library_id: ImageLibraryId, image_id: LibraryImageId, db: DbSession) -> Response:
     """サムネイル（WebP）。ready の画像だけ。同じ ID の画像は変わらないため、ブラウザに持たせる。"""
     _get_library_or_404(db, library_id)
-    data = image_libraries_service.get_thumbnail(db, library_id, image_id)
+    data = library_images_service.get_thumbnail(db, library_id, image_id)
     if data is None:
         raise library_image_not_found()
     return library_image_response(data, THUMBNAIL_CONTENT_TYPE)
@@ -305,7 +306,7 @@ def get_thumbnail(library_id: ImageLibraryId, image_id: LibraryImageId, db: DbSe
 def get_original(library_id: ImageLibraryId, image_id: LibraryImageId, db: DbSession) -> Response:
     """元の画像（保存した content_type で返す）。状態を問わない。"""
     _get_library_or_404(db, library_id)
-    content = image_libraries_service.get_original(db, library_id, image_id)
+    content = library_images_service.get_original(db, library_id, image_id)
     if content is None:
         raise library_image_not_found()
     return library_image_response(content.data, content.content_type)

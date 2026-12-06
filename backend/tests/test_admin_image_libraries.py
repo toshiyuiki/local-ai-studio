@@ -13,6 +13,7 @@ from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
 import app.services.image_libraries as image_libraries_service
+import app.services.library_images as library_images_service
 from app.models import AuditLog, ImageLibrary, LibraryImage, User
 from app.services.image_files import IMAGE_MAX_BYTES
 from tests.conftest import (
@@ -534,7 +535,7 @@ def test_create_image_limit(
     client: TestClient, admin: User, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """ライブラリの画像が上限（1,000 枚）に達していたら 409。上限は状態を問わずに数える。"""
-    monkeypatch.setattr(image_libraries_service, "LIBRARY_IMAGES_MAX_COUNT", 2)
+    monkeypatch.setattr(library_images_service, "LIBRARY_IMAGES_MAX_COUNT", 2)
     library = make_image_library(db)
     other = make_image_library(db, name="ほか")
     make_library_image(db, library, admin, name="1.png")
@@ -552,7 +553,7 @@ def test_create_image_limit(
 
 def test_library_images_max_count() -> None:
     """1つのライブラリに登録できる画像は 1,000 枚。"""
-    assert image_libraries_service.LIBRARY_IMAGES_MAX_COUNT == 1000
+    assert library_images_service.LIBRARY_IMAGES_MAX_COUNT == 1000
 
 
 def test_create_image_archived_library(client: TestClient, admin: User, db: Session) -> None:
@@ -737,8 +738,8 @@ def test_retry_image_deleted_concurrently(client: TestClient, admin: User, db: S
     db.delete(image)
     db.commit()
 
-    with pytest.raises(image_libraries_service.LibraryImageNotFoundError):
-        image_libraries_service.retry_image(db, admin, image)
+    with pytest.raises(library_images_service.LibraryImageNotFoundError):
+        library_images_service.retry_image(db, admin, image)
 
 
 # ---- サムネイル・元の画像 ----
@@ -813,7 +814,7 @@ def test_list_images_does_not_load_large_columns(admin: User, db: Session) -> No
     make_library_image(db, library, admin, status="ready")
     db.expunge_all()
 
-    images = image_libraries_service.list_images(db, library.id)
+    images = library_images_service.list_images(db, library.id)
 
     unloaded = inspect(images[0]).unloaded
     assert {"data", "thumbnail", "character_embedding", "similar_embedding"} <= unloaded

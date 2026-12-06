@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.api.comfyui import call_comfyui_or_503, list_image_checkpoints
 from app.api.deps import ComfyUI, DbSession, admin_router
 from app.models import ProjectImageModel, ProjectLora
-from app.schemas.admin import AdminImageModel, AdminLora
+from app.schemas.admin_models import AdminImageModel, AdminLora
 from app.services import image_models as image_models_service
 
 # ルーターのすべての API で、管理者かを確かめる（一般ユーザーは 403）

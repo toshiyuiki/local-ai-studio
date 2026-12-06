@@ -4,7 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import DbSession, Ollama, admin_router
 from app.api.ollama import call_ollama_or_503
-from app.schemas.admin import AdminLlmModel
+from app.schemas.admin_models import AdminLlmModel
 from app.services import llm_models as llm_models_service
 
 # ルーターのすべての API で、管理者かを確かめる（一般ユーザーは 403）

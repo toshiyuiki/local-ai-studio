@@ -15,7 +15,7 @@ from app.api.errors import (
     UNSUPPORTED_DOCUMENT_TYPE_DETAIL,
 )
 from app.models import Document, KnowledgeBase
-from app.schemas.admin import (
+from app.schemas.admin_knowledge import (
     AdminKnowledgeBase,
     KnowledgeBaseCreateRequest,
     KnowledgeBaseUpdateRequest,
@@ -24,6 +24,7 @@ from app.schemas.admin import (
     KnowledgeDocumentRetryRequest,
 )
 from app.services import knowledge_bases as knowledge_bases_service
+from app.services import knowledge_documents as knowledge_documents_service
 
 # ルーターのすべての API で、管理者かを確かめる（一般ユーザーは 403）
 router = admin_router("/admin/knowledge-bases")
@@ -76,7 +77,7 @@ def _get_document_or_404(db: DbSession, knowledge_base_id: int, document_id: int
     """ナレッジの文書を返す。ナレッジがなければ「ナレッジが見つかりません」の 404、
     文書がない・ほかのナレッジの文書なら「文書が見つかりません」の 404。"""
     _get_knowledge_base_or_404(db, knowledge_base_id)
-    document = knowledge_bases_service.get_document(db, knowledge_base_id, document_id)
+    document = knowledge_documents_service.get_document(db, knowledge_base_id, document_id)
     if document is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=DOCUMENT_NOT_FOUND_DETAIL)
     return document
@@ -172,7 +173,7 @@ def list_documents(knowledge_base_id: KnowledgeBaseId, db: DbSession) -> list[Kn
     _get_knowledge_base_or_404(db, knowledge_base_id)
     return [
         KnowledgeDocument.model_validate(document)
-        for document in knowledge_bases_service.list_documents(db, knowledge_base_id)
+        for document in knowledge_documents_service.list_documents(db, knowledge_base_id)
     ]
 
 
@@ -198,14 +199,14 @@ def create_document(
     """
     _get_knowledge_base_or_404(db, knowledge_base_id)
     try:
-        document = knowledge_bases_service.create_document(
+        document = knowledge_documents_service.create_document(
             db, knowledge_base_id, body.name, body.content, admin
         )
-    except knowledge_bases_service.UnsupportedDocumentTypeError:
+    except knowledge_documents_service.UnsupportedDocumentTypeError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=UNSUPPORTED_DOCUMENT_TYPE_DETAIL
         ) from None
-    except knowledge_bases_service.DocumentNameTakenError:
+    except knowledge_documents_service.DocumentNameTakenError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=DOCUMENT_NAME_TAKEN_DETAIL
         ) from None
@@ -223,7 +224,7 @@ def delete_document(
 ) -> Response:
     """文書とチャンクを削除する。埋め込みの途中でも削除できる。"""
     document = _get_document_or_404(db, knowledge_base_id, document_id)
-    knowledge_bases_service.delete_document(db, actor, document)
+    knowledge_documents_service.delete_document(db, actor, document)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -245,12 +246,12 @@ def retry_document(
     """error の文書を pending に戻し、埋め込みをやり直す。"""
     document = _get_document_or_404(db, knowledge_base_id, document_id)
     try:
-        document = knowledge_bases_service.retry_document(db, actor, document)
-    except knowledge_bases_service.DocumentNotFoundError:
+        document = knowledge_documents_service.retry_document(db, actor, document)
+    except knowledge_documents_service.DocumentNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=DOCUMENT_NOT_FOUND_DETAIL
         ) from None
-    except knowledge_bases_service.DocumentNotRetryableError:
+    except knowledge_documents_service.DocumentNotRetryableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=DOCUMENT_NOT_RETRYABLE_DETAIL
         ) from None

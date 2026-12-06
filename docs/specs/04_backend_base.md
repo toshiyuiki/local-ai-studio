@@ -73,11 +73,11 @@ backend/
 │   ├── models/           # テーブルの定義（user.py、session.py、project.py（機能の名前 Feature・FEATURES もここ）、llm.py、chat.py、knowledge.py、image.py、audit.py、
 │   │                     #   image_library.py（画像ライブラリ・ライブラリの画像・プロジェクトへの割り当て）、model3d.py（3D モデル）、
 │   │                     #   sound.py（効果音の生成。「15.」）、voice.py（ボイスの生成。「16.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
-│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、image_search.py、model3d.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
+│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py（ユーザー・プロジェクト・メンバー）・admin_models.py・admin_knowledge.py・admin_image_libraries.py（フェーズ19 で admin.py から分けた）、chat.py、rag.py、image.py、image_search.py、model3d.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認、省略できる項目の既定値 omittable、パスの区切りの確認）、
 │   │                     #   query.py（一覧の問い合わせの期間・ID の確認。操作ログと利用量で共通））
 │   ├── services/         # 業務の処理（auth.py、initial_admin.py、projects.py、admin_users.py、admin_projects.py、
 │   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。「10.」）、
-│   │                     #   knowledge_bases.py、chunking.py、embedding_worker.py（埋め込みの作業者。「11.」）、
+│   │                     #   knowledge_bases.py（ナレッジ・割り当て）・knowledge_documents.py（文書。フェーズ19 で分けた）、chunking.py、embedding_worker.py（埋め込みの作業者。「11.」）、
 │   │                     #   embedding.py（作業者と RAG の会話で共通の、埋め込みのモデルがないときの文言・次元の確認）、
 │   │                     #   rag.py（ナレッジが使えるかの確認、チャンクの検索、システムプロンプト）、
 │   │                     #   comfyui.py（ComfyUI の呼び出し。「12.」）、image_models.py（画像生成モデル・LoRA の許可）、
@@ -90,7 +90,7 @@ backend/
 │   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
 │   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
 │   │                     #   image_embedder.py（image-embedder の呼び出し。「13.」）、forma_runner.py（forma-runner の呼び出し。「14.」）、
-│   │                     #   image_libraries.py（画像ライブラリ・画像・割り当ての管理、利用者の画像の一覧）、image_files.py（画像の大きさと形式の確認）、
+│   │                     #   image_libraries.py（画像ライブラリ・割り当ての管理、利用者の画像の一覧）・library_images.py（画像の管理。フェーズ19 で分けた）、image_files.py（画像の大きさと形式の確認）、
 │   │                     #   image_embedding_worker.py（画像の特徴を作る作業者。「13.」）、image_search.py（画像検索・ライブラリの画像の取得）、
 │   │                     #   model3d_items.py（3D モデルの保存・一覧・名前の変更・削除）、
 │   │                     #   voice_client.py（voice の呼び出し。「16.」）、voice_generations.py（ボイスの生成・音の取得）、
@@ -127,7 +127,8 @@ backend/
 │           ├── sound.py           # /api/projects/{id}/sound-generations...（効果音。27_api_sound.md）
 │           ├── voice.py           # /api/projects/{id}/voices・/api/projects/{id}/voice-generations...（ボイス。28_api_voice.md）
 │           ├── admin_users.py     # /api/admin/users...
-│           ├── admin_projects.py  # /api/admin/projects...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジを含む）
+│           ├── admin_projects.py  # /api/admin/projects...（プロジェクトとメンバー）
+│           ├── admin_project_allowances.py  # /api/admin/projects/{id}/...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジ・画像ライブラリ。フェーズ19 で admin_projects.py から分けた）
 │           ├── admin_llm_models.py  # /api/admin/llm-models
 │           ├── admin_image_models.py  # /api/admin/image-models・/api/admin/loras
 │           ├── admin_knowledge_bases.py  # /api/admin/knowledge-bases...（ナレッジと文書）

@@ -3,9 +3,9 @@
 import base64
 import binascii
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Any
 
-from pydantic import EncodedBytes, EncoderProtocol, WithJsonSchema
+from pydantic import EncodedBytes, EncoderProtocol, Field, WithJsonSchema
 from pydantic_core import PydanticCustomError
 
 # 小数第 1 位かを確かめるときの誤差（0.3 は 2 進数では 0.1 の 3 倍ちょうどにならないため）
@@ -34,6 +34,34 @@ def blank_rejector(message: str) -> Callable[[str], str]:
         return value
 
     return reject_blank
+
+
+def reject_path_separators(value: str) -> str:
+    """名前に、パスの区切り（/ とバックスラッシュ）を含むものを拒む（422）。
+
+    文書の名前・ライブラリの画像の名前で使う。
+    """
+    if "/" in value or "\\" in value:
+        raise ValueError("/ と \\ は使えません")
+    return value
+
+
+def _drop_default(schema: dict[str, Any]) -> None:
+    """OpenAPI のスキーマから既定値（null）を消す。
+
+    変更のリクエストの項目は「省略できるが、null は送れない」ため、型（string など）と
+    合わない既定値 null を API ドキュメント・frontend の型に出さないようにする。
+    """
+    schema.pop("default", None)
+
+
+def omittable() -> Any:
+    """変更のリクエストで、省略できる（null は送れない）項目の既定値。
+
+    既定値の None は検証されないため、省略したときだけ None になる。null を送ると 422。
+    送った項目は model_fields_set で判断する。
+    """
+    return Field(default=None, json_schema_extra=_drop_default)
 
 
 def tenths_validator(message: str) -> Callable[[float], float]:
