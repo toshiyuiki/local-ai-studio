@@ -90,7 +90,7 @@ class VoiceClient:
         """声の一覧（GET /voices）。
 
         - 接続できない・タイムアウトは VoiceUnavailableError
-        - エラーの応答・想定しない形の応答は VoiceServiceError
+        - エラーの応答・想定しない形の応答・ほかの httpx2 の例外は VoiceServiceError
         """
         try:
             response = await self._request("GET", "/voices")
@@ -104,7 +104,7 @@ class VoiceClient:
 
         - 接続できないは VoiceUnavailableError、600 秒たっても応答がないは VoiceTimeoutError
         - 声を作れないとき（400）は VoiceSynthesizeError
-        - ほかのエラーの応答・想定しない形の応答は VoiceServiceError
+        - ほかのエラーの応答・想定しない形の応答・ほかの httpx2 の例外は VoiceServiceError
         """
         body = {
             "text": params.text,
@@ -125,8 +125,12 @@ class VoiceClient:
         return _parse_synthesize_result(_read_json(response))
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
-        """voice を呼ぶ。接続できないは VoiceUnavailableError、応答の待ちの時間切れは
-        VoiceTimeoutError。"""
+        """voice を呼ぶ。
+
+        接続できないは VoiceUnavailableError、応答の待ちの時間切れは VoiceTimeoutError、
+        ほかの httpx2 の例外（応答の圧縮が壊れているなど）は VoiceServiceError
+        （04_backend_base.md の「17.」）。
+        """
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.ConnectTimeout as error:
@@ -136,6 +140,8 @@ class VoiceClient:
             raise VoiceTimeoutError from error
         except httpx2.TransportError as error:
             raise VoiceUnavailableError from error
+        except httpx2.HTTPError as error:
+            raise VoiceServiceError from error
 
 
 def _read_json(response: httpx2.Response) -> Any:

@@ -76,7 +76,7 @@ class FormaRunnerClient:
 
         - 接続できない・タイムアウトは FormaRunnerUnavailableError
         - 台本から作れないとき（400）は FormaScriptError
-        - ほかのエラーの応答・想定しない形の応答は FormaRunnerError
+        - ほかのエラーの応答・想定しない形の応答・ほかの httpx2 の例外は FormaRunnerError
         """
         response = await self._request("POST", "/eval", json={"script": script})
         if response.status_code == httpx2.codes.BAD_REQUEST:
@@ -111,11 +111,17 @@ class FormaRunnerClient:
         return text
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
-        """forma-runner を呼ぶ。接続できない・タイムアウトは FormaRunnerUnavailableError。"""
+        """forma-runner を呼ぶ。
+
+        接続できない・タイムアウトは FormaRunnerUnavailableError、ほかの httpx2 の例外
+        （応答の圧縮が壊れているなど）は FormaRunnerError（04_backend_base.md の「17.」）。
+        """
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.TransportError as error:
             raise FormaRunnerUnavailableError from error
+        except httpx2.HTTPError as error:
+            raise FormaRunnerError from error
 
 
 def _raise_for_status(response: httpx2.Response) -> None:

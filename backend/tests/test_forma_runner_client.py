@@ -23,6 +23,7 @@ from app.services.forma_runner import (
     create_http_client,
 )
 from tests.conftest import b64
+from tests.http_errors import broken_gzip_response, raise_too_many_redirects
 
 GLB = b"glTF\x02\x00\x00\x00glb"
 PNG = b"\x89PNG\r\n\x1a\npng"
@@ -120,6 +121,23 @@ async def test_unavailable(error: Exception) -> None:
     with pytest.raises(FormaRunnerUnavailableError):
         await client.convert_to_stl(GLB)
     with pytest.raises(FormaRunnerUnavailableError):
+        await client.guide()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "handler",
+    [broken_gzip_response, raise_too_many_redirects],
+    ids=["decoding", "redirects"],
+)
+async def test_other_http_error(handler: Callable[[httpx2.Request], httpx2.Response]) -> None:
+    """接続の失敗でない httpx2 の例外は、想定しない応答（FormaRunnerError。04 の「17.」）。"""
+    client = _client(handler)
+    with pytest.raises(FormaRunnerError):
+        await client.evaluate("a")
+    with pytest.raises(FormaRunnerError):
+        await client.convert_to_stl(GLB)
+    with pytest.raises(FormaRunnerError):
         await client.guide()
 
 
