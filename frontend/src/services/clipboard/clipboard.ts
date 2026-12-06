@@ -1,4 +1,4 @@
-// クリップボードへの写し（18_screen_model3d.md の「4.」。3D モデルの LLM 用の説明とエラーのメッセージのコピーで共通）
+// クリップボードへの写し（18_screen_model3d.md の「4.」「8.」。3D モデルの LLM 用の説明とエラーのメッセージのコピーで共通）
 
 /** クリップボードに写せなかったときのエラー（API のエラーと見分けるため） */
 export class ClipboardError extends Error {
@@ -9,17 +9,58 @@ export class ClipboardError extends Error {
 }
 
 /**
- * 文字列をクリップボードに写す（navigator.clipboard.writeText）。
- * @throws ClipboardError クリップボードを使えない（安全でない接続（http）、権限がないなど）とき
+ * 画面に見えない textarea に文字を入れて選び、document.execCommand('copy') で写す。
+ * 古い仕組みだが、安全でない接続（http）でも主なブラウザで動く。写したあとはフォーカスを元に戻す
+ * @returns 写せたか
+ */
+function copyWithExecCommand(text: string): boolean {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false;
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  // 読むだけにして、スマートフォンでキーボードを出さない
+  textarea.setAttribute('readonly', '');
+  // 画面の外に置かず、見えなくする（画面の外だとスクロールが動くブラウザがあるため）
+  Object.assign(textarea.style, {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '1px',
+    height: '1px',
+    opacity: '0',
+    pointerEvents: 'none',
+  });
+  document.body.appendChild(textarea);
+  textarea.focus({ preventScroll: true });
+  textarea.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * 文字列をクリップボードに写す。
+ * navigator.clipboard.writeText があればそれで写し、ない（安全でない接続（http））・失敗したときは execCommand で写す。
+ * Safari はボタンを押した操作の直後でないと書き込みを許さないため、押した処理の中で（ほかの await の前に）呼ぶ
+ * @throws ClipboardError どちらでも写せないとき
  */
 export async function copyText(text: string): Promise<void> {
-  // 安全でない接続（http）では navigator.clipboard がない
-  if (typeof navigator === 'undefined' || !navigator.clipboard) {
-    throw new ClipboardError();
+  const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+  if (clipboard) {
+    try {
+      await clipboard.writeText(text);
+      return;
+    } catch (error) {
+      if (copyWithExecCommand(text)) return;
+      throw new ClipboardError(error);
+    }
   }
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch (error) {
-    throw new ClipboardError(error);
-  }
+  if (copyWithExecCommand(text)) return;
+  throw new ClipboardError();
 }

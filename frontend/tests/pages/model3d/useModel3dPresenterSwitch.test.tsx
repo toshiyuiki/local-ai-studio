@@ -9,6 +9,7 @@ import { useModel3dPresenter } from '../../../src/pages/model3d/useModel3dPresen
 import {
   createModel3dItem,
   deleteModel3dItem,
+  fetchModel3dGuide,
   fetchModel3dItem,
   fetchModel3dItems,
 } from '../../../src/services/model3d/model3dApi';
@@ -131,11 +132,12 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fetchModel3dItems).mockResolvedValue([]);
+    vi.mocked(fetchModel3dGuide).mockResolvedValue('# Forma');
     vi.mocked(fetchModel3dItem).mockResolvedValue(model3dItem());
     withProject(1);
   });
 
-  it('ほかのプロジェクトへ移ったら、台本の区画の入力とメッセージを捨てる', async () => {
+  it('ほかのプロジェクトへ移ったら、台本の区画の入力・メッセージ・手でコピーするダイアログを捨てる', async () => {
     vi.mocked(createModel3dItem).mockRejectedValue(
       new ApiError(400, 'x', { detail: '台本にエラーがあります' }),
     );
@@ -144,12 +146,16 @@ describe('useModel3dPresenter（送っている途中の切り替え）', () => 
     act(() => form(result).onScriptChange('box('));
     act(() => form(result).onSubmit());
     await waitFor(() => expect(form(result).scriptError).not.toBeNull());
+    // テストの環境（jsdom）はクリップボードを使えないので、手でコピーするダイアログが出る
+    act(() => form(result).onCopyScriptError());
+    await waitFor(() => expect(form(result).manualCopyText).not.toBeNull());
 
     await switchToProject2(result);
 
     expect(form(result).values).toEqual({ title: '', script: '' });
     expect(form(result).scriptError).toBeNull();
     expect(form(result).notice).toBeNull();
+    expect(form(result).manualCopyText).toBeNull();
   });
 
   it('作っている途中に切り替えたら、移った先では押せる。成功しても詳細に移らず、キャッシュは送ったプロジェクトに入れる', async () => {

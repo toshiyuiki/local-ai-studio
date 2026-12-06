@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import Button from '../../components/ui/Button';
 import Form from '../../components/ui/Form';
 import Icon from '../../components/ui/Icon';
+import ManualCopyDialog from '../../components/ui/ManualCopyDialog';
 import Message from '../../components/ui/Message';
 import TextAreaField from '../../components/ui/TextAreaField';
 import TextField from '../../components/ui/TextField';
@@ -30,6 +31,9 @@ export type Model3dScriptFormViewProps = {
   sendError: string | null;
   /** 区画までスクロールする合図（値が変わるたびにスクロールする。0 ならしない） */
   scrollRequest: number;
+  /** クリップボードに写せなかった文（手でコピーするダイアログを出す。なければ null） */
+  manualCopyText: string | null;
+  onManualCopyClose: () => void;
   onTitleChange: (value: string) => void;
   onScriptChange: (value: string) => void;
   onSubmit: () => void;
@@ -94,6 +98,9 @@ export default function Model3dScriptFormView(props: Model3dScriptFormViewProps)
         )}
         {props.sendError && <Message kind="error">{props.sendError}</Message>}
       </Form>
+      {props.manualCopyText !== null && (
+        <ManualCopyDialog text={props.manualCopyText} onClose={props.onManualCopyClose} />
+      )}
     </section>
   );
 }

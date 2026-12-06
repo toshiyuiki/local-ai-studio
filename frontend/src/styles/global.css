@@ -886,6 +886,20 @@ input[type='radio'] {
   gap: var(--space-sm);
 }
 
+/* 手でコピーするダイアログの文（等幅のフォント、行を折り返さない。ManualCopyDialog） */
+.manual-copy-dialog__text {
+  padding: 7px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
 /* 管理画面 */
 .page-actions {
   display: flex;
