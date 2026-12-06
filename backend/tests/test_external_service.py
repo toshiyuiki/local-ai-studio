@@ -1,12 +1,20 @@
 """API から外部サービスを呼ぶときの共通の処理（app/api/external_service.py）のテスト。"""
 
 import logging
+from collections.abc import Awaitable, Callable
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.orm import Session
 
 from app.api.external_service import call_service_or_503
+from app.api.forma_runner import call_forma_runner_or_503
+from app.api.image_embedder import call_image_embedder_or_503
+from app.api.voice import call_voice_or_503
 from app.db.session import SessionLocal
+from app.services.forma_runner import FormaRunnerError
+from app.services.image_embedder import ImageEmbedderError
+from app.services.voice_client import VoiceServiceError
 
 
 class _UnavailableError(Exception):
@@ -87,3 +95,53 @@ async def test_other_errors_are_not_converted() -> None:
         await _call_raising(_OtherError(), unexpected=_UnexpectedError)
     with pytest.raises(_UnexpectedError):
         await _call_raising(_UnexpectedError())
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("call_or_503", "error", "logger_name", "message"),
+    [
+        (
+            call_forma_runner_or_503,
+            FormaRunnerError,
+            "app.api.forma_runner",
+            "forma-runner から想定しない応答が返りました",
+        ),
+        (
+            call_image_embedder_or_503,
+            ImageEmbedderError,
+            "app.api.image_embedder",
+            "image-embedder から想定しない応答が返りました",
+        ),
+        (
+            call_voice_or_503,
+            VoiceServiceError,
+            "app.api.voice",
+            "voice から想定しない応答が返りました",
+        ),
+    ],
+    ids=["forma-runner", "image-embedder", "voice"],
+)
+async def test_service_logs_unexpected(
+    caplog: pytest.LogCaptureFixture,
+    call_or_503: Callable[[Callable[[], Awaitable[None]], Session], Awaitable[None]],
+    error: type[Exception],
+    logger_name: str,
+    message: str,
+) -> None:
+    """サービスごとの関数は、それぞれのロガーとサービスの名前を渡す。"""
+
+    async def call() -> None:
+        raise error
+
+    with (
+        SessionLocal() as db,
+        caplog.at_level(logging.ERROR, logger=logger_name),
+        pytest.raises(HTTPException) as raised,
+    ):
+        await call_or_503(call, db)
+
+    assert raised.value.status_code == 503
+    [record] = caplog.records
+    assert record.name == logger_name
+    assert record.getMessage() == message
