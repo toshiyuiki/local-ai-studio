@@ -3,7 +3,7 @@
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import DbSession, Ollama, admin_router
-from app.api.ollama import list_ollama_models_or_503
+from app.api.ollama import call_ollama_or_503
 from app.schemas.admin import AdminLlmModel
 from app.services import llm_models as llm_models_service
 
@@ -18,7 +18,7 @@ router = admin_router("/admin/llm-models")
 )
 async def list_llm_models(db: DbSession, ollama: Ollama) -> list[AdminLlmModel]:
     """Ollama にある LLM の一覧（埋め込み専用のモデルを除く。名前の順）。"""
-    models = await list_ollama_models_or_503(ollama, db)
+    models = await call_ollama_or_503(ollama.list_models, db)
     # DB は同期版のため、スレッドで実行する（04_backend_base.md の「10.」）
     counts = await run_in_threadpool(llm_models_service.count_projects_by_model, db)
     return [

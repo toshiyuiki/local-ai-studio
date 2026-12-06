@@ -4,14 +4,20 @@ API には get_forma_runner_client（app/api/deps.py）で渡す。テストで�
 """
 
 import base64
-import binascii
-import math
 from dataclasses import dataclass
 from typing import Any
 
 import httpx2
 
 from app.models.model3d import MODEL3D_FORMA_VERSION_MAX_LENGTH
+from app.services.http_service import (
+    decode_base64,
+    is_non_negative_int,
+    parse_finite_number,
+    raise_for_status,
+    read_code_message_detail,
+    read_json,
+)
 
 # 接続は 5 秒、読み込みは 60 秒（1 本は最大 10 秒だが、ほかの人の計算を待つことがあるため）
 FORMA_RUNNER_TIMEOUT = httpx2.Timeout(60.0, connect=5.0)
@@ -76,15 +82,15 @@ class FormaRunnerClient:
 
         - 接続できない・タイムアウトは FormaRunnerUnavailableError
         - 台本から作れないとき（400）は FormaScriptError
-        - ほかのエラーの応答・想定しない形の応答は FormaRunnerError
+        - ほかのエラーの応答・想定しない形の応答・ほかの httpx2 の例外は FormaRunnerError
         """
         response = await self._request("POST", "/eval", json={"script": script})
         if response.status_code == httpx2.codes.BAD_REQUEST:
-            code, message = _read_error_detail(response)
+            code, message = read_code_message_detail(response, FormaRunnerError)
             if code not in SCRIPT_ERROR_CODES:
                 raise FormaRunnerError
             raise FormaScriptError(code, message)
-        return _parse_eval_result(_read_json(response))
+        return _parse_eval_result(read_json(response, FormaRunnerError))
 
     async def convert_to_stl(self, glb: bytes) -> bytes:
         """GLB をバイナリの STL にする（POST /convert）。
@@ -96,90 +102,40 @@ class FormaRunnerClient:
         response = await self._request(
             "POST", "/convert", json={"glb": base64.b64encode(glb).decode("ascii"), "format": "stl"}
         )
-        data = _read_json(response)
+        data = read_json(response, FormaRunnerError)
         if not isinstance(data, dict):
             raise FormaRunnerError
-        return _decode_base64(data.get("data"))
+        return decode_base64(data.get("data"), FormaRunnerError)
 
     async def guide(self) -> str:
         """LLM 用の説明（GET /guide）。"""
         response = await self._request("GET", "/guide")
-        _raise_for_status(response)
+        raise_for_status(response, FormaRunnerError)
         text = response.text
         if not text.strip():
             raise FormaRunnerError
         return text
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
-        """forma-runner を呼ぶ。接続できない・タイムアウトは FormaRunnerUnavailableError。"""
+        """forma-runner を呼ぶ。
+
+        接続できない・タイムアウトは FormaRunnerUnavailableError、ほかの httpx2 の例外
+        （応答の圧縮が壊れているなど）は FormaRunnerError（04_backend_base.md の「17.」）。
+        """
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.TransportError as error:
             raise FormaRunnerUnavailableError from error
-
-
-def _raise_for_status(response: httpx2.Response) -> None:
-    """エラーの応答（200 番台以外）なら FormaRunnerError。"""
-    try:
-        response.raise_for_status()
-    except httpx2.HTTPError as error:
-        raise FormaRunnerError from error
-
-
-def _read_json(response: httpx2.Response) -> Any:
-    """成功の応答の JSON を読む。エラーの応答・JSON でないときは FormaRunnerError。"""
-    _raise_for_status(response)
-    try:
-        return response.json()
-    except ValueError as error:
-        raise FormaRunnerError from error
-
-
-def _read_error_detail(response: httpx2.Response) -> tuple[str, str]:
-    """400 の応答の detail（{"code", "message"}）を読む。形が違えば FormaRunnerError。"""
-    try:
-        detail = response.json().get("detail")
-    except (ValueError, AttributeError) as error:
-        raise FormaRunnerError from error
-    if not isinstance(detail, dict):
-        raise FormaRunnerError
-    code, message = detail.get("code"), detail.get("message")
-    if not isinstance(code, str) or not isinstance(message, str):
-        raise FormaRunnerError
-    return code, message
-
-
-def _decode_base64(value: Any) -> bytes:
-    """base64 の文字列を戻す。文字列でない・正しくない・空なら FormaRunnerError。"""
-    if not isinstance(value, str):
-        raise FormaRunnerError
-    try:
-        data = base64.b64decode(value, validate=True)
-    except (binascii.Error, ValueError) as error:
-        raise FormaRunnerError from error
-    if not data:
-        raise FormaRunnerError
-    return data
-
-
-def _is_count(value: Any) -> bool:
-    """0 以上の整数か（bool は除く）。"""
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        except httpx2.HTTPError as error:
+            raise FormaRunnerError from error
 
 
 def _parse_size(value: Any) -> tuple[float, float, float]:
     """外形の寸法（3 つの 0 以上の有限の数）を読む。"""
     if not isinstance(value, list) or len(value) != 3:
         raise FormaRunnerError
-    numbers: list[float] = []
-    for item in value:
-        if isinstance(item, bool) or not isinstance(item, int | float):
-            raise FormaRunnerError
-        number = float(item)
-        if not math.isfinite(number) or number < 0:
-            raise FormaRunnerError
-        numbers.append(number)
-    return numbers[0], numbers[1], numbers[2]
+    x, y, z = (parse_finite_number(item, FormaRunnerError, non_negative=True) for item in value)
+    return x, y, z
 
 
 def _parse_eval_result(data: Any) -> FormaEvalResult:
@@ -192,7 +148,7 @@ def _parse_eval_result(data: Any) -> FormaEvalResult:
         not isinstance(stats, dict)
         or not isinstance(warnings, list)
         or not all(isinstance(warning, str) for warning in warnings)
-        or not _is_count(elapsed_ms)
+        or not is_non_negative_int(elapsed_ms)
         or not isinstance(forma_version, str)
         or not 1 <= len(forma_version) <= MODEL3D_FORMA_VERSION_MAX_LENGTH
     ):
@@ -200,15 +156,15 @@ def _parse_eval_result(data: Any) -> FormaEvalResult:
     vertex_count, face_count = stats.get("vertex_count"), stats.get("face_count")
     components, watertight = stats.get("components"), stats.get("watertight")
     if (
-        not _is_count(vertex_count)
-        or not _is_count(face_count)
-        or not _is_count(components)
+        not is_non_negative_int(vertex_count)
+        or not is_non_negative_int(face_count)
+        or not is_non_negative_int(components)
         or not isinstance(watertight, bool)
     ):
         raise FormaRunnerError
     return FormaEvalResult(
-        glb=_decode_base64(data.get("glb")),
-        preview_png=_decode_base64(data.get("preview_png")),
+        glb=decode_base64(data.get("glb"), FormaRunnerError),
+        preview_png=decode_base64(data.get("preview_png"), FormaRunnerError),
         size=_parse_size(stats.get("size")),
         vertex_count=vertex_count,
         face_count=face_count,
