@@ -90,7 +90,7 @@ class VoiceClient:
         """声の一覧（GET /voices）。
 
         - 接続できない・タイムアウトは VoiceUnavailableError
-        - エラーの応答・想定しない形の応答は VoiceServiceError
+        - エラーの応答・想定しない形の応答・ほかの httpx2 の例外は VoiceServiceError
         """
         try:
             response = await self._request("GET", "/voices")
@@ -104,7 +104,7 @@ class VoiceClient:
 
         - 接続できないは VoiceUnavailableError、600 秒たっても応答がないは VoiceTimeoutError
         - 声を作れないとき（400）は VoiceSynthesizeError
-        - ほかのエラーの応答・想定しない形の応答は VoiceServiceError
+        - ほかのエラーの応答・想定しない形の応答・ほかの httpx2 の例外は VoiceServiceError
         """
         body = {
             "text": params.text,

@@ -76,7 +76,7 @@ class FormaRunnerClient:
 
         - 接続できない・タイムアウトは FormaRunnerUnavailableError
         - 台本から作れないとき（400）は FormaScriptError
-        - ほかのエラーの応答・想定しない形の応答は FormaRunnerError
+        - ほかのエラーの応答・想定しない形の応答・ほかの httpx2 の例外は FormaRunnerError
         """
         response = await self._request("POST", "/eval", json={"script": script})
         if response.status_code == httpx2.codes.BAD_REQUEST:
