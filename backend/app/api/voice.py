@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 async def call_voice_or_503[T](call: Callable[[], Awaitable[T]], db: Session) -> T:
     """voice を呼んだ結果を返す。接続できない・想定しない応答は 503。想定しない応答はログに出す。
 
-    呼ぶ前にトランザクションを終える（call_service_or_503。04_backend_base.md の「10.」）。
+    呼ぶ前にトランザクションを終える（call_service_or_503。08_backend_additions.md の「2.」）。
     """
     return await call_service_or_503(
         call,

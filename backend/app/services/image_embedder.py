@@ -83,7 +83,7 @@ class ImageEmbedderClient:
         - 画像として読めないときは ImageEmbedderInvalidImageError、
           画素数が多すぎるときは ImageEmbedderTooManyPixelsError
         - ほかのエラーの応答・想定しない形の応答・次元の違い・ほかの httpx2 の例外
-          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ImageEmbedderError
+          （応答の圧縮が壊れているなど。08_backend_additions.md の「9.」）は ImageEmbedderError
         """
         with map_send_errors(ImageEmbedderUnavailableError, ImageEmbedderError):
             response = await self._http.post(
@@ -111,7 +111,7 @@ def _parse_vector(value: Any, dimensions: int) -> list[float]:
     """特徴の配列を読む。有限の数の配列で、長さが dimensions でなければ ImageEmbedderError。
 
     すべて 0 の特徴も ImageEmbedderError にする（コサイン距離が NaN になり、並べられないため）。
-    0 かどうかは、DB（pgvector の float32）に入れたときの値で見る（04_backend_base.md の「18.」）。
+    0 かどうかは、DB（pgvector の float32）に入れたときの値で見る（08_backend_additions.md の「10.」）。
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError

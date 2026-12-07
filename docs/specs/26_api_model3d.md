@@ -45,7 +45,7 @@
 
 ## 2. `forma-runner`
 
-このプロジェクトで作る小さな API（FastAPI）。コンテナは `01_architecture.md`、ライブラリと設定値は `04_backend_base.md` の「14.」を参照。backend だけが呼ぶ（利用者のブラウザからは呼ばない）。
+このプロジェクトで作る小さな API（FastAPI）。コンテナは `01_architecture.md`、ライブラリと設定値は `08_backend_additions.md` の「6.」を参照。backend だけが呼ぶ（利用者のブラウザからは呼ばない）。
 
 | 項目 | 内容 |
 |---|---|

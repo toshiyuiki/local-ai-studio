@@ -2,7 +2,7 @@
 
 25_api_image_search.md の「3.」。
 
-画像の管理は library_images.py（04_backend_base.md の「20.」の③）。
+画像の管理は library_images.py（08_backend_additions.md の「12.」の③）。
 ナレッジの管理（app/services/knowledge_bases.py）と同じ形にそろえる。
 """
 

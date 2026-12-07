@@ -8,7 +8,7 @@ ComfyUI に送って待つ・取り消し・後片付けは app/services/comfyui
 refactor/11 で app/services/comfyui_jobs.py から分けた。
 
 DB の読み書きは、その時だけ新しい DB のセッションを開いてスレッドで実行し、生成を待つ間は
-トランザクションを持たない（04_backend_base.md の「10.」「12.」）。
+トランザクションを持たない（08_backend_additions.md の「2.」「4.」）。
 """
 
 import logging

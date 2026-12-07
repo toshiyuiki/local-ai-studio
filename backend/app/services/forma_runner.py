@@ -121,7 +121,7 @@ class FormaRunnerClient:
         """forma-runner を呼ぶ。
 
         接続できない・タイムアウトは FormaRunnerUnavailableError、ほかの httpx2 の例外
-        （応答の圧縮が壊れているなど）は FormaRunnerError（04_backend_base.md の「17.」）。
+        （応答の圧縮が壊れているなど）は FormaRunnerError（08_backend_additions.md の「9.」）。
         """
         with map_send_errors(FormaRunnerUnavailableError, FormaRunnerError):
             return await self._http.request(method, path, **kwargs)

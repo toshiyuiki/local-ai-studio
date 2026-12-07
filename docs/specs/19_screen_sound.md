@@ -107,7 +107,7 @@
 
 実装で決めた点（`feature/10-sound-screen`、2026-12-05）：
 
-- 画像生成と同じ部分のうち、状態の表示・色・経過時間・取り直すかの判定・説明の先頭 100 文字は、`services/generations/generationStatus.ts` に移して共通にした（`pages/images/imageGenerationList.ts` からも書き出し直す）。2 秒ごとの取り直し・経過時間の数え直し・取り消し・削除の Presenter の処理と、一覧の表示（View）は、画像の代わりに音を出すため、共通にしなかった（フェーズ18 で、一覧の表示と Presenter の一覧の処理（`components/generations/useGenerationList.ts`）を共通にした。`06_frontend_architecture.md` の「11.」）
+- 画像生成と同じ部分のうち、状態の表示・色・経過時間・取り直すかの判定・説明の先頭 100 文字は、`services/generations/generationStatus.ts` に移して共通にした（`pages/images/imageGenerationList.ts` からも書き出し直す）。2 秒ごとの取り直し・経過時間の数え直し・取り消し・削除の Presenter の処理と、一覧の表示（View）は、画像の代わりに音を出すため、共通にしなかった（フェーズ18 で、一覧の表示と Presenter の一覧の処理（`components/generations/useGenerationList.ts`）を共通にした。`09_frontend_shared.md` の「3.」）
 - 日本語の文字の判定は、ひらがな・カタカナ（半角を含む）・漢字（Unicode の Script が Hiragana・Katakana・Han）。全角の記号・数字だけなら注意を出さない
 - 日本語の注意は `warning` のアイコンを付けて出し、読み上げのために入力欄の説明（`aria-describedby`）にする。「作りたい音」の注意は、例のボタンの下に出す（「3.」の図と同じ）
 - 例のボタンは控えめなボタン（`ghost`）

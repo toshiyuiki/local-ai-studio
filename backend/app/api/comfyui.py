@@ -1,4 +1,4 @@
-"""API から ComfyUI を呼ぶときの共通の処理（04_backend_base.md の「12.」）。"""
+"""API から ComfyUI を呼ぶときの共通の処理（08_backend_additions.md の「4.」）。"""
 
 from collections.abc import Awaitable, Callable
 
@@ -24,7 +24,7 @@ async def list_image_checkpoints(comfyui: ComfyUIClient) -> list[str]:
 async def call_comfyui_or_503[T](call: Callable[[], Awaitable[T]], db: Session) -> T:
     """ComfyUI を呼んだ結果を返す。接続できない・エラーのときは 503。
 
-    呼ぶ前にトランザクションを終える（call_service_or_503。04_backend_base.md の「10.」）。
+    呼ぶ前にトランザクションを終える（call_service_or_503。08_backend_additions.md の「2.」）。
     """
     return await call_service_or_503(
         call, db, detail=COMFYUI_UNAVAILABLE_DETAIL, unavailable=ComfyUIUnavailableError

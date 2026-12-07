@@ -1,6 +1,6 @@
 """外部サービスの応答の確かめ（app/services/http_service.py）のテスト。
 
-数の確かめ（04_backend_base.md の「17.」「18.」）。
+数の確かめ（08_backend_additions.md の「9.」「10.」）。
 そのほかの関数は、各クライアントのテストで確かめる。
 """
 
@@ -57,7 +57,7 @@ def test_parse_finite_number_non_negative() -> None:
         parse_finite_number(-0.1, _ServiceError, non_negative=True)
 
 
-# ---- DB の列に入らない値（04_backend_base.md の「18.」） ----
+# ---- DB の列に入らない値（08_backend_additions.md の「10.」） ----
 
 
 @pytest.mark.parametrize("value", [FLOAT32_MAX, -FLOAT32_MAX, 0, -0.5, 1e-50])
@@ -125,7 +125,7 @@ def test_parse_nonzero_vector_invalid(values: list[Any]) -> None:
         parse_nonzero_vector(values, _ServiceError)
 
 
-# ---- 送信の例外の変換（04_backend_base.md の「18.」の最後） ----
+# ---- 送信の例外の変換（08_backend_additions.md の「10.」の最後） ----
 
 
 class _UnavailableError(Exception):

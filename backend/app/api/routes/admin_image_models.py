@@ -24,7 +24,7 @@ loras_router = admin_router("/admin/loras")
 async def list_image_models(db: DbSession, comfyui: ComfyUI) -> list[AdminImageModel]:
     """ComfyUI にある画像生成モデル（チェックポイント）の一覧（名前の順。効果音のモデルを除く）。"""
     names = await call_comfyui_or_503(lambda: list_image_checkpoints(comfyui), db)
-    # DB は同期版のため、スレッドで実行する（04_backend_base.md の「10.」）
+    # DB は同期版のため、スレッドで実行する（08_backend_additions.md の「2.」）
     counts = await run_in_threadpool(
         image_models_service.count_projects_by_name, db, ProjectImageModel
     )

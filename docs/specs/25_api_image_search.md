@@ -39,7 +39,7 @@
 
 ## 2. `image-embedder` との接続
 
-`image-embedder` は、このプロジェクトで作る小さな API（FastAPI）。コンテナの作りは `01_architecture.md`、ライブラリは `04_backend_base.md` の「13.」を参照。
+`image-embedder` は、このプロジェクトで作る小さな API（FastAPI）。コンテナの作りは `01_architecture.md`、ライブラリは `08_backend_additions.md` の「5.」を参照。
 
 | 項目 | 内容 |
 |---|---|

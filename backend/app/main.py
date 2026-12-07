@@ -63,7 +63,7 @@ async def _stop_workers(workers: list[asyncio.Task[None]]) -> None:
     """作業者をすべてキャンセルしてから、1つずつ終わるのを待つ。
 
     キャンセルより前に例外で終わっていた作業者は、ログに出して残りを待つ
-    （作業者は止まっているので、終了を失敗にしない。04_backend_base.md の「19.」）。
+    （作業者は止まっているので、終了を失敗にしない。08_backend_additions.md の「11.」）。
     """
     for worker in workers:
         worker.cancel()
@@ -80,7 +80,7 @@ async def _close_client(client: httpx2.AsyncClient, service: str) -> None:
     """HTTP クライアントを閉じる。例外はログに出し、外へは出さない。
 
     AsyncExitStack は後片付けの例外を最後の1つしか外へ出さず、前の例外を失うため、
-    1つずつログに出す（04_backend_base.md の「19.」）。
+    1つずつログに出す（08_backend_additions.md の「11.」）。
     """
     try:
         await client.aclose()
@@ -94,7 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     後片付けは AsyncExitStack に積み、積んだ逆の順に実行する。作業者の例外と
     クライアントを閉じるときの例外はログに出し、残りまで実行する
-    （04_backend_base.md の「19.」）。作業者はクライアントのあとに積むので、
+    （08_backend_additions.md の「11.」）。作業者はクライアントのあとに積むので、
     作業者を止めてからクライアントを閉じる。
     """
     _setup_initial_admin()

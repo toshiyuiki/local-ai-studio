@@ -3,7 +3,7 @@ import type { KnowledgeDocumentStatus, LibraryImageStatus } from './types';
 
 // ナレッジの文書・画像ライブラリの画像で共通の、処理の状態の判定・表示・取り直しの間隔
 // （13_screen_rag.md の「2.」の「文書の表」、16_screen_image_search.md の「3.」の「画像の一覧」。
-// 06_frontend_architecture.md の「10.」）。どちらも裏の作業者が処理し、状態の値が同じ
+// 09_frontend_shared.md の「2.」）。どちらも裏の作業者が処理し、状態の値が同じ
 
 /** 処理の状態（待機中・処理中・完了・エラー） */
 export type ProcessingStatus = 'pending' | 'processing' | 'ready' | 'error';

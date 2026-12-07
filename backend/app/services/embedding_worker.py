@@ -4,7 +4,7 @@ backend の起動時（app/main.py の lifespan）に asyncio のタスクとし
 pending の文書を ID の古い順に1件ずつ取り出し、チャンクに分けて Ollama で埋め込み、保存する。
 
 DB の読み書きは、その時だけ新しい DB のセッションを開いてスレッドで実行し、Ollama を待つ間は
-トランザクションを持たない（04_backend_base.md の「10.」「11.」）。
+トランザクションを持たない（08_backend_additions.md の「2.」「3.」）。
 テストでは作業者を始めず（EMBEDDING_WORKER_ENABLED=false）、process_next_document を直接呼ぶ。
 """
 

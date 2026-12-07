@@ -1,7 +1,7 @@
 """画像ライブラリの画像の管理（管理者向け。25_api_image_search.md の「3.」）。
 
 特徴は裏で作る（app/services/image_embedding_worker.py）。ここでは画像を pending で保存するだけ。
-画像ライブラリ・プロジェクトへの割り当ては image_libraries.py（04_backend_base.md の「20.」の③）。
+画像ライブラリ・プロジェクトへの割り当ては image_libraries.py（08_backend_additions.md の「12.」の③）。
 ナレッジの文書の管理（app/services/knowledge_documents.py）と同じ形にそろえる。
 """
 

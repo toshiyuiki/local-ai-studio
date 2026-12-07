@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     initial_admin_password: str | None = None
     # Ollama の接続先（21_api_llm_chat.md の「2.」）
     ollama_base_url: str = "http://ollama:11434"
-    # 埋め込みに使う Ollama のモデル（04_backend_base.md の「11.」。768 次元のモデルにする）
+    # 埋め込みに使う Ollama のモデル（08_backend_additions.md の「3.」。768 次元のモデルにする）
     embedding_model: str = "granite-embedding:278m"
     # 埋め込みの作業者を動かすか（テストでは false にする）
     embedding_worker_enabled: bool = True
@@ -41,11 +41,11 @@ class Settings(BaseSettings):
     # forma-runner の接続先（26_api_model3d.md の「2.」）
     forma_runner_base_url: str = "http://forma-runner:8000"
     # 3D モデルの 1 本の計算の上限（秒）と、できた GLB の上限（MB）。forma-runner と同じ値にする。
-    # backend ではエラーの文に使う（04_backend_base.md の「14.」）
+    # backend ではエラーの文に使う（08_backend_additions.md の「6.」）
     forma_time_limit_sec: float = Field(default=10, gt=0)
     forma_max_output_mb: float = Field(default=10, gt=0)
     # 効果音のモデル（ComfyUI の checkpoints）と文章の読み取りのモデル（text_encoders）の
-    # ファイル名（04_backend_base.md の「15.」）
+    # ファイル名（08_backend_additions.md の「7.」）
     sound_model: str = "stable-audio-open-1.0.safetensors"
     sound_text_encoder: str = "t5-base.safetensors"
     # 効果音の作業者を動かすか（テストでは false にする。27_api_sound.md の「4.」）

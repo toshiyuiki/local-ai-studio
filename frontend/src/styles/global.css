@@ -1,6 +1,6 @@
 /*
  * 全体のスタイル（デザインは 03_ui_policy.md の「4.」）。
- * 中身は global/ の下に、元の続いた範囲で分けて置く（06_frontend_architecture.md の「12.」の①）。
+ * 中身は global/ の下に、元の続いた範囲で分けて置く（09_frontend_shared.md の「4.」の①）。
  * 同じ強さのセレクタは後に書いたものが勝つため、読み込む順を変えない
  */
 @import './global/base.css';

@@ -1,7 +1,7 @@
 """プロジェクトで使えるもの（LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ）の管理の API。
 
 パスは /api/admin/projects/{project_id}/...。管理者だけが使える。
-プロジェクトとメンバーの API（admin_projects.py）から分けた（04_backend_base.md の「20.」の①）。
+プロジェクトとメンバーの API（admin_projects.py）から分けた（08_backend_additions.md の「12.」の①）。
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -89,7 +89,7 @@ async def update_project_llm_models(
 
     新しく許可するモデルだけ、Ollama にあるかを確かめる。許可を外す・今の許可を残すだけなら
     Ollama を呼ばない（Ollama から消えたモデルの許可も残せる）。
-    DB は同期版のため、スレッドで実行する（04_backend_base.md の「10.」）。
+    DB は同期版のため、スレッドで実行する（08_backend_additions.md の「2.」）。
     """
     await run_in_threadpool(get_project_or_404, db, project_id)
     names = list(dict.fromkeys(body.names))  # 重なった名前を1つにまとめる

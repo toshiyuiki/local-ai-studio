@@ -1,6 +1,6 @@
 """ナレッジ・プロジェクトへの割り当ての管理（管理者向け。22_api_rag.md の「3.」）。
 
-文書の管理は knowledge_documents.py（04_backend_base.md の「20.」の③）。
+文書の管理は knowledge_documents.py（08_backend_additions.md の「12.」の③）。
 """
 
 from collections.abc import Sequence
