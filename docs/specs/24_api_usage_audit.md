@@ -157,6 +157,8 @@
 | `admin.member.add` | メンバーの追加 | 対象 | user | `{}` |
 | `admin.member.remove` | メンバーから外す | 対象 | user | `{}` |
 | `admin.project_llm_models.update` | 利用できる LLM の設定 | 対象 | ー | `{"added": [...], "removed": [...]}` |
+| `admin.llm_model.import` | LLM のファイルからの取り込み（フェーズ24。`21_api_llm_chat.md` の「9.」） | ー | ー | `{"name", "file_name", "size"}` |
+| `admin.llm_model.delete` | LLM の削除（フェーズ24） | ー | ー | `{"name", "project_count"}` |
 | `admin.project_image_models.update` | 利用できる画像生成モデルの設定 | 対象 | ー | 同上 |
 | `admin.project_loras.update` | 利用できる LoRA の設定 | 対象 | ー | 同上 |
 | `admin.project_knowledge_bases.update` | 利用できるナレッジの設定 | 対象 | ー | `{"added": [ID...], "removed": [ID...]}` |

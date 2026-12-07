@@ -35,6 +35,9 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   'image.generation.create': '画像の生成の作成',
   'image.generation.cancel': '生成の取り消し',
   'image.generation.delete': '生成の削除',
+  // フェーズ24（21_api_llm_chat.md の「9.」）
+  'admin.llm_model.import': 'LLM の取り込み',
+  'admin.llm_model.delete': 'LLM の削除',
   // フェーズ7（25_api_image_search.md の「7.」）
   'admin.project_image_libraries.update': '利用できる画像ライブラリの設定',
   'admin.image_library.create': '画像ライブラリの作成',

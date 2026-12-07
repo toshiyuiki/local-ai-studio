@@ -151,6 +151,8 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
       - ./backend:/app
+      # 取り込む LLM の GGUF を管理者が置くフォルダ（読むだけ。08_backend_additions.md の「15.」）
+      - ./data/llm-import:/llm-import:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

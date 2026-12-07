@@ -585,3 +585,36 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 - 丸める関数は `voice_worker.py` に置く（ほかに使う所がないため）
 - `28_api_voice.md` の「5.」の生成の情報の `audio_seconds` に「四捨五入」と書く
 - テスト（`tests/test_voice_worker.py`）：2.25 → 2.3、2.15 → 2.2、2.24 → 2.2、今のテストの 4.2 はそのまま
+
+## 15. フェーズ24（LLM のファイルからの取り込み）での追加
+
+> ステータス：決定（2026-12-08）
+
+API は `21_api_llm_chat.md` の「9.」（`feature/24-llm-import`）。
+
+### 設定値
+
+| 名前 | 内容 | 既定 |
+|---|---|---|
+| `LLM_IMPORT_DIR` | 取り込む GGUF を置くフォルダ（backend のコンテナの中のパス） | `/llm-import` |
+
+### docker-compose.yml
+
+- backend の `volumes` に `./data/llm-import:/llm-import:ro` を足す（読むだけ。元のファイルはアプリが消さない）。ホストのフォルダがなければ Docker が作る
+- Ollama には何もマウントしない（ファイルは backend が API で送る。Ollama の中に写しができる）
+
+### Ollama の呼び出し（`app/services/ollama.py` の `OllamaClient` に足す）
+
+- 全部のモデルの名前（埋め込み専用も含む。同じ名前の確かめに使う）、blob があるかの確かめ（`HEAD`）、blob を送る（ファイルを少しずつ読んで送る。メモリに全部を読まない）、`create`、`delete`
+- 送る・作るのタイムアウトは、次のデータまで 600 秒（そのほかは今の `OLLAMA_TIMEOUT`）
+- 例外：接続できない・想定しない応答は今の `OllamaUnavailableError`。`create` の Ollama のエラーは新しい例外（Ollama のメッセージを持つ）、`delete` の 404 も新しい例外
+
+### 置き場所
+
+- ファイルの一覧・ハッシュの計算・取り込みの順番（ロック・同じ名前の確かめ・`completion` の確かめと取り消し）は `app/services/llm_imports.py`。ファイルの読み込みとハッシュはスレッドで行う（`asyncio.to_thread`）
+- 取り込みのロックは backend のプロセスの中の `asyncio.Lock`（backend は 1 つのプロセスで動かしているため）。取れなければ待たずに 409
+- API は今の `app/api/routes/admin_llm_models.py` に足す（取り込みの 2 つと削除）
+
+### バックアップ
+
+- `data/llm-import` はバックアップしない（取り込んだモデルは `ollama-data` に入り、今までどおり `-IncludeModels` で取れる。置いた元のファイルは消してよいもの）

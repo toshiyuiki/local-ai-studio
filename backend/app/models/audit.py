@@ -63,6 +63,9 @@ AuditAction = Literal[
     "admin.member.add",
     "admin.member.remove",
     "admin.project_llm_models.update",
+    # LLM のファイルからの取り込みと削除（21_api_llm_chat.md の「9.」）
+    "admin.llm_model.import",
+    "admin.llm_model.delete",
     "admin.project_image_models.update",
     "admin.project_loras.update",
     "admin.project_knowledge_bases.update",
