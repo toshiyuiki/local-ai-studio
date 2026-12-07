@@ -86,7 +86,7 @@ class StrictBase64Encoder(EncoderProtocol):
 
     pydantic の Base64Bytes は、base64 の文字以外を読み飛ばして戻すため使わない。
     base64.b64decode(..., validate=True) で戻し、正しくなければ 422 にする
-    （04_backend_base.md の「13.」、25_api_image_search.md の「3.」）。
+    （08_backend_additions.md の「5.」、25_api_image_search.md の「3.」）。
     `data:` で始まる形は、`:`・`,` などが base64 の文字でないため 422 になる。
     """
 

@@ -73,7 +73,7 @@
 | 画像検索：類似画像 | `facebook/dinov2-base`（CLS の特徴 768 次元） | 同上 | 約 350MB |
 
 - `scripts/setup-models.ps1` で、image-embedder のコンテナを使って Hugging Face から取得し、`data/image-embedder/hf/` に置く。image-embedder は実行中にダウンロードしない（`HF_HUB_OFFLINE=1`。Hugging Face からのダウンロードが遅く（2026-11-24 の試しで毎秒 200KB ほど）、起動が読めなくなるため）
-- モデルの版（リビジョン）は、取得したときのコミットの ID で固定する（`04_backend_base.md` の「13.」）
+- モデルの版（リビジョン）は、取得したときのコミットの ID で固定する（`08_backend_additions.md` の「5.」）
 
 フェーズ10（効果音）で追加するモデル（`27_api_sound.md` の「1.」）：
 
@@ -102,9 +102,9 @@
 | db | `pgvector/pgvector:0.8.7-pg17`（PostgreSQL 17 + pgvector 0.8.7） |
 | ollama | `ollama/ollama:0.40.16` |
 | comfyui | ComfyUI v0.45.2 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.12-slim-bookworm` |
-| image-embedder | PyTorch 2.15.0（CPU 版）+ transformers 5.22.2、ベースは `python:3.12-slim-bookworm`（フェーズ7。ComfyUI と同じ版で、試しで動いた組み合わせ。詳細は `04_backend_base.md` の「13.」） |
-| forma-runner | Forma `v0.4.2`（コミット `2d6fa78`。ソースからビルド。ビルドは `rust:1.83-alpine`）+ image-embedder と同じ Python・FastAPI、ベースは `python:3.12-slim-bookworm`（フェーズ9。詳細は `04_backend_base.md` の「14.」） |
-| voice | Style-Bert-VITS2 2.5.0 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.11-slim-bookworm`（フェーズ11。試しで動いた組み合わせ。詳細は `04_backend_base.md` の「16.」） |
+| image-embedder | PyTorch 2.15.0（CPU 版）+ transformers 5.22.2、ベースは `python:3.12-slim-bookworm`（フェーズ7。ComfyUI と同じ版で、試しで動いた組み合わせ。詳細は `08_backend_additions.md` の「5.」） |
+| forma-runner | Forma `v0.4.2`（コミット `2d6fa78`。ソースからビルド。ビルドは `rust:1.83-alpine`）+ image-embedder と同じ Python・FastAPI、ベースは `python:3.12-slim-bookworm`（フェーズ9。詳細は `08_backend_additions.md` の「6.」） |
+| voice | Style-Bert-VITS2 2.5.0 + PyTorch 2.15.0（CPU 版）、ベースは `python:3.11-slim-bookworm`（フェーズ11。試しで動いた組み合わせ。詳細は `08_backend_additions.md` の「8.」） |
 
 ## 4. ディレクトリ構成（案）
 
@@ -138,10 +138,10 @@ local-ai-studio/
         └── voices/           # 声（フォルダ 1 つが 1 つの声）
 ```
 
-- フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「13.」）
-- フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`04_backend_base.md` の「14.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
+- フェーズ7で、`image-embedder/`（画像の特徴を作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`08_backend_additions.md` の「5.」）
+- フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`08_backend_additions.md` の「6.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
 - フェーズ10で、`data/comfyui/models/text_encoders/` を足す（効果音の T5）。効果音のモデル本体は `checkpoints/` に置く。新しいコンテナは足さない
-- フェーズ11で、`voice/`（ボイスを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に、`data/voice/`（BERT と声）を足す（`04_backend_base.md` の「16.」）
+- フェーズ11で、`voice/`（ボイスを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に、`data/voice/`（BERT と声）を足す（`08_backend_additions.md` の「8.」）
 
 - DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
   - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため

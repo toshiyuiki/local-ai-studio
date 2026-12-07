@@ -15,16 +15,15 @@ export default function VoiceGenerationListView(props: VoiceGenerationListViewPr
   return (
     <GenerationListView
       {...props}
-      classPrefix="voice"
       renderDateSuffix={(item) => item.audio?.duration && `（${item.audio.duration}）`}
       renderBody={(item) => (
         <>
-          <p className="voice-generation__text">{item.text}</p>
-          <p className="voice-generation__summary">{item.summary}</p>
+          <p className="generation__text">{item.text}</p>
+          <p className="generation__summary">{item.summary}</p>
           {item.audio && (
             <GenerationAudioPlayer
               audio={item.audio}
-              className="voice-generation__audio"
+              className="generation__audio"
               label={item.text}
             />
           )}

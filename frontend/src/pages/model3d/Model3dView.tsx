@@ -14,7 +14,7 @@ export type Model3dViewProps = {
 // 3D モデルの画面の表示（18_screen_model3d.md の「3.」）。上から台本の区画、詳細（選んでいるとき）、自分の 3D モデルの一覧
 export default function Model3dView(props: Model3dViewProps) {
   return (
-    <div className="model3d-page">
+    <div className="feature-page">
       <h1>{props.title}</h1>
       <Model3dScriptFormView {...props.form} />
       {props.detail && <Model3dDetailView {...props.detail} />}

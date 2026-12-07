@@ -2,7 +2,7 @@
 
 型の名前は、frontend の型（types.gen.ts）の名前になる（11_screen_user_project.md の「8.」）。
 LLM・画像生成モデル・LoRA は admin_models.py、ナレッジは admin_knowledge.py、
-画像ライブラリは admin_image_libraries.py（04_backend_base.md の「20.」の②）。
+画像ライブラリは admin_image_libraries.py（08_backend_additions.md の「12.」の②）。
 """
 
 from datetime import datetime

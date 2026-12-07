@@ -38,7 +38,7 @@ api_router.include_router(sound.router)
 api_router.include_router(voice.router)
 api_router.include_router(admin_users.router)
 api_router.include_router(admin_projects.router)
-# プロジェクトで使えるものの API（同じ /admin/projects の下。04 の「20.」の①）
+# プロジェクトで使えるものの API（同じ /admin/projects の下。08 の「12.」の①）
 api_router.include_router(admin_project_allowances.router)
 api_router.include_router(admin_llm_models.router)
 api_router.include_router(admin_image_models.image_models_router)

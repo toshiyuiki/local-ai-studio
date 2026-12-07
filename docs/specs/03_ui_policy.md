@@ -227,6 +227,7 @@
 - 選んだものはブラウザ（`localStorage` の `local-ai-studio.theme`。値は `system`・`dark`・`light`）に覚える。サーバー・DB には保存しない（PC・ブラウザごとの設定になる）
 - 選んだことがないとき、覚えた値が読めないとき（値が違う、`localStorage` が使えない）は「暗い」（今までの見た目のまま）
 - 「OS に合わせる」のときは、OS の設定（`prefers-color-scheme`）に従い、OS の設定が変わったらすぐに切り替える
+- 同じブラウザのほかのタブで選び直したら、開いているタブもすぐに切り替える。ほかのタブが覚えた値を消したときは「暗い」になる（フェーズ20 の `feature/20-theme-sync`。`09_frontend_shared.md` の「6.」）
 - 決まったテーマは `<html>` の `data-theme`（`dark`・`light`）で示し、CSS は `:root[data-theme='light']` で変数の値を変える。暗いテーマの値は今の `:root` のまま
 - 読み込みのときに一瞬だけ暗いテーマが出ないように、`index.html` の `<head>` の小さいスクリプトで、画面を描く前に `data-theme` を付ける
 - ログインの画面にはユーザーメニューがないが、覚えたテーマで表示する

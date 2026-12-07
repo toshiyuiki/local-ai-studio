@@ -17,10 +17,10 @@ describe('StatusText', () => {
     expect(screen.getByText('取り消しました')).not.toHaveAttribute('class');
 
     rerender(
-      <StatusText tone="danger" className="image-generation__status">
+      <StatusText tone="danger" className="generation__status">
         失敗しました
       </StatusText>,
     );
-    expect(screen.getByText('失敗しました')).toHaveClass('image-generation__status', 'text-danger');
+    expect(screen.getByText('失敗しました')).toHaveClass('generation__status', 'text-danger');
   });
 });

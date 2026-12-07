@@ -1,7 +1,7 @@
 import { ApiError } from '../../api/client';
 
 // 生成のジョブ（画像生成・効果音・ボイス）の作成（「生成する」）のエラーを、画面ですることに変える
-// 共通の処理（06_frontend_architecture.md の「11.」の①。14_screen_image.md・19_screen_sound.md・
+// 共通の処理（09_frontend_shared.md の「3.」の①。14_screen_image.md・19_screen_sound.md・
 // 1A_screen_voice.md の「3.」の送信のエラー）
 
 /** 生成の作成のエラーのときにすること（3 画面で共通の部分） */

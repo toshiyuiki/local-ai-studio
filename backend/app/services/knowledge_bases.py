@@ -1,24 +1,24 @@
 """ナレッジ・プロジェクトへの割り当ての管理（管理者向け。22_api_rag.md の「3.」）。
 
-文書の管理は knowledge_documents.py（04_backend_base.md の「20.」の③）。
+文書の管理は knowledge_documents.py（08_backend_additions.md の「12.」の③）。
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, delete, exists, func, select
+from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.db.commit import commit_or_raise, flush_or_raise
 from app.models import (
     Document,
     KnowledgeBase,
-    Project,
     ProjectKnowledgeBase,
 )
-from app.services.audit import Actor, allowance_detail, changed_values, record_audit
+from app.services.audit import Actor, changed_values, record_audit
 from app.services.auth import now
+from app.services.project_assignments import AssignmentKind, replace_project_assignments
 
 # 一意制約・主キーの名前（db/base.py の名前の付け方による）
 KNOWLEDGE_BASE_NAME_UNIQUE_CONSTRAINT = "uq_knowledge_bases_name"
@@ -211,68 +211,13 @@ def replace_project_knowledge_bases(
     - 新しく割り当てるナレッジがアーカイブ済みなら ArchivedKnowledgeBasesError
       （今の割り当てを残すだけなら、アーカイブ済みでもよい）
 
-    同時に来た設定のリクエストが、同じ行を追加して主キーの違反にならないよう、LLM の許可と同じく
-    プロジェクトの行をロックしてから、今の割り当てを読んで確かめる。LLM と違い Ollama を
-    呼ばないため、確認もすべてロックの中で行う。新しく割り当てるナレッジの行は、確認のあとに
-    アーカイブされないよう FOR SHARE でロックする。それでも主キーの違反になったときは
-    ConcurrentChangeError（409）にする。
+    ロックの取り方と順は project_assignments.replace_project_assignments（画像ライブラリと共通）。
+    同時に来たほかの設定と重なって主キーの違反になったときは ConcurrentChangeError（409）にする。
     追加・削除があれば、操作ログ（admin.project_knowledge_bases.update）を記録する。
     """
-    # 外部キーの確認（メンバーの追加など）とはぶつからないよう、FOR NO KEY UPDATE にする
-    db.execute(select(Project.id).where(Project.id == project_id).with_for_update(key_share=True))
-    wanted = list(dict.fromkeys(knowledge_base_ids))  # 重なった ID を1つにまとめる
-    current = set(
-        db.scalars(
-            select(ProjectKnowledgeBase.knowledge_base_id).where(
-                ProjectKnowledgeBase.project_id == project_id
-            )
-        ).all()
+    replace_project_assignments(
+        db, actor, project_id, knowledge_base_ids, _KNOWLEDGE_BASE_ASSIGNMENT
     )
-    added = [kb_id for kb_id in wanted if kb_id not in current]
-    if added:
-        found = {
-            kb.id: kb
-            for kb in db.scalars(
-                select(KnowledgeBase)
-                .where(KnowledgeBase.id.in_(added))
-                .order_by(KnowledgeBase.id)
-                .with_for_update(read=True)
-                .execution_options(populate_existing=True)
-            ).all()
-        }
-        missing = sorted(kb_id for kb_id in added if kb_id not in found)
-        if missing:
-            db.rollback()
-            raise KnowledgeBasesNotFoundError(missing)
-        archived = sorted(
-            (found[kb_id] for kb_id in added if found[kb_id].is_archived),
-            key=lambda kb: (kb.name, kb.id),
-        )
-        if archived:
-            db.rollback()
-            raise ArchivedKnowledgeBasesError([kb.name for kb in archived])
-    removed = current - set(wanted)
-    if removed:
-        db.execute(
-            delete(ProjectKnowledgeBase).where(
-                ProjectKnowledgeBase.project_id == project_id,
-                ProjectKnowledgeBase.knowledge_base_id.in_(removed),
-            )
-        )
-    created_at = now()
-    for kb_id in added:
-        db.add(
-            ProjectKnowledgeBase(
-                project_id=project_id, knowledge_base_id=kb_id, created_at=created_at
-            )
-        )
-    detail = allowance_detail(current, wanted)
-    if detail is not None:
-        # 追加・削除がどちらもなければ記録しない
-        record_audit(
-            db, actor, "admin.project_knowledge_bases.update", project_id=project_id, detail=detail
-        )
-    commit_or_raise(db, PROJECT_KNOWLEDGE_BASE_PRIMARY_KEY, ConcurrentChangeError)
     return list_project_knowledge_bases(db, project_id)
 
 
@@ -301,3 +246,16 @@ class ArchivedKnowledgeBasesError(Exception):
 
 class ConcurrentChangeError(Exception):
     """同時に来たほかの設定と重なった。"""
+
+
+# 割り当ての置き換えで、ナレッジの割り当てに使うもの（project_assignments.py）
+_KNOWLEDGE_BASE_ASSIGNMENT = AssignmentKind(
+    table=ProjectKnowledgeBase,
+    target_id=ProjectKnowledgeBase.knowledge_base_id,
+    target=KnowledgeBase,
+    primary_key=PROJECT_KNOWLEDGE_BASE_PRIMARY_KEY,
+    not_found_error=KnowledgeBasesNotFoundError,
+    archived_error=ArchivedKnowledgeBasesError,
+    concurrent_error=ConcurrentChangeError,
+    audit_action="admin.project_knowledge_bases.update",
+)

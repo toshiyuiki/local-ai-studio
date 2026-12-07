@@ -8,7 +8,7 @@ import {
 } from '../../../src/components/generations/useGenerationList';
 import { createTestQueryClient, createWrapper } from '../../helpers/queryClient';
 
-// 生成の一覧の共通のフック（06_frontend_architecture.md の「11.」の③）。
+// 生成の一覧の共通のフック（09_frontend_shared.md の「3.」の③）。
 // 画面ごとの動き（文言・API）は各画面の use*Presenter.test.ts で確かめる。ここでは、画面から渡す値の使い方と、
 // プロジェクトを切り替えたときに一覧の上のエラー・削除の確認を捨てることを確かめる
 

@@ -8,7 +8,7 @@ ComfyUI に送って待つ・取り消し・後片付けは app/services/comfyui
 refactor/11 で app/services/comfyui_jobs.py から分けた。
 
 DB の読み書きは、その時だけ新しい DB のセッションを開いてスレッドで実行し、生成を待つ間は
-トランザクションを持たない（04_backend_base.md の「10.」「12.」）。
+トランザクションを持たない（08_backend_additions.md の「2.」「4.」）。
 """
 
 import logging
@@ -17,8 +17,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-import anyio
-from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -32,6 +30,7 @@ from app.models.generation import (
     GENERATION_STATUS_RUNNING,
 )
 from app.services.auth import now
+from app.services.worker_loop import run_worker_loop
 
 logger = logging.getLogger(__name__)
 
@@ -160,18 +159,11 @@ async def run_worker(
     を繰り返す。queued の生成がない・DB のエラーのときは、idle_seconds 秒待ってから確かめ直す。
     label はログに出す生成の呼び方。
     """
-    reset_done = False
-    while True:
-        try:
-            if not reset_done:
-                count = await run_in_threadpool(reset)
-                reset_done = True
-                if count:
-                    logger.info("生成中だった%s %s 件を、中断として error にしました", label, count)
-            processed = await process()
-        except Exception:
-            # DB に接続できないときなど。作業者は止めずに、待ってから続ける
-            logger.exception("%sの作業者で、エラーが発生しました", label)
-            processed = False
-        if not processed:
-            await anyio.sleep(idle_seconds)
+    await run_worker_loop(
+        reset,
+        process,
+        logger=logger,
+        reset_message=f"生成中だった{label} %s 件を、中断として error にしました",
+        error_message=f"{label}の作業者で、エラーが発生しました",
+        idle_seconds=idle_seconds,
+    )

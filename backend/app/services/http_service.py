@@ -1,4 +1,4 @@
-"""外部サービスの送信の例外の変換と、応答の確かめの共通の処理（04 の「17.」「18.」）。
+"""外部サービスの送信の例外の変換と、応答の確かめの共通の処理（08 の「9.」「10.」）。
 
 外部サービスのクライアント（app/services/ollama.py・comfyui.py・image_embedder.py・
 forma_runner.py・voice_client.py）から使う。投げる例外のクラスは、サービスごとのもの
@@ -17,7 +17,7 @@ from typing import Any
 import httpx2
 
 # 整数として受け取る最大の値（使う所の値は、すべて DB の integer の列に入れるため。
-# 04_backend_base.md の「18.」）
+# 08_backend_additions.md の「10.」）
 INT4_MAX = 2**31 - 1
 
 # 埋め込みの値の絶対値の最大（pgvector の vector は float32 で持つため）
@@ -26,7 +26,7 @@ FLOAT32_MAX = 3.4028234663852886e38
 
 @contextmanager
 def map_send_errors(unavailable: type[Exception], unexpected: type[Exception]) -> Iterator[None]:
-    """with 文の中で起きた httpx2 の送信の例外を、サービスの例外に変える（04 の「17.」「18.」）。
+    """with 文の中で起きた httpx2 の送信の例外を、サービスの例外に変える（08 の「9.」「10.」）。
 
     - TransportError（接続の失敗・タイムアウト・通信の途切れ）：unavailable（接続できない）
     - それ以外の HTTPError（応答の圧縮が壊れているなど）：unexpected（想定しない応答）
@@ -106,7 +106,7 @@ def parse_finite_number(value: Any, error: type[Exception], *, non_negative: boo
     """有限の数（bool は除く）を float で返す。
 
     数でない・有限でない（float に入らないほど大きい整数を含む）・（non_negative なら）負の
-    ときは error（04_backend_base.md の「18.」）。
+    ときは error（08_backend_additions.md の「10.」）。
     """
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise error
@@ -124,7 +124,7 @@ def parse_vector_value(value: Any, error: type[Exception]) -> float:
     """埋め込みの値（pgvector の vector に入れる数）を float で返す。
 
     parse_finite_number の確かめに加えて、絶対値が float32 の最大値を超えるときも error
-    （pgvector が「out of range」のエラーにするため。04_backend_base.md の「18.」）。
+    （pgvector が「out of range」のエラーにするため。08_backend_additions.md の「10.」）。
     """
     number = parse_finite_number(value, error)
     if abs(number) > FLOAT32_MAX:
@@ -144,7 +144,7 @@ def parse_nonzero_vector(values: list[Any], error: type[Exception]) -> list[floa
     """埋め込みの配列の値を、1 つずつ parse_vector_value で確かめて返す。
 
     float32（pgvector）に丸めるとすべて 0 になるときも error（コサイン距離が NaN になり、
-    検索で並べられないため。04_backend_base.md の「18.」）。配列の長さは呼び出し側で確かめる。
+    検索で並べられないため。08_backend_additions.md の「10.」）。配列の長さは呼び出し側で確かめる。
     """
     vector = [parse_vector_value(value, error) for value in values]
     if not any(round_to_float32(value) for value in vector):

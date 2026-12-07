@@ -7,9 +7,9 @@ import ReloadableError from '../ui/ReloadableError';
 import StatusText from '../ui/StatusText';
 import type { StatusTone } from '../../services/text/statusTone';
 
-// 画像生成・効果音・ボイスの「生成の一覧」で共通の表示（06_frontend_architecture.md の「11.」の②。
+// 画像生成・効果音・ボイスの「生成の一覧」で共通の表示（09_frontend_shared.md の「3.」の②。
 // 14_screen_image.md・19_screen_sound.md・1A_screen_voice.md の「3.」の「生成の一覧」）。
-// 1 件の中身（画像・音）とクラス名の前置きは、各画面の View が渡す
+// 1 件の中身（画像・音）は、各画面の View が渡す。クラス名は 3 画面で共通（09_frontend_shared.md の「5.」）
 
 /** 一覧の取得の状態（読み込めたときは null） */
 export type GenerationListStatus = { kind: 'loading' } | { kind: 'error'; message: string };
@@ -53,8 +53,6 @@ export type GenerationListViewProps<Item extends GenerationListItemBase> = {
 
 /** 各画面の View が渡す、画面ごとの表示 */
 export type GenerationListSlots<Item extends GenerationListItemBase> = {
-  /** クラス名の前置き（`image` なら image-generations・image-generation__status など） */
-  classPrefix: 'image' | 'sound' | 'voice';
   /** 日時の後ろに足すもの（ボイスの音の長さ） */
   renderDateSuffix?: (item: Item) => ReactNode;
   /** 1 件の本文（画像の並び・説明・設定の要約・音） */
@@ -72,20 +70,19 @@ function GenerationItemView<Item extends GenerationListItemBase>({
   busy: boolean;
   props: GenerationListViewProps<Item> & GenerationListSlots<Item>;
 }) {
-  const block = `${props.classPrefix}-generation`;
   return (
-    <li className={`${block} ${block}--${item.status}`}>
-      <div className={`${block}__header`}>
-        <StatusText tone={item.statusTone} className={`${block}__status`}>
+    <li className={`generation generation--${item.status}`}>
+      <div className="generation__header">
+        <StatusText tone={item.statusTone} className="generation__status">
           {item.statusText}
         </StatusText>
-        <span className={`${block}__date`}>
+        <span className="generation__date">
           {item.createdAt}
           {props.renderDateSuffix?.(item)}
         </span>
       </div>
       {props.renderBody(item)}
-      <div className={`${block}__actions`}>
+      <div className="generation__actions">
         {item.canCancel && (
           <Button onClick={() => props.onCancel(item.id)} disabled={busy}>
             取り消す
@@ -113,24 +110,23 @@ function GenerationItemView<Item extends GenerationListItemBase>({
 function content<Item extends GenerationListItemBase>(
   props: GenerationListViewProps<Item> & GenerationListSlots<Item>,
 ) {
-  const list = `${props.classPrefix}-generations`;
   if (props.status?.kind === 'loading') {
     return <LoadingText />;
   }
   if (props.status?.kind === 'error') {
     return (
       <ReloadableError
-        className={`${list}__error`}
+        className="generation-list__error"
         message={props.status.message}
         onReload={props.onReload}
       />
     );
   }
   if (props.items.length === 0) {
-    return <p className={`${list}__empty`}>{props.emptyMessage}</p>;
+    return <p className="generation-list__empty">{props.emptyMessage}</p>;
   }
   return (
-    <ul className={`${list}__list`}>
+    <ul className="generation-list__list">
       {props.items.map((item) => (
         <GenerationItemView
           key={item.id}
@@ -147,10 +143,9 @@ function content<Item extends GenerationListItemBase>(
 export default function GenerationListView<Item extends GenerationListItemBase>(
   props: GenerationListViewProps<Item> & GenerationListSlots<Item>,
 ) {
-  const list = `${props.classPrefix}-generations`;
   return (
-    <section className={list} aria-label="生成の一覧">
-      <h2 className={`${list}__title`}>生成の一覧</h2>
+    <section className="generation-list" aria-label="生成の一覧">
+      <h2 className="generation-list__title">生成の一覧</h2>
       {props.message && <Message kind="error">{props.message}</Message>}
       {content(props)}
       {props.confirm && <ConfirmDialog {...props.confirm} />}

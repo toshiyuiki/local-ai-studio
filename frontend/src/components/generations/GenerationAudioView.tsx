@@ -1,6 +1,6 @@
 import Icon from '../ui/Icon';
 
-// 効果音・ボイスの生成の一覧で共通の、音の再生とダウンロード（06_frontend_architecture.md の「11.」の②。
+// 効果音・ボイスの生成の一覧で共通の、音の再生とダウンロード（09_frontend_shared.md の「3.」の②。
 // 19_screen_sound.md・1A_screen_voice.md の「3.」の「生成の一覧」）
 
 /** 完了した生成の音 */
@@ -18,7 +18,7 @@ export function GenerationAudioPlayer({
   label,
 }: {
   audio: GenerationAudioSource;
-  /** `sound-generation__audio` など */
+  /** `generation__audio` */
   className: string;
   /** 再生の欄の名前（説明・文章。「… を再生」と読み上げる） */
   label: string;

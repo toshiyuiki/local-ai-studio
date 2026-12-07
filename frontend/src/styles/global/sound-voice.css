@@ -17,21 +17,18 @@
   color: var(--warning);
 }
 
-.voice-generation__audio,
-.sound-generation__audio {
+.generation__audio {
   display: block;
   width: min(100%, 360px);
   margin-top: var(--space-sm);
 }
 
-.voice-page__license,
-.sound-page__license {
+.feature-page__license {
   font-size: var(--text-xs);
   color: var(--text-secondary);
 }
 
-.voice-page__license p,
-.sound-page__license p {
+.feature-page__license p {
   margin: 0;
 }
 

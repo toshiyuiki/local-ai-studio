@@ -217,7 +217,7 @@ describe('VoiceGenerationListView', () => {
     const { container } = render(<VoiceGenerationListView {...props} />);
 
     const item = within(screen.getByRole('list')).getByRole('listitem');
-    expect(within(item).getByText('完了')).toHaveClass('voice-generation__status', 'text-success');
+    expect(within(item).getByText('完了')).toHaveClass('generation__status', 'text-success');
     expect(item).toHaveTextContent('2026-12-05 10:00（4.2 秒）');
     expect(item).toHaveTextContent('本日の会議は午後三時からです。');
     expect(item).toHaveTextContent('jvnv-F1-jp / Happy / 速さ 1.0 / 強さ 1.0 / 高さ 1.0');

@@ -19,7 +19,7 @@ import type {
 } from './GenerationListView';
 import { useElapsedNow } from './useElapsedNow';
 
-// 画像生成・効果音・ボイスの Presenter で共通の、生成の一覧の処理（06_frontend_architecture.md の「11.」の③。
+// 画像生成・効果音・ボイスの Presenter で共通の、生成の一覧の処理（09_frontend_shared.md の「3.」の③。
 // 14_screen_image.md・19_screen_sound.md・1A_screen_voice.md の「3.」の「生成の一覧」）。
 // 2 秒ごとの取り直し・経過時間・取り消し・削除（確認のダイアログ）・一覧の上のエラーを扱う。
 // 入力欄・送信（作成）・403 で取り直す処理は、各画面の Presenter が持つ

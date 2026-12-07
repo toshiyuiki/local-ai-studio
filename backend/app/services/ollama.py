@@ -117,7 +117,7 @@ class OllamaClient:
         接続できない・タイムアウト・エラーの応答・想定しない形の応答は OllamaUnavailableError。
         """
         # 一覧は何でも OllamaUnavailableError にする（21_api_llm_chat.md）ため、
-        # 送信の例外を分ける map_send_errors（04 の「18.」）は使わない
+        # 送信の例外を分ける map_send_errors（08 の「10.」）は使わない
         try:
             response = await self._http.get("/api/tags")
             response.raise_for_status()
@@ -141,7 +141,7 @@ class OllamaClient:
         - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
         - モデルが Ollama にない（404）：OllamaModelNotFoundError
         - そのほかのエラーの応答・途中のエラー・想定しない形の応答・ほかの httpx2 の例外
-          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）：OllamaChatError
+          （応答の圧縮が壊れているなど。08_backend_additions.md の「9.」）：OllamaChatError
 
         呼び出し側が途中でやめたとき（aclose・キャンセル）は、Ollama への要求も閉じる
         （Ollama は接続が切れると、応答の作成を止める）。
@@ -152,7 +152,7 @@ class OllamaClient:
             "stream": True,
         }
         # 接続の失敗・タイムアウト・通信の途切れ（途中で接続を閉じた RemoteProtocolError も含む）は
-        # OllamaUnavailableError、ほかの httpx2 の例外は OllamaChatError（04 の「17.」「18.」）
+        # OllamaUnavailableError、ほかの httpx2 の例外は OllamaChatError（08 の「9.」「10.」）
         with map_send_errors(OllamaUnavailableError, OllamaChatError):
             async with self._http.stream("POST", "/api/chat", json=body) as response:
                 if response.status_code == 404:
@@ -184,7 +184,7 @@ class OllamaClient:
         - 接続できない・タイムアウト・通信が途切れた：OllamaUnavailableError
         - モデルが Ollama にない（404）：OllamaEmbedModelNotFoundError
         - そのほかのエラーの応答・想定しない形の応答（件数の違いなど）・ほかの httpx2 の例外
-          （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）：OllamaEmbedError
+          （応答の圧縮が壊れているなど。08_backend_additions.md の「9.」）：OllamaEmbedError
 
         次元（ベクトルの長さ）の確認は呼び出し側で行う。512 トークンを超える入力は、
         Ollama が後ろを切り捨てる（/api/embed の既定の動き。22_api_rag.md の「2.」）。
@@ -209,7 +209,7 @@ def _to_vector(item: object) -> list[float]:
     """/api/embed の embeddings の1件を、数の配列にする。
 
     空・数でない・有限でない（NaN・Infinity・float に入らないほど大きい整数）・float32 に
-    入らない値があれば OllamaEmbedError（04_backend_base.md の「18.」）。pgvector は
+    入らない値があれば OllamaEmbedError（08_backend_additions.md の「10.」）。pgvector は
     これらを保存・検索できない。
     float32（DB）に丸めるとすべて 0 になるときも OllamaEmbedError（コサイン距離が NaN になり、
     検索で並べられないため。image-embedder の特徴と同じ決まり）。

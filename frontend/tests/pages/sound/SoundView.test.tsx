@@ -172,7 +172,7 @@ describe('SoundGenerationListView', () => {
     const { container } = render(<SoundGenerationListView {...props} />);
 
     const item = within(screen.getByRole('list')).getByRole('listitem');
-    expect(within(item).getByText('完了')).toHaveClass('sound-generation__status', 'text-success');
+    expect(within(item).getByText('完了')).toHaveClass('generation__status', 'text-success');
     expect(item).toHaveTextContent('2026-12-05 10:00');
     expect(item).toHaveTextContent('three knocks on a wooden door');
     expect(item).toHaveTextContent('3.0 秒 / ステップ 25 / シード 42');

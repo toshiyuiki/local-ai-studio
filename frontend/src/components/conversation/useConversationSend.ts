@@ -14,7 +14,7 @@ import {
 import type { ConversationBase, ConversationDetailBase } from '../../services/conversation/types';
 import { projectQueryKeys } from '../../services/projects/queryKeys';
 
-// 会話の画面（チャット・RAG チャット）の送信の部分（06_frontend_architecture.md の「12.」の②。
+// 会話の画面（チャット・RAG チャット）の送信の部分（09_frontend_shared.md の「4.」の②。
 // 12_screen_chat.md の「3.」「4.」、13_screen_rag.md の「3.」）。
 // 作成中のやり取り、通信中の送信、ほかの会話・画面へ移ったら通信を切る処理、会話の作成とアドレスの置き換え、
 // ストリームの読み込み、停止、取り直しを扱う。useConversationScreen.ts からだけ呼ぶ。

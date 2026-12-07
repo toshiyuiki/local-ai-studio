@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "ローカルAIスタジオの画像の特徴を作る API（CLIP・DINOv2）"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    # CPU 版を、下の [tool.uv.sources] の配布元から入れる（04_backend_base.md の「13.」）
+    # CPU 版を、下の [tool.uv.sources] の配布元から入れる（08_backend_additions.md の「5.」）
     "torch==2.15.0",
     # transformers の画像の前処理（速い版）が使う。試し（ComfyUI のイメージ）と同じ計算にするため入れる
     "torchvision==0.29.2",

@@ -8,7 +8,7 @@ ComfyUI に依存しない部分（取り出し・完了と失敗の保存・中
 app/services/generation_jobs.py にあり、ボイスの作業者も使う（refactor/11 で分けた）。
 
 DB の読み書きは、その時だけ新しい DB のセッションを開いてスレッドで実行し、ComfyUI を待つ間は
-トランザクションを持たない（04_backend_base.md の「10.」「12.」）。
+トランザクションを持たない（08_backend_additions.md の「2.」「4.」）。
 """
 
 import logging

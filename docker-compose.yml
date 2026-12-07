@@ -73,7 +73,7 @@ services:
       HF_HUB_OFFLINE: "1"
       # 重みの読み込みの進み具合（ログが長くなる）を出さない
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
-      # モデルと、取得したときのコミットの ID（04_backend_base.md の「13.」）
+      # モデルと、取得したときのコミットの ID（08_backend_additions.md の「5.」）
       CHARACTER_MODEL: openai/clip-vit-base-patch32
       CHARACTER_MODEL_REVISION: 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
       SIMILAR_MODEL: facebook/dinov2-base
@@ -142,7 +142,7 @@ services:
       FORMA_RUNNER_BASE_URL: http://forma-runner:8000
       FORMA_TIME_LIMIT_SEC: ${FORMA_TIME_LIMIT_SEC:-10}
       FORMA_MAX_OUTPUT_MB: ${FORMA_MAX_OUTPUT_MB:-10}
-      # 効果音のモデルのファイル名（ComfyUI の checkpoints・text_encoders。04_backend_base.md の「15.」）
+      # 効果音のモデルのファイル名（ComfyUI の checkpoints・text_encoders。08_backend_additions.md の「7.」）
       SOUND_MODEL: ${SOUND_MODEL:-stable-audio-open-1.0.safetensors}
       SOUND_TEXT_ENCODER: ${SOUND_TEXT_ENCODER:-t5-base.safetensors}
       # voice の接続先（28_api_voice.md の「2.」）

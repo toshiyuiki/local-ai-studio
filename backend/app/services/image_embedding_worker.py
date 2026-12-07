@@ -13,20 +13,16 @@ DB の読み書きは、その時だけ新しい DB のセッションを開い�
 import logging
 from dataclasses import dataclass
 
-import anyio
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select, update
 from sqlalchemy.orm import Session, undefer
 
 from app.db.session import SessionLocal
 from app.models import LibraryImage
 from app.models.image_library import (
     LIBRARY_IMAGE_ERROR_MESSAGE_MAX_LENGTH,
-    LIBRARY_IMAGE_STATUS_ERROR,
-    LIBRARY_IMAGE_STATUS_PENDING,
-    LIBRARY_IMAGE_STATUS_PROCESSING,
     LIBRARY_IMAGE_STATUS_READY,
 )
+from app.services import processing_jobs
 from app.services.auth import now
 from app.services.image_embedder import (
     ImageEmbedderClient,
@@ -35,6 +31,7 @@ from app.services.image_embedder import (
     ImageEmbedderUnavailableError,
     ImageEmbedding,
 )
+from app.services.worker_loop import run_worker_loop
 
 logger = logging.getLogger(__name__)
 
@@ -61,46 +58,17 @@ def reset_processing_images() -> int:
 
     起動したときに1回だけ呼ぶ。戻した画像の数を返す。
     """
-    with SessionLocal() as db:
-        result = db.execute(
-            update(LibraryImage)
-            .where(LibraryImage.status == LIBRARY_IMAGE_STATUS_PROCESSING)
-            .values(status=LIBRARY_IMAGE_STATUS_PENDING, updated_at=now())
-        )
-        db.commit()
-        return result.rowcount
+    return processing_jobs.reset_processing(LibraryImage)
 
 
 def _claim_next_image() -> _ClaimedImage | None:
-    """pending の画像を ID の古い順に1枚取り出し、processing にする（なければ None）。
-
-    行をロックして取り出す。ほかの処理（削除など）がロックしている行は飛ばす。
-    """
-    with SessionLocal() as db:
-        image = db.scalars(
-            select(LibraryImage)
-            .options(undefer(LibraryImage.data))
-            .where(LibraryImage.status == LIBRARY_IMAGE_STATUS_PENDING)
-            .order_by(LibraryImage.id)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        ).one_or_none()
-        if image is None:
-            return None
-        image.status = LIBRARY_IMAGE_STATUS_PROCESSING
-        image.updated_at = now()
-        db.commit()
-        return _ClaimedImage(id=image.id, data=image.data)
+    """pending の画像を ID の古い順に1枚取り出し、processing にする（なければ None）。"""
+    return processing_jobs.claim_next(_IMAGE_KIND)
 
 
 def _lock_processing_image(db: Session, image_id: int) -> LibraryImage | None:
     """画像の行をロックして返す。削除された・processing でないときは None。"""
-    image = db.scalars(
-        select(LibraryImage).where(LibraryImage.id == image_id).with_for_update()
-    ).one_or_none()
-    if image is None or image.status != LIBRARY_IMAGE_STATUS_PROCESSING:
-        return None
-    return image
+    return processing_jobs.lock_processing(db, LibraryImage, image_id)
 
 
 def _save_ready(image_id: int, embedding: ImageEmbedding) -> bool:
@@ -131,26 +99,14 @@ def _save_error(image_id: int, message: str) -> bool:
 
     画像が削除されていた・processing でなかったときは、何もせずに False を返す。
     """
-    with SessionLocal() as db:
-        image = _lock_processing_image(db, image_id)
-        if image is None:
-            return False
-        image.status = LIBRARY_IMAGE_STATUS_ERROR
-        image.error_message = message[:LIBRARY_IMAGE_ERROR_MESSAGE_MAX_LENGTH]
-        image.updated_at = now()
-        db.commit()
-        return True
+    return processing_jobs.save_error(
+        LibraryImage, image_id, message, LIBRARY_IMAGE_ERROR_MESSAGE_MAX_LENGTH
+    )
 
 
 def _return_to_pending(image_id: int) -> None:
     """processing の画像を pending に戻す（削除された・processing でないときは何もしない）。"""
-    with SessionLocal() as db:
-        image = _lock_processing_image(db, image_id)
-        if image is None:
-            return
-        image.status = LIBRARY_IMAGE_STATUS_PENDING
-        image.updated_at = now()
-        db.commit()
+    processing_jobs.return_to_pending(LibraryImage, image_id)
 
 
 async def process_next_image(embedder: ImageEmbedderClient) -> bool:
@@ -187,17 +143,15 @@ async def process_next_image(embedder: ImageEmbedderClient) -> bool:
 
 
 async def _record_error(image_id: int, message: str) -> None:
-    """画像を error にする。
-
-    error にできないとき（DB に一時的に接続できないなど）は、pending に戻して後でやり直す。
-    それもできないときは、例外を呼び出し側（ループ）に投げる（画像は processing のまま残り、
-    次の起動で pending に戻る）。
-    """
-    try:
-        await run_in_threadpool(_save_error, image_id, message)
-    except Exception:
-        logger.exception("画像（ID %s）のエラーの記録で、エラーが発生しました", image_id)
-        await run_in_threadpool(_return_to_pending, image_id)
+    """画像を error にする。できないときは pending に戻す（processing_jobs.record_error）。"""
+    await processing_jobs.record_error(
+        image_id,
+        message,
+        save_error=_save_error,
+        return_to_pending=_return_to_pending,
+        logger=logger,
+        label="画像",
+    )
 
 
 async def run_image_embedding_worker(
@@ -208,18 +162,19 @@ async def run_image_embedding_worker(
     最初に processing の画像を pending に戻してから、pending の画像を1枚ずつ処理する。
     pending の画像がない・DB のエラーのときは、idle_seconds 秒待ってから確かめ直す。
     """
-    reset_done = False
-    while True:
-        try:
-            if not reset_done:
-                count = await run_in_threadpool(reset_processing_images)
-                reset_done = True
-                if count:
-                    logger.info("処理中だった画像 %s 枚を、特徴の待ちに戻しました", count)
-            processed = await process_next_image(embedder)
-        except Exception:
-            # DB に接続できないときなど。作業者は止めずに、待ってから続ける
-            logger.exception("画像の特徴を作る作業者で、エラーが発生しました")
-            processed = False
-        if not processed:
-            await anyio.sleep(idle_seconds)
+    await run_worker_loop(
+        reset_processing_images,
+        lambda: process_next_image(embedder),
+        logger=logger,
+        reset_message="処理中だった画像 %s 枚を、特徴の待ちに戻しました",
+        error_message="画像の特徴を作る作業者で、エラーが発生しました",
+        idle_seconds=idle_seconds,
+    )
+
+
+# 画像の状態の扱い（processing_jobs.py）に渡すもの。取り出すときに画像のバイト列も読む
+_IMAGE_KIND = processing_jobs.ProcessingKind(
+    table=LibraryImage,
+    to_claimed=lambda image: _ClaimedImage(id=image.id, data=image.data),
+    claim_options=(undefer(LibraryImage.data),),
+)

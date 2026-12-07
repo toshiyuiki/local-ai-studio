@@ -100,7 +100,7 @@
 
 - 画面は `pages/voice/`（Page・Presenter・View・Model）。入力の確認、声を変えたときのスタイルの選び直し、設定の要約の文字列、ダウンロードのファイル名は、React に依存しない Model の関数にして単体でテストする
 - API・問い合わせのキーは `services/voice/`
-- 効果音の画面と同じ部分（状態の表示・経過時間・取り直すかの判定は `services/generations/generationStatus.ts`、一覧の共通の部品は `components/generations/`）は、今の共通の部品を使う。効果音の画面と同じ処理で共通にできるものがあれば、作るときに見る。無理に共通にしない（フェーズ18 で、生成の一覧の表示・送信のエラーの扱い・Presenter の一覧の処理を、画像生成・効果音と共通にした。`06_frontend_architecture.md` の「11.」）
+- 効果音の画面と同じ部分（状態の表示・経過時間・取り直すかの判定は `services/generations/generationStatus.ts`、一覧の共通の部品は `components/generations/`）は、今の共通の部品を使う。効果音の画面と同じ処理で共通にできるものがあれば、作るときに見る。無理に共通にしない（フェーズ18 で、生成の一覧の表示・送信のエラーの扱い・Presenter の一覧の処理を、画像生成・効果音と共通にした。`09_frontend_shared.md` の「3.」）
 - 数値の確認（小数第 1 位まで・範囲）は、効果音の長さの確認と同じ関数を使えるかを見る
 - ライブラリは足さない（再生はブラウザの `<audio>`）
 - `api/generated/` は backend の OpenAPI から作り直す（`npm run generate:api`）
