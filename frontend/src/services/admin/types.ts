@@ -18,6 +18,8 @@ export type {
   AdminUserProject,
   AdminUserUpdateRequest,
   AuditLog,
+  LlmImportFile,
+  LlmImportRequest,
   ProjectFeatures,
   ProjectFeaturesUpdate,
   ProjectLlmModel,

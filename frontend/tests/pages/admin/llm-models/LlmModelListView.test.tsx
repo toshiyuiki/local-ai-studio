@@ -18,7 +18,10 @@ function renderView(props: Partial<LlmModelListViewProps> = {}) {
         projectCount: 2,
       },
     ],
+    message: null,
     onReload: vi.fn(),
+    onDelete: vi.fn(),
+    confirm: null,
     ...props,
   };
   render(
@@ -30,11 +33,13 @@ function renderView(props: Partial<LlmModelListViewProps> = {}) {
 }
 
 describe('LlmModelListView', () => {
-  it('LLM の一覧と、モデルの追加・削除の方法を表示する', () => {
-    renderView();
+  it('LLM の一覧と、モデルの入れ方の案内を表示する', () => {
+    renderView({ importSection: <p>取り込みの区画</p> });
 
     expect(screen.getByRole('heading', { level: 1, name: 'LLM' })).toBeInTheDocument();
+    expect(screen.getByText('data\\llm-import')).toBeInTheDocument();
     expect(screen.getByText('scripts/setup-models.ps1')).toBeInTheDocument();
+    expect(screen.getByText('ollama pull')).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'LLM の一覧' });
     const headers = within(table)
       .getAllByRole('columnheader')
@@ -45,11 +50,42 @@ describe('LlmModelListView', () => {
       'サイズ',
       '更新日時',
       '許可しているプロジェクト',
+      '操作',
     ]);
     const cells = within(table)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells).toEqual(['qwen2.5:0.5b', '494.03M', '379.4 MB', '2026-11-12 23:24', '2']);
+    expect(cells).toEqual(['qwen2.5:0.5b', '494.03M', '379.4 MB', '2026-11-12 23:24', '2', '削除']);
+    // Page が渡した取り込みの区画を、表の下に出す
+    expect(screen.getByText('取り込みの区画')).toBeInTheDocument();
+  });
+
+  it('「削除」を押すと、その LLM の名前を渡す', async () => {
+    const props = renderView();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'qwen2.5:0.5bを削除' }));
+
+    expect(props.onDelete).toHaveBeenCalledWith('qwen2.5:0.5b');
+  });
+
+  it('お知らせと、削除の確認のダイアログを出す', () => {
+    renderView({
+      message: { kind: 'success', text: '「qwen2.5:0.5b」を削除しました' },
+      confirm: {
+        title: 'LLM の削除',
+        message: '「qwen2.5:0.5b」を Ollama から削除しますか？',
+        confirmLabel: '削除する',
+        danger: true,
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+      },
+    });
+
+    expect(screen.getByText('「qwen2.5:0.5b」を削除しました')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'LLM の削除' })).toHaveTextContent(
+      '「qwen2.5:0.5b」を Ollama から削除しますか？',
+    );
   });
 
   it('LLM がないときは「LLM がありません」', () => {
