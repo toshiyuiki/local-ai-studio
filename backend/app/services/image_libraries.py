@@ -10,16 +10,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, delete, exists, func, select
+from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.db.commit import commit_or_raise, flush_or_raise
-from app.models import ImageLibrary, LibraryImage, Project, ProjectImageLibrary
+from app.models import ImageLibrary, LibraryImage, ProjectImageLibrary
 from app.models.image_library import (
     LIBRARY_IMAGE_STATUS_READY,
 )
-from app.services.audit import Actor, allowance_detail, changed_values, record_audit
+from app.services.audit import Actor, changed_values, record_audit
 from app.services.auth import now
+from app.services.project_assignments import AssignmentKind, replace_project_assignments
 
 # 一意制約・主キーの名前（db/base.py の名前の付け方による）
 IMAGE_LIBRARY_NAME_UNIQUE_CONSTRAINT = "uq_image_libraries_name"
@@ -242,7 +243,7 @@ def replace_project_image_libraries(
 ) -> list[AssignedImageLibrary]:
     """プロジェクトに割り当てるライブラリを、library_ids でまとめて置き換える。
 
-    決まりはナレッジと同じ（knowledge_bases.replace_project_knowledge_bases）。
+    決まりはナレッジと同じで、流れは project_assignments.replace_project_assignments。
     - 存在しない ID があれば ImageLibrariesNotFoundError
     - 新しく割り当てるライブラリがアーカイブ済みなら ArchivedImageLibrariesError
       （今の割り当てを残すだけなら、アーカイブ済みでもよい）
@@ -250,57 +251,7 @@ def replace_project_image_libraries(
     FOR SHARE でロックする。それでも主キーの違反になったときは ConcurrentChangeError（409）。
     追加・削除があれば、操作ログ（admin.project_image_libraries.update）を記録する。
     """
-    # 外部キーの確認（メンバーの追加など）とはぶつからないよう、FOR NO KEY UPDATE にする
-    db.execute(select(Project.id).where(Project.id == project_id).with_for_update(key_share=True))
-    wanted = list(dict.fromkeys(library_ids))  # 重なった ID を1つにまとめる
-    current = set(
-        db.scalars(
-            select(ProjectImageLibrary.library_id).where(
-                ProjectImageLibrary.project_id == project_id
-            )
-        ).all()
-    )
-    added = [lib_id for lib_id in wanted if lib_id not in current]
-    if added:
-        found = {
-            lib.id: lib
-            for lib in db.scalars(
-                select(ImageLibrary)
-                .where(ImageLibrary.id.in_(added))
-                .order_by(ImageLibrary.id)
-                .with_for_update(read=True)
-                .execution_options(populate_existing=True)
-            ).all()
-        }
-        missing = sorted(lib_id for lib_id in added if lib_id not in found)
-        if missing:
-            db.rollback()
-            raise ImageLibrariesNotFoundError(missing)
-        archived = sorted(
-            (found[lib_id] for lib_id in added if found[lib_id].is_archived),
-            key=lambda lib: (lib.name, lib.id),
-        )
-        if archived:
-            db.rollback()
-            raise ArchivedImageLibrariesError([lib.name for lib in archived])
-    removed = current - set(wanted)
-    if removed:
-        db.execute(
-            delete(ProjectImageLibrary).where(
-                ProjectImageLibrary.project_id == project_id,
-                ProjectImageLibrary.library_id.in_(removed),
-            )
-        )
-    created_at = now()
-    for lib_id in added:
-        db.add(ProjectImageLibrary(project_id=project_id, library_id=lib_id, created_at=created_at))
-    detail = allowance_detail(current, wanted)
-    if detail is not None:
-        # 追加・削除がどちらもなければ記録しない
-        record_audit(
-            db, actor, "admin.project_image_libraries.update", project_id=project_id, detail=detail
-        )
-    commit_or_raise(db, PROJECT_IMAGE_LIBRARY_PRIMARY_KEY, ConcurrentChangeError)
+    replace_project_assignments(db, actor, project_id, library_ids, _IMAGE_LIBRARY_ASSIGNMENT)
     return list_project_image_libraries(db, project_id)
 
 
@@ -329,3 +280,16 @@ class ArchivedImageLibrariesError(Exception):
 
 class ConcurrentChangeError(Exception):
     """同時に来たほかの設定と重なった。"""
+
+
+# 割り当ての置き換えで、画像ライブラリの割り当てに使うもの（project_assignments.py）
+_IMAGE_LIBRARY_ASSIGNMENT = AssignmentKind(
+    table=ProjectImageLibrary,
+    target_id=ProjectImageLibrary.library_id,
+    target=ImageLibrary,
+    primary_key=PROJECT_IMAGE_LIBRARY_PRIMARY_KEY,
+    not_found_error=ImageLibrariesNotFoundError,
+    archived_error=ArchivedImageLibrariesError,
+    concurrent_error=ConcurrentChangeError,
+    audit_action="admin.project_image_libraries.update",
+)

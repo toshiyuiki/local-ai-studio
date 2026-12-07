@@ -97,6 +97,9 @@ backend/
 │   │                     #   voice_client.py（voice の呼び出し。`08_backend_additions.md` の「8.」）、voice_generations.py（ボイスの生成・音の取得）、
 │   │                     #   voice_worker.py（ボイスの作業者）、
 │   │                     #   http_service.py（外部サービスのクライアントで共通の、応答の確かめ。`08_backend_additions.md` の「9.」）、
+│   │                     #   project_assignments.py（ナレッジ・画像ライブラリの割り当ての置き換えで共通の処理）、
+│   │                     #   processing_jobs.py（文書の埋め込みと画像の特徴の作業者で共通の、状態の扱い）、
+│   │                     #   worker_loop.py（5 つの作業者で共通のループ）。どれも `08_backend_additions.md` の「13.」、
 │   │                     #   audit.py（操作ログの記録）、usage.py（利用量の集計）。24_api_usage_audit.md の「7.」）
 │   └── api/
 │       ├── router.py     # /api 配下のルーターをまとめる
@@ -159,6 +162,7 @@ backend/
     ├── test_voice_client.py・test_voice_generations.py・test_voice_worker.py
     ├── test_admin_image_libraries.py・test_project_image_libraries.py・test_image_embedding_worker.py・test_image_search.py
     ├── test_model3d_items.py
+    ├── test_worker_loop.py  # 作業者のループ（`08_backend_additions.md` の「13.」の③）
     ├── streaming.py      # ストリーミングの API を呼ぶテストの道具（AsgiCall・parse_lines。チャットと RAG で共通）
     ├── test_rag_conversations.py
     └── test_audit_logs.py・test_usage.py
