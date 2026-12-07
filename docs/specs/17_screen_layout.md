@@ -185,3 +185,46 @@
 - ラベル（「メッセージ」「モデル」「ナレッジ」）は画面に出さず、読み上げにだけ残す（`visually-hidden`）。読み上げ名と操作は今と同じ
 - Mac の ⌘+Enter で送れることは、ヒントの後ろに小さく「（Mac は ⌘）」と出す。動きは今と同じ（12 の「6.」）
 - 入力欄のエラー（10000 文字を超えたときなど）は、今と同じく入力欄の下に出す
+
+## 12. フッターと読み込み中の表示（フェーズ23。2026-12-07、ユーザーと決定）
+
+作業ブランチは `feature/23-footer-loading`（`phase/23` へマージ）。
+
+### 決定事項
+
+- フッターを足し、コピーライト「© Local AI Studio」を出す（年は入れない。毎年直さなくてよいように。名字などの個人の名前は入れない）
+- フッターはすべての画面に出す（ヘッダーのある画面とログイン画面）
+- ヘッダーのある画面では、フッターを画面の下に固定する（いつも見える細い帯）
+- 読み込み中の表示（`LoadingText`）は、文字をやめて回る輪だけにする。「読み込み中…」は読み上げにだけ残す
+
+### フッター
+
+- 部品は `components/Footer.tsx`（`<footer className="app-footer">`。中身は `<small>© Local AI Studio</small>`）。文言は部品の中に置く
+- ヘッダーのある画面：`AppLayout` の `app-layout__body` の下に置く。`position: sticky; bottom: 0` で、中身が長くてスクロールしても画面の下に見えたままにする。中身が短いときも、`app-layout` の `min-height: 100vh` で画面の下に来る
+- 見た目：高さは CSS 変数 `--footer-height`（32px）。文字は中央、`--text-xs`、色は `--text-secondary`。上に `--border-subtle` の線。背景はヘッダーと同じすりガラス（`--surface-1` と `--blur-panel`）。カード・左のメニュー・右のカラムより上に出し、ヘッダーより下にする（`--z-footer`：9。ヘッダーのドロップダウンが画面の下まで伸びたとき、フッターに隠れないように。レビューの指摘で決めた）。ダイアログより下
+- フッターの分だけ、画面の高さで決めている所を縮める
+  - 右のカラム（`.app-layout__aside`）：`100vh - --header-height - --footer-height`
+  - チャット・RAG の画面（`.chat`）：`100vh - --header-height - --footer-height - 2 * --space-lg`（入力欄がフッターに隠れないように）
+- ログイン画面：フォームは今と同じく画面の中央に置き、フッターは画面の下に置く（`.login-page` を縦の並びにし、フォームのまとまりが残りの高さを取る）。固定はしない（画面の高さで収まるため）
+- 読み上げ：`footer` は、`main` の外に置くので「コンテンツ情報」（contentinfo）のランドマークになる
+
+### 読み込み中の表示（回る輪）
+
+- `components/ui/LoadingText.tsx` を次の形にする（使っている 14 か所は変えない。`className` も今と同じに受け取る）
+  - `<p role="status" className="loading-text …">` の中に、輪（`<span className="loading-text__spinner" aria-hidden="true">`）と、読み上げだけの文字（`<span className="visually-hidden">読み込み中…</span>`）
+- 輪の見た目：直径 20px、線の太さ 2px。線の色は `--border-strong`、上の一部だけアクセント（`--accent`）。0.8 秒で 1 回転を繰り返す（`linear`）
+- 置き方：`p` の中で行の高さに合わせる（`.app-status` の中央寄せはそのまま効く。ほかの所は今の文字と同じく左寄せ）
+- 動きを減らす設定（`prefers-reduced-motion: reduce`）のとき：止めると読み込み中だと分からないので、止めずにゆっくり（2.4 秒で 1 回転）回す（`03_ui_policy.md` の「4.」の「動き」）
+- `visually-hidden` は `styles/global/conversation.css` にある全体のクラスをそのまま使う
+
+### テスト（frontend）
+
+- `Footer`：コピーライトの文言が「コンテンツ情報」のランドマークの中に出る
+- `AppLayout`（または今のレイアウトのテスト）：フッターが出る。ログイン画面：フッターが出る
+- `LoadingText`：`role="status"` の中に読み上げの「読み込み中…」があり、輪は `aria-hidden`。`className` が付く
+- 今のテストの「読み込み中…」の確かめ（`getByText`・`getByRole('status')`）は、読み上げの文字が残るのでそのまま通る想定
+
+### この作業に含めないもの
+
+- ボタンの中の「送信中」「保存中」などの文字、生成の「生成中」の状態の表示（読み込み中の表示ではないため、今のまま）
+- 外部サービスへのリンクやバージョンの表示など、コピーライト以外のフッターの中身
