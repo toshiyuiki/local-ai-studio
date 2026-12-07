@@ -110,8 +110,9 @@ pre code {
   mask: var(--icon-url) center / contain no-repeat;
 }
 
-/* すりガラスのパネル（ヘッダー・左のメニュー・右のカラム） */
+/* すりガラスのパネル（ヘッダー・フッター・左のメニュー・右のカラム） */
 .header,
+.app-footer,
 .sidebar,
 .app-layout__aside {
   background: var(--surface-1);

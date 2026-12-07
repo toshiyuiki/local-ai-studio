@@ -59,6 +59,34 @@
   padding: var(--space-lg) 0;
 }
 
+/*
+ * 読み込み中の回る輪（components/ui/LoadingText.tsx。17_screen_layout.md の「12.」）。
+ * 行の高さに合わせて置く（.app-status の中央寄せはそのまま効く）
+ */
+.loading-text__spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: loading-spin 0.8s linear infinite;
+}
+
+/* 動きを減らす設定でも止めない（止めると読み込み中だと分からないため）。ゆっくり回す */
+@media (prefers-reduced-motion: reduce) {
+  .loading-text__spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* フォームの共通部品 */
 .form-field {
   display: flex;

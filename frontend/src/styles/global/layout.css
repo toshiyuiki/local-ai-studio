@@ -27,7 +27,7 @@
   align-self: flex-start;
   flex-shrink: 0;
   width: var(--sidebar-width);
-  height: calc(100vh - var(--header-height));
+  height: calc(100vh - var(--header-height) - var(--footer-height));
   padding: var(--space-md) var(--space-sm);
   overflow-y: auto;
   border-left: 1px solid var(--border-subtle);
@@ -48,6 +48,28 @@
    */
   position: relative;
   z-index: var(--z-header);
+}
+
+/*
+ * フッター（コピーライト。17_screen_layout.md の「12.」）。
+ * ヘッダーのある画面では、中身が長くてスクロールしても画面の下に見えたままにする
+ */
+.app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-header);
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: var(--footer-height);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.app-footer small {
+  font-size: inherit;
 }
 
 /* ロゴとサービス名 */
