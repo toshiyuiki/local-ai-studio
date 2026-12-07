@@ -212,7 +212,7 @@ data/voice/
 | 項目 | 内容 |
 |---|---|
 | `status`・`queue_position`・`error_message`・`started_at`・`finished_at` | 画像生成・効果音と同じ。`queue_position` はボイスの生成だけを数える |
-| `audio_size`・`audio_seconds` | `completed` のときだけ、音（FLAC）の大きさ（バイト）と長さ（秒。小数第 1 位に丸める）。ほかの状態では `null` |
+| `audio_size`・`audio_seconds` | `completed` のときだけ、音（FLAC）の大きさ（バイト）と長さ（秒。小数第 1 位に四捨五入する。`08_backend_additions.md` の「14.」の②）。ほかの状態では `null` |
 
 ### 作成：`POST /voice-generations`
 

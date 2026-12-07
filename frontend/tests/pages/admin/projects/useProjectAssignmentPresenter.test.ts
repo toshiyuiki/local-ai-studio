@@ -268,7 +268,62 @@ describe('useProjectAssignmentPresenter（imageLibraries）', () => {
     expect(result.current.viewProps.canSave).toBe(false);
   });
 
-  it('400・409 のときは、API のメッセージを出し、一覧と割り当てを取り直す', async () => {
+  it('チェックを元に戻したら、保存できない', async () => {
+    const result = await renderImageLibrariesLoaded();
+
+    act(() => result.current.viewProps.onChange(3, true));
+    act(() => result.current.viewProps.onChange(3, false));
+
+    expect(result.current.viewProps.canSave).toBe(false);
+  });
+
+  it('409 のときも、API のメッセージを出し、画像ライブラリの一覧と割り当てを取り直す', async () => {
+    vi.mocked(updateProjectImageLibraries).mockRejectedValue(
+      new ApiError(409, 'x', { detail: 'ほかの変更と重なりました。もう一度保存してください' }),
+    );
+    const result = await renderImageLibrariesLoaded();
+
+    act(() => result.current.viewProps.onChange(3, true));
+    act(() => result.current.viewProps.onSave());
+
+    await waitFor(() =>
+      expect(result.current.viewProps.message).toEqual({
+        kind: 'error',
+        text: 'ほかの変更と重なりました。もう一度保存してください',
+      }),
+    );
+    await waitFor(() => expect(fetchImageLibraries).toHaveBeenCalledTimes(2));
+    expect(fetchProjectImageLibraries).toHaveBeenCalledTimes(2);
+  });
+
+  it('画像ライブラリの一覧の取得中は、読み込み中と表示する', async () => {
+    vi.mocked(fetchImageLibraries).mockReturnValue(new Promise(() => {}));
+
+    const { result } = renderHook(
+      () =>
+        useProjectAssignmentPresenter({
+          kind: 'imageLibraries',
+          projectId: 1,
+          featureEnabled: true,
+        }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => expect(fetchProjectImageLibraries).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.current.viewProps.status).toEqual({ kind: 'loading' });
+  });
+
+  it('画像ライブラリが1つもないときは、空の並びを渡す', async () => {
+    vi.mocked(fetchImageLibraries).mockResolvedValue([]);
+    vi.mocked(fetchProjectImageLibraries).mockResolvedValue([]);
+
+    const result = await renderImageLibrariesLoaded();
+
+    expect(result.current.viewProps.items).toEqual([]);
+  });
+
+  it('400 のときは、API のメッセージを出し、一覧と割り当てを取り直す', async () => {
     vi.mocked(updateProjectImageLibraries).mockRejectedValue(
       new ApiError(400, 'x', {
         detail: 'アーカイブした画像ライブラリは割り当てられません：あいう写真',

@@ -12,6 +12,7 @@ voice には途中で止める API がないため、生成中に取り消され
 
 import logging
 from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
@@ -41,6 +42,15 @@ VOICE_STYLE_NOT_FOUND_MESSAGE = "声「{voice}」にスタイル「{style}」が
 VOICE_FAILED_MESSAGE = "声を生成できませんでした"
 
 
+def round_seconds(seconds: float) -> float:
+    """長さを小数第 1 位に四捨五入する（08_backend_additions.md の「14.」の②）。
+
+    Python の round は偶数への丸めで、2 進数の誤差も受けるため、人が読む短い表し方（str）から
+    Decimal にして四捨五入する（2.25 → 2.3、2.15 → 2.2）。
+    """
+    return float(Decimal(str(seconds)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def _to_params(generation: VoiceGeneration) -> VoiceSynthesizeParams:
     """生成の行から、voice に送る値を作る。"""
     return VoiceSynthesizeParams(
@@ -56,10 +66,10 @@ def _to_params(generation: VoiceGeneration) -> VoiceSynthesizeParams:
 def _store_audio(
     db: Session, generation: VoiceGeneration, result: VoiceSynthesizeResult, saved_at: datetime
 ) -> None:
-    """音・大きさ・長さ（小数第 1 位に丸める）を生成の行に保存する。"""
+    """音・大きさ・長さ（小数第 1 位に四捨五入する）を生成の行に保存する。"""
     generation.audio = result.audio
     generation.audio_size = len(result.audio)
-    generation.audio_seconds = round(result.duration_sec, 1)
+    generation.audio_seconds = round_seconds(result.duration_sec)
 
 
 def _synthesize_error_message(error: VoiceSynthesizeError, params: VoiceSynthesizeParams) -> str:
