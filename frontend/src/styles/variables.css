@@ -114,13 +114,15 @@
   --icon-sm: 18px;
   --icon-xs: 16px;
 
-  /* 重なりの順（ドロップダウンはヘッダーの中、ダイアログはいちばん上） */
+  /* 重なりの順（ドロップダウンはヘッダーの中、ダイアログはいちばん上。フッターはヘッダーより下で、ドロップダウンを隠さない） */
   --z-header: 10;
+  --z-footer: 9;
   --z-dropdown: 10;
   --z-dialog: 20;
 
   /* レイアウト */
   --header-height: 56px;
+  --footer-height: 32px;
   --sidebar-width: 220px;
 }
 

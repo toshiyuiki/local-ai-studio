@@ -31,6 +31,8 @@ describe('LoginView', () => {
     expect(screen.getByLabelText('パスワード')).toHaveAttribute('type', 'password');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // フッター（コピーライト）
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('© Local AI Studio');
   });
 
   it('canSubmit が false のときはボタンを押せない', () => {

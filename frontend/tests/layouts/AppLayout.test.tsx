@@ -8,7 +8,7 @@ describe('AppLayout', () => {
     stubApi({ 'GET /api/auth/me': () => Response.json(MEMBER_ME) });
   });
 
-  it('ヘッダー（サービス名・プロジェクトの切り替え・ユーザーメニュー）とメインが表示される', async () => {
+  it('ヘッダー（サービス名・プロジェクトの切り替え・ユーザーメニュー）・メイン・フッターが表示される', async () => {
     renderApp('/account/password');
 
     // ヘッダー（ログインの確認が終わってから表示される）
@@ -16,6 +16,8 @@ describe('AppLayout', () => {
     expect(screen.getByTestId('project-switcher')).toBeInTheDocument();
     expect(screen.getByTestId('user-menu')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
+    // フッター（コピーライト）
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('© Local AI Studio');
     // ロゴのアイコンは読み上げず、リンクの読み上げ名はサービス名のまま
     const titleLink = screen.getByRole('link', { name: 'ローカルAIスタジオ' });
     expect(titleLink.querySelector('[data-icon="comic_bubble"]')).toHaveAttribute(
