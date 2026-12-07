@@ -120,9 +120,7 @@ pre code {
 
 /* すりガラスのカード（ログインのフォーム、画像生成・画像検索の入力のまとまり）、3D モデルの台本・詳細）、効果音・ボイスの入力のまとまり */
 .login-form,
-.image-form form,
-.voice-form form,
-.sound-form form,
+.generation-form form,
 .image-search__form form,
 .model3d-script form,
 .model3d-detail {

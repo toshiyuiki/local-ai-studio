@@ -67,7 +67,7 @@ export default function SoundFormView(props: SoundFormViewProps) {
   const change = (field: SoundFormField) => (value: string) => props.onFieldChange(field, value);
 
   return (
-    <section ref={sectionRef} className="sound-form" aria-label="入力">
+    <section ref={sectionRef} className="generation-form" aria-label="入力">
       <Form onSubmit={() => !props.submitting && props.onSubmit()}>
         {props.sendError && <Message kind="error">{props.sendError}</Message>}
         <TextAreaField
@@ -104,7 +104,7 @@ export default function SoundFormView(props: SoundFormViewProps) {
         {warnings.negativePrompt && (
           <JapaneseWarning id={negativeWarningId} text={warnings.negativePrompt} />
         )}
-        <div className="sound-form__row">
+        <div className="generation-form__row">
           <TextField
             label="長さ（秒）"
             name="seconds"
@@ -140,7 +140,7 @@ export default function SoundFormView(props: SoundFormViewProps) {
           />
         </div>
         <p className="form-note">{props.hint}</p>
-        <div className="sound-form__actions">
+        <div className="generation-form__actions">
           <Button type="submit" variant="primary" disabled={props.submitting}>
             生成する
           </Button>

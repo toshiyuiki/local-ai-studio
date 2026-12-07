@@ -16,11 +16,11 @@ export type VoiceViewProps = {
 // ボイスの画面の表示（1A_screen_voice.md の「3.」）。上に入力欄、下に生成の一覧（新しい順）、一番下にライセンスの説明
 export default function VoiceView(props: VoiceViewProps) {
   return (
-    <div className="voice-page">
+    <div className="feature-page">
       <h1>{props.title}</h1>
       <VoiceFormView {...props.form} />
       <VoiceGenerationListView {...props.list} />
-      <footer className="voice-page__license">
+      <footer className="feature-page__license">
         <p>
           {props.license.map((segment, index) =>
             segment.url ? (

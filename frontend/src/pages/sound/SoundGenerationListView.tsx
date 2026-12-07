@@ -15,15 +15,14 @@ export default function SoundGenerationListView(props: SoundGenerationListViewPr
   return (
     <GenerationListView
       {...props}
-      classPrefix="sound"
       renderBody={(item) => (
         <>
-          <p className="sound-generation__prompt">{item.prompt}</p>
-          <p className="sound-generation__summary">{item.summary}</p>
+          <p className="generation__text">{item.prompt}</p>
+          <p className="generation__summary">{item.summary}</p>
           {item.audio && (
             <GenerationAudioPlayer
               audio={item.audio}
-              className="sound-generation__audio"
+              className="generation__audio"
               label={item.prompt}
             />
           )}
