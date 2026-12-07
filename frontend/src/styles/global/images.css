@@ -1,3 +1,8 @@
+/*
+ * ファイルの名前は画像の画面だが、生成の画面（画像生成・効果音・ボイス）と機能の画面に共通のクラス
+ * （feature-page・generation-form・generation-list・generation）もここに置く（09_frontend_shared.md の「5.」）。
+ * 規則の順を変えないよう、元の場所に残している
+ */
 /* 画像の画面の外側（画像生成（14_screen_image.md の「3.」）・画像検索・画像ライブラリ（16_screen_image_search.md の「4.」「8.」）、3D モデル（18_screen_model3d.md の「3.」）、効果音（19_screen_sound.md の「3.」）、ボイス（1A_screen_voice.md の「3.」）） */
 .feature-page {
   display: flex;

@@ -38,6 +38,8 @@ const dataTheme = () => document.documentElement.dataset.theme;
 describe('ThemeContext', () => {
   afterEach(() => {
     delete document.documentElement.dataset.theme;
+    // vi.spyOn で差し替えたものを戻す（テストが途中で失敗しても戻るよう、ここで戻す）
+    vi.restoreAllMocks();
   });
 
   it('選んだことがないときは「暗い」で、<html> に data-theme="dark" を付ける', () => {
@@ -175,9 +177,6 @@ describe('ThemeContext', () => {
       const removed = removeSpy.mock.calls.filter(([type]) => type === 'storage');
       expect(removed).toHaveLength(1);
       expect(removed[0][1]).toBe(added[0][1]);
-
-      addSpy.mockRestore();
-      removeSpy.mockRestore();
     });
   });
 

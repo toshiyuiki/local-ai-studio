@@ -1,3 +1,7 @@
+/*
+ * 効果音とボイスの画面だけのクラスのほかに、共通のクラス（generation__audio・feature-page__license）も
+ * ここに置く（09_frontend_shared.md の「5.」）。規則の順を変えないよう、元の場所に残している
+ */
 /* 効果音の画面（19_screen_sound.md の「3.」）：例のボタン、日本語の注意、再生、ライセンスの説明 */
 .sound-form__examples {
   display: flex;

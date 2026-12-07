@@ -62,7 +62,7 @@ def reset_processing_documents() -> int:
 
     起動したときに1回だけ呼ぶ。戻した文書の数を返す。
     """
-    return processing_jobs.reset_processing(Document)
+    return processing_jobs.reset_processing(_DOCUMENT_KIND)
 
 
 def _claim_next_document() -> _ClaimedDocument | None:
@@ -72,7 +72,7 @@ def _claim_next_document() -> _ClaimedDocument | None:
 
 def _lock_processing_document(db: Session, document_id: int) -> Document | None:
     """文書の行をロックして返す。削除された・processing でないときは None。"""
-    return processing_jobs.lock_processing(db, Document, document_id)
+    return processing_jobs.lock_processing(db, _DOCUMENT_KIND, document_id)
 
 
 def _save_ready(
@@ -106,9 +106,12 @@ def _save_error(document_id: int, message: str) -> bool:
 
     文書が削除されていた・processing でなかったときは、何もせずに False を返す。
     """
-    return processing_jobs.save_error(
-        Document, document_id, message, DOCUMENT_ERROR_MESSAGE_MAX_LENGTH
-    )
+    return processing_jobs.save_error(_DOCUMENT_KIND, document_id, message)
+
+
+def _return_to_pending(document_id: int) -> None:
+    """processing の文書を pending に戻す（削除された・processing でないときは何もしない）。"""
+    processing_jobs.return_to_pending(_DOCUMENT_KIND, document_id)
 
 
 async def _embed_chunks(ollama: OllamaClient, model: str, chunks: list[str]) -> list[list[float]]:
@@ -157,18 +160,13 @@ async def process_next_document(ollama: OllamaClient, model: str) -> bool:
     return True
 
 
-def _return_to_pending(document_id: int) -> None:
-    """processing の文書を pending に戻す（削除された・processing でないときは何もしない）。"""
-    processing_jobs.return_to_pending(Document, document_id)
-
-
 async def _record_error(document_id: int, message: str) -> None:
     """文書を error にする。できないときは pending に戻す（processing_jobs.record_error）。"""
     await processing_jobs.record_error(
         document_id,
         message,
-        save_error=_save_error,
-        return_to_pending=_return_to_pending,
+        save_row_error=_save_error,
+        return_row_to_pending=_return_to_pending,
         logger=logger,
         label="文書",
     )
@@ -195,5 +193,6 @@ async def run_embedding_worker(
 # 文書の状態の扱い（processing_jobs.py）に渡すもの
 _DOCUMENT_KIND = processing_jobs.ProcessingKind(
     table=Document,
+    error_message_max_length=DOCUMENT_ERROR_MESSAGE_MAX_LENGTH,
     to_claimed=lambda document: _ClaimedDocument(id=document.id, content=document.content),
 )

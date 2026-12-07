@@ -1,6 +1,6 @@
 # 09. フロントエンドの共通化と分割
 
-`06_frontend_architecture.md`（フロントエンドのアーキテクチャ）のあとに、フェーズ16 以降で決めた共通化・ファイルの分割。前は 06 の「9.」〜「12.」だった（フェーズ20 の `feature/20-spec-split` で分けた。番号は 8 を引いた）。
+`06_frontend_architecture.md`（フロントエンドのアーキテクチャ）のあとに、フェーズ16 以降で決めた整理（共通化・ファイルの分割・クラス名の付け方・ほかのタブのテーマの反映など、画面の見た目と動きを変えないもの、または小さな動きの足し）。前は 06 の「9.」〜「12.」だった（フェーズ20 の `feature/20-spec-split` で分けた。番号は 8 を引いた）。
 
 ## 1. フェーズ16（「利用できるナレッジ」「利用できる画像ライブラリ」の区画の共通化）
 
@@ -180,7 +180,8 @@
 | 1 件の本文（画像・効果音の説明、ボイスの文章） | `image-generation__prompt`・`sound-generation__prompt`・`voice-generation__text` | `generation__text` |
 | 1 件の設定の要約・音 | `<前置き>-generation__summary`・`__audio` | `generation__summary`・`generation__audio` |
 
-- 前置きは、その画面にしかない部品だけに残す：`images-page__unavailable`、`image-form__lora`、`image-generation__images`・`__image`、`sound-form__examples`・`__example`・`__warning`、`voice-form__text-info`・`__length`・`__number`・`__voices-error`
+- 前置きは、その画面にしかない部品だけに残す：`image-form__lora`、`image-generation__images`・`__image`、`sound-form__examples`・`__example`・`__warning`、`voice-form__text-info`・`__length`・`__number`・`__voices-error`
+- 画像生成の、入力できないときの文言は `feature-page__unavailable` にする（外側の `images-page` がなくなったため。CSS の規則はない。フェーズ21 の `feature/21-leftover-cleanup` で直した。画像検索・画像ライブラリの `image-search__unavailable`・`image-libraries__unavailable` は、中の部品の名前なので今のまま）
 - 画像生成の LoRA の行は `generation-form__row image-form__lora` にする（今の `image-form__row image-form__lora` と同じ形）
 - 画像検索の入力（`image-search__form`・`__actions`）と結果の見出し（`image-search__results-title`）は、生成の画面ではないので今の名前のまま（CSS で `generation-form` と並べる）
 
@@ -190,7 +191,7 @@
 - 各画面の `*GenerationListView.tsx`（`pages/images`・`sound`・`voice`）：前置きを渡すのをやめ、本文・設定の要約のクラスを `generation__text`・`generation__summary` にする。効果音・ボイスが `GenerationAudioPlayer` に渡すクラスは `generation__audio`。props の型は変えない
 - 入力欄の View（`ImageGenerationFormView.tsx`・`SoundFormView.tsx`・`VoiceFormView.tsx`）：`generation-form`・`__row`・`__actions` にする
 - 画面の View（`ImagesView.tsx`・`SoundView.tsx`・`VoiceView.tsx`・`Model3dView.tsx`・`ImageSearchView.tsx`・`ImageLibrariesView.tsx`）：外側を `feature-page`、ライセンスの説明を `feature-page__license` にする
-- CSS（`styles/global/base.css`・`images.css`・`sound-voice.css`）：3 つ並べていたセレクタを共通のクラス名 1 つにする。**規則の順とセレクタの強さは変えない**（同じ場所の規則のセレクタを書き換えるだけで、規則を動かさない）
+- CSS（`styles/global/base.css`・`images.css`・`sound-voice.css`）：3 つ並べていたセレクタを共通のクラス名 1 つにする。**規則の順とセレクタの強さは変えない**（同じ場所の規則のセレクタを書き換えるだけで、規則を動かさない）。このため共通のクラスは `images.css`・`sound-voice.css` に残り、そのことを各ファイルの先頭のコメントに書く（フェーズ21）
 - `03_ui_policy.md`・各画面の仕様書にクラス名が書いてあれば合わせて直す。`06_frontend_architecture.md` の「3.」のディレクトリ構成の `GenerationListView.tsx` の説明も直す（この作業で直した）
 
 ### テスト
