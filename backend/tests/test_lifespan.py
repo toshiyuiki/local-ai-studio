@@ -1,6 +1,6 @@
 """起動時・終了時の処理（app/main.py の lifespan）の後片付けのテスト。
 
-08_backend_additions.md の「11.」。
+08_backend_additions.md の「11.」「14.」の①。
 
 途中で例外が起きても、残りの後片付け（作業者を止める・HTTP クライアントを閉じる）を
 続けることを確かめる。作業者を止めてからクライアントを閉じる順は、各作業者のテスト
@@ -243,6 +243,73 @@ async def test_start_error_stops_started_workers(monkeypatch: pytest.MonkeyPatch
     # 始めた埋め込みの作業者は、キャンセルされて終わっている
     assert len(tasks) == 1
     assert tasks[0].cancelled()
+    assert set(created) == {name for name, _ in CLIENTS}
+    for name, client in created.items():
+        assert client.is_closed, name
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("swallow_second_cancel", [False, True])
+async def test_cancel_while_stopping_workers_is_raised_after_cleanup(
+    monkeypatch: pytest.MonkeyPatch, swallow_second_cancel: bool
+) -> None:
+    """作業者を待っている間に lifespan のタスク自身がキャンセルされると、ほかの作業者も待ち、
+    クライアントを閉じてから、キャンセルで終わる（08_backend_additions.md の「14.」の①）。
+
+    swallow_second_cancel が True のときは、作業者が 2 回目のキャンセルを捕まえて正常に終わる
+    （await worker が例外を投げなくても、キャンセルを見落とさない）。ほかの作業者がいると、その
+    作業者のキャンセルで気づいてしまうので、このときは作業者を 1 つだけにする。
+    """
+    created = _record_clients(monkeypatch)
+    with_other_worker = not swallow_second_cancel
+    started = [asyncio.Event() for _ in range(2 if with_other_worker else 1)]
+    stopping = asyncio.Event()
+    finished: list[str] = []
+
+    async def slow_worker(*_: Any) -> None:
+        """キャンセルされても、すぐには終わらない作業者（止まるのに時間がかかる）。"""
+        started[0].set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            stopping.set()
+            # 2 回目のキャンセルで終わる（lifespan のタスクのキャンセルが、
+            # 待たれているこのタスクに伝わる）
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                if not swallow_second_cancel:
+                    raise
+        finally:
+            finished.append("slow")
+
+    async def waiting_worker(*_: Any) -> None:
+        started[1].set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            finished.append("waiting")
+
+    # 止まるのに時間がかかる作業者を先に始め、lifespan がそれを待っている間にキャンセルする
+    monkeypatch.setattr(main, "run_embedding_worker", slow_worker)
+    monkeypatch.setattr(main, "run_image_worker", waiting_worker)
+    monkeypatch.setattr(get_settings(), "embedding_worker_enabled", True)
+    monkeypatch.setattr(get_settings(), "image_worker_enabled", with_other_worker)
+
+    async def run_lifespan() -> None:
+        async with main.lifespan(main.app):
+            for event in started:
+                await event.wait()
+
+    task = asyncio.create_task(run_lifespan())
+    with anyio.fail_after(5):
+        await stopping.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    assert task.cancelled()
+    assert sorted(finished) == (["slow", "waiting"] if with_other_worker else ["slow"])
     assert set(created) == {name for name, _ in CLIENTS}
     for name, client in created.items():
         assert client.is_closed, name
