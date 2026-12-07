@@ -243,12 +243,13 @@ def replace_project_image_libraries(
 ) -> list[AssignedImageLibrary]:
     """プロジェクトに割り当てるライブラリを、library_ids でまとめて置き換える。
 
-    決まりはナレッジと同じで、流れは project_assignments.replace_project_assignments。
+    今も割り当てているライブラリは、割り当てた日時をそのまま残す。
     - 存在しない ID があれば ImageLibrariesNotFoundError
     - 新しく割り当てるライブラリがアーカイブ済みなら ArchivedImageLibrariesError
       （今の割り当てを残すだけなら、アーカイブ済みでもよい）
-    プロジェクトの行をロックしてから今の割り当てを読み、新しく割り当てるライブラリの行は
-    FOR SHARE でロックする。それでも主キーの違反になったときは ConcurrentChangeError（409）。
+
+    ロックの取り方と順は project_assignments.replace_project_assignments（ナレッジと共通）。
+    同時に来たほかの設定と重なって主キーの違反になったときは ConcurrentChangeError（409）にする。
     追加・削除があれば、操作ログ（admin.project_image_libraries.update）を記録する。
     """
     replace_project_assignments(db, actor, project_id, library_ids, _IMAGE_LIBRARY_ASSIGNMENT)

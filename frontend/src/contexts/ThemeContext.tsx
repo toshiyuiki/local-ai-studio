@@ -24,7 +24,8 @@ function getPrefersLightQuery(): MediaQueryList | null {
 }
 
 // テーマの状態を持ち、実際のテーマを <html> の data-theme に付ける。
-// 「OS に合わせる」の間は、OS の設定の変化を聞いてすぐに切り替える
+// 「OS に合わせる」の間は、OS の設定の変化を聞いてすぐに切り替える。
+// ほかのタブで選び直したときも、storage イベントで読み直してすぐに切り替える
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(() => loadThemePreference());
 

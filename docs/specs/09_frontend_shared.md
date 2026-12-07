@@ -208,5 +208,7 @@
 - `contexts/ThemeContext.tsx`：`window` の `storage` イベントを聞く。`event.key` が `THEME_STORAGE_KEY`（`local-ai-studio.theme`）のとき、または `event.key` が `null`（ほかのタブが localStorage をすべて消した）のときに、`loadThemePreference()` で選択を読み直して状態にする
   - 記憶が消された・値が正しくないときは、読み込みのときと同じく既定（暗い）になる
   - 保存はしない（選び直したタブが保存済みのため）。同じタブでは `storage` イベントは起きない
+  - 聞き始めた直後に 1 回読み直す（最初に読んでから聞き始めるまでの間に選び直されても、取りこぼさないため。値が同じなら描き直さない。`feature/20-theme-sync` のレビューで足した）
+  - `storageArea` は見ない（sessionStorage の変化でも読み直すが、読むのは localStorage なので結果は変わらない）
 - 「OS に合わせる」に変わったら、今までどおり OS の設定の変化を聞く（今の `useEffect` が選択の変化で付け直す）
 - テスト（`tests/contexts/ThemeContext.test.tsx`）：ほかのタブの選択（`storage` のイベント）で `data-theme` と選択が変わること、記憶が消されたら暗いになること、ほかの名前の変化では変わらないこと、画面を閉じたら聞くのをやめること
