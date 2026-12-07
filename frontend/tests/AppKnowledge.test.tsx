@@ -147,18 +147,18 @@ describe('ナレッジの管理', () => {
     expect(
       within(section).getByRole('checkbox', { name: '古い規程（アーカイブ済み）' }),
     ).toBeChecked();
-    // 区画の並び：利用できる LLM → 利用できるナレッジ → 利用できる画像生成モデル → 利用できる LoRA → アーカイブ
+    // 区画の並び（11_screen_user_project.md の「12.」）：基本の情報 → メンバー → 利用できる… → アーカイブ
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
     ).toEqual([
       '基本の情報',
+      'メンバー',
       '利用できる LLM',
       '利用できるナレッジ',
       '利用できる画像生成モデル',
       '利用できる LoRA',
       '利用できる画像ライブラリ',
       'アーカイブ',
-      'メンバー',
     ]);
 
     await user.click(within(section).getByRole('checkbox', { name: '古い規程（アーカイブ済み）' }));

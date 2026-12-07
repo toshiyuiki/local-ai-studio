@@ -62,6 +62,32 @@ function renderView(overrides: Partial<ProjectDetailViewProps> = {}) {
 }
 
 describe('ProjectDetailView', () => {
+  it('区画を 2 列のグリッドに、基本の情報・メンバー・利用できる…・アーカイブの順で並べる', () => {
+    renderView({
+      llmModelsSection: <h2>利用できる LLM</h2>,
+      knowledgeBasesSection: <h2>利用できるナレッジ</h2>,
+      imageModelsSection: <h2>利用できる画像生成モデル</h2>,
+      lorasSection: <h2>利用できる LoRA</h2>,
+      imageLibrariesSection: <h2>利用できる画像ライブラリ</h2>,
+    });
+
+    const grid = document.querySelector('.project-detail__grid');
+    expect(grid).not.toBeNull();
+    const headings = within(grid as HTMLElement)
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      '基本の情報',
+      'メンバー',
+      '利用できる LLM',
+      '利用できるナレッジ',
+      '利用できる画像生成モデル',
+      '利用できる LoRA',
+      '利用できる画像ライブラリ',
+      'アーカイブ',
+    ]);
+  });
+
   it('「利用できる LLM」「利用できるナレッジ」の区画を、基本の情報とアーカイブの間に、この順で置く', () => {
     renderView({
       llmModelsSection: <p>LLM の区画</p>,
