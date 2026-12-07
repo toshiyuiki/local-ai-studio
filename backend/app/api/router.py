@@ -41,6 +41,8 @@ api_router.include_router(admin_projects.router)
 # プロジェクトで使えるものの API（同じ /admin/projects の下。08 の「12.」の①）
 api_router.include_router(admin_project_allowances.router)
 api_router.include_router(admin_llm_models.router)
+# LLM のファイルからの取り込み（21_api_llm_chat.md の「9.」）
+api_router.include_router(admin_llm_models.imports_router)
 api_router.include_router(admin_image_models.image_models_router)
 api_router.include_router(admin_image_models.loras_router)
 api_router.include_router(admin_knowledge_bases.router)

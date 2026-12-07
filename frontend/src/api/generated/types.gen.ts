@@ -368,6 +368,8 @@ export type AuditLog = {
     | 'admin.member.add'
     | 'admin.member.remove'
     | 'admin.project_llm_models.update'
+    | 'admin.llm_model.import'
+    | 'admin.llm_model.delete'
     | 'admin.project_image_models.update'
     | 'admin.project_loras.update'
     | 'admin.project_knowledge_bases.update'
@@ -1151,6 +1153,42 @@ export type LibraryImageCreate = {
    * Data
    */
   data: string;
+};
+
+/**
+ * LlmImportFile
+ *
+ * 取り込みのフォルダにある、取り込める GGUF のファイル。
+ */
+export type LlmImportFile = {
+  /**
+   * File Name
+   */
+  file_name: string;
+  /**
+   * Size
+   */
+  size: number;
+  /**
+   * Modified At
+   */
+  modified_at: string;
+};
+
+/**
+ * LlmImportRequest
+ *
+ * ファイルを Ollama に取り込むリクエスト。
+ */
+export type LlmImportRequest = {
+  /**
+   * File Name
+   */
+  file_name: string;
+  /**
+   * Model Name
+   */
+  model_name: string;
 };
 
 /**
@@ -5787,6 +5825,135 @@ export type ListLlmModelsApiAdminLlmModelsGetResponses = {
 
 export type ListLlmModelsApiAdminLlmModelsGetResponse =
   ListLlmModelsApiAdminLlmModelsGetResponses[keyof ListLlmModelsApiAdminLlmModelsGetResponses];
+
+export type DeleteLlmModelApiAdminLlmModelsNameDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Name
+     */
+    name: string;
+  };
+  query?: never;
+  url: '/api/admin/llm-models/{name}';
+};
+
+export type DeleteLlmModelApiAdminLlmModelsNameDeleteErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * 管理者ではない
+   */
+  403: unknown;
+  /**
+   * LLM がない
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+  /**
+   * Ollama に接続できない
+   */
+  503: unknown;
+};
+
+export type DeleteLlmModelApiAdminLlmModelsNameDeleteError =
+  DeleteLlmModelApiAdminLlmModelsNameDeleteErrors[keyof DeleteLlmModelApiAdminLlmModelsNameDeleteErrors];
+
+export type DeleteLlmModelApiAdminLlmModelsNameDeleteResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type DeleteLlmModelApiAdminLlmModelsNameDeleteResponse =
+  DeleteLlmModelApiAdminLlmModelsNameDeleteResponses[keyof DeleteLlmModelApiAdminLlmModelsNameDeleteResponses];
+
+export type ListLlmImportFilesApiAdminLlmImportsGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/admin/llm-imports';
+};
+
+export type ListLlmImportFilesApiAdminLlmImportsGetErrors = {
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * 管理者ではない
+   */
+  403: unknown;
+};
+
+export type ListLlmImportFilesApiAdminLlmImportsGetResponses = {
+  /**
+   * Response List Llm Import Files Api Admin Llm Imports Get
+   *
+   * Successful Response
+   */
+  200: Array<LlmImportFile>;
+};
+
+export type ListLlmImportFilesApiAdminLlmImportsGetResponse =
+  ListLlmImportFilesApiAdminLlmImportsGetResponses[keyof ListLlmImportFilesApiAdminLlmImportsGetResponses];
+
+export type ImportLlmFileApiAdminLlmImportsPostData = {
+  body: LlmImportRequest;
+  path?: never;
+  query?: never;
+  url: '/api/admin/llm-imports';
+};
+
+export type ImportLlmFileApiAdminLlmImportsPostErrors = {
+  /**
+   * ファイルを読めない・Ollama が取り込めない・LLM として使えない
+   */
+  400: unknown;
+  /**
+   * ログインしていない
+   */
+  401: unknown;
+  /**
+   * 管理者ではない
+   */
+  403: unknown;
+  /**
+   * ファイルがない
+   */
+  404: unknown;
+  /**
+   * ほかの取り込みの途中・同じ名前のモデルがある
+   */
+  409: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+  /**
+   * Ollama に接続できない
+   */
+  503: unknown;
+};
+
+export type ImportLlmFileApiAdminLlmImportsPostError =
+  ImportLlmFileApiAdminLlmImportsPostErrors[keyof ImportLlmFileApiAdminLlmImportsPostErrors];
+
+export type ImportLlmFileApiAdminLlmImportsPostResponses = {
+  /**
+   * Successful Response
+   */
+  201: AdminLlmModel;
+};
+
+export type ImportLlmFileApiAdminLlmImportsPostResponse =
+  ImportLlmFileApiAdminLlmImportsPostResponses[keyof ImportLlmFileApiAdminLlmImportsPostResponses];
 
 export type ListImageModelsApiAdminImageModelsGetData = {
   body?: never;

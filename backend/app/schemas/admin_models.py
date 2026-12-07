@@ -4,6 +4,7 @@
 （08_backend_additions.md の「12.」の②）。
 """
 
+import re
 from datetime import datetime
 from typing import Annotated
 
@@ -49,6 +50,64 @@ class ProjectLlmModelsUpdateRequest(BaseModel):
     """プロジェクトで許可する LLM の設定のリクエスト。送った一覧で、許可をまとめて置き換える。"""
 
     names: list[LlmModelName] = Field(max_length=PROJECT_LLM_MODELS_MAX_COUNT)
+
+
+# ---- LLM のファイルからの取り込み（21_api_llm_chat.md の「9.」） ----
+
+# 取り込むファイルの名前の最大の文字数
+LLM_IMPORT_FILE_NAME_MAX_LENGTH = 255
+
+# 取り込むモデルの名前：英小文字・数字・「.」「_」「-」（先頭は英小文字か数字）。
+# 後ろに「:」とタグ（同じ文字）を 1 つ付けられる
+_LLM_IMPORT_MODEL_NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?")
+LLM_IMPORT_MODEL_NAME_MESSAGE = (
+    "モデル名は、英小文字・数字・「.」「_」「-」で入力してください"
+    "（「:」のあとにタグを付けられます）"
+)
+# タグを付けなかったときに付けるタグ（Ollama と同じ）
+DEFAULT_MODEL_TAG = ":latest"
+
+
+def normalize_import_model_name(value: str) -> str:
+    """取り込むモデルの名前を確かめ、タグがなければ「:latest」を付ける（422）。
+
+    付けたあとの名前も、許可の表の列（LLM_MODEL_NAME_MAX_LENGTH 文字）に入る長さにする。
+    """
+    if not _LLM_IMPORT_MODEL_NAME_PATTERN.fullmatch(value):
+        raise ValueError(LLM_IMPORT_MODEL_NAME_MESSAGE)
+    name = value if ":" in value else value + DEFAULT_MODEL_TAG
+    if len(name) > LLM_MODEL_NAME_MAX_LENGTH:
+        raise ValueError(
+            f"モデル名は、タグ（付けないときは「{DEFAULT_MODEL_TAG}」）を含めて"
+            f" {LLM_MODEL_NAME_MAX_LENGTH} 文字以内にしてください"
+        )
+    return name
+
+
+class LlmImportFile(BaseModel):
+    """取り込みのフォルダにある、取り込める GGUF のファイル。"""
+
+    file_name: str
+    # 大きさ（バイト）
+    size: int
+    # ファイルの更新日時
+    modified_at: datetime
+
+
+class LlmImportRequest(BaseModel):
+    """ファイルを Ollama に取り込むリクエスト。"""
+
+    file_name: Annotated[
+        str,
+        Field(min_length=1, max_length=LLM_IMPORT_FILE_NAME_MAX_LENGTH),
+        AfterValidator(reject_nul),
+    ]
+    # タグがなければ「:latest」を付けた名前になる
+    model_name: Annotated[
+        str,
+        Field(min_length=1, max_length=LLM_MODEL_NAME_MAX_LENGTH),
+        AfterValidator(normalize_import_model_name),
+    ]
 
 
 # ---- 画像生成モデル・LoRA（23_api_image.md の「3.」） ----

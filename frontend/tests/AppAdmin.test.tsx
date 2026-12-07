@@ -210,6 +210,7 @@ describe('LLM の管理', () => {
     stubApi({
       'GET /api/auth/me': () => Response.json(ADMIN_ME),
       'GET /api/admin/llm-models': () => Response.json([LLM_GEMMA, LLM_QWEN]),
+      'GET /api/admin/llm-imports': () => Response.json([]),
     });
     const user = userEvent.setup();
 

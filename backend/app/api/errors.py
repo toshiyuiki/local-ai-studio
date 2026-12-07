@@ -26,6 +26,18 @@ LLM_MODELS_NOT_IN_OLLAMA_DETAIL = "Ollama にないモデルは許可できま�
 # 同時に来たほかの設定と重なり、Ollama で確かめていないモデルを新しく許可することになったとき
 LLM_MODELS_CONCURRENT_CHANGE_DETAIL = "ほかの変更と重なりました。もう一度保存してください"
 
+# LLM のファイルからの取り込みと削除（21_api_llm_chat.md の「9.」）
+LLM_IMPORT_BUSY_DETAIL = "ほかの取り込みが進んでいます。終わってからもう一度試してください"
+# 後ろに名前を付ける
+LLM_IMPORT_FILE_NOT_FOUND_DETAIL = "ファイルがありません："
+LLM_IMPORT_FILE_READ_FAILED_DETAIL = "ファイルを読めませんでした："
+LLM_MODEL_NAME_TAKEN_DETAIL = "同じ名前のモデルがすでにあります："
+LLM_IMPORT_FAILED_DETAIL = "Ollama が取り込めませんでした："
+LLM_NOT_COMPLETION_DETAIL = (
+    "LLM として使えないモデルです（埋め込み専用など）。取り込みを取り消しました"
+)
+LLM_MODEL_NOT_FOUND_DETAIL = "LLM がありません："
+
 # 会話（チャット）の API（21_api_llm_chat.md の「5.」「6.」）
 FEATURE_DISABLED_DETAIL = "この機能はこのプロジェクトでは使えません"
 # ほかのユーザーの会話・削除した会話も、存在を知らせないため同じ文言にする
