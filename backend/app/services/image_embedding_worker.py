@@ -58,7 +58,7 @@ def reset_processing_images() -> int:
 
     起動したときに1回だけ呼ぶ。戻した画像の数を返す。
     """
-    return processing_jobs.reset_processing(LibraryImage)
+    return processing_jobs.reset_processing(_IMAGE_KIND)
 
 
 def _claim_next_image() -> _ClaimedImage | None:
@@ -68,7 +68,7 @@ def _claim_next_image() -> _ClaimedImage | None:
 
 def _lock_processing_image(db: Session, image_id: int) -> LibraryImage | None:
     """画像の行をロックして返す。削除された・processing でないときは None。"""
-    return processing_jobs.lock_processing(db, LibraryImage, image_id)
+    return processing_jobs.lock_processing(db, _IMAGE_KIND, image_id)
 
 
 def _save_ready(image_id: int, embedding: ImageEmbedding) -> bool:
@@ -99,14 +99,12 @@ def _save_error(image_id: int, message: str) -> bool:
 
     画像が削除されていた・processing でなかったときは、何もせずに False を返す。
     """
-    return processing_jobs.save_error(
-        LibraryImage, image_id, message, LIBRARY_IMAGE_ERROR_MESSAGE_MAX_LENGTH
-    )
+    return processing_jobs.save_error(_IMAGE_KIND, image_id, message)
 
 
 def _return_to_pending(image_id: int) -> None:
     """processing の画像を pending に戻す（削除された・processing でないときは何もしない）。"""
-    processing_jobs.return_to_pending(LibraryImage, image_id)
+    processing_jobs.return_to_pending(_IMAGE_KIND, image_id)
 
 
 async def process_next_image(embedder: ImageEmbedderClient) -> bool:
@@ -147,8 +145,8 @@ async def _record_error(image_id: int, message: str) -> None:
     await processing_jobs.record_error(
         image_id,
         message,
-        save_error=_save_error,
-        return_to_pending=_return_to_pending,
+        save_row_error=_save_error,
+        return_row_to_pending=_return_to_pending,
         logger=logger,
         label="画像",
     )
@@ -175,6 +173,7 @@ async def run_image_embedding_worker(
 # 画像の状態の扱い（processing_jobs.py）に渡すもの。取り出すときに画像のバイト列も読む
 _IMAGE_KIND = processing_jobs.ProcessingKind(
     table=LibraryImage,
+    error_message_max_length=LIBRARY_IMAGE_ERROR_MESSAGE_MAX_LENGTH,
     to_claimed=lambda image: _ClaimedImage(id=image.id, data=image.data),
     claim_options=(undefer(LibraryImage.data),),
 )

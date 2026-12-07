@@ -23,7 +23,7 @@ export default function ImagesView(props: ImagesViewProps) {
       {props.form ? (
         <ImageGenerationFormView {...props.form} />
       ) : (
-        <p className="images-page__unavailable">{props.formUnavailableMessage}</p>
+        <p className="feature-page__unavailable">{props.formUnavailableMessage}</p>
       )}
       <ImageGenerationListView {...props.list} />
     </div>
