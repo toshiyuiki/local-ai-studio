@@ -337,7 +337,7 @@ frontend の型（`types.gen.ts`）の名前になるため、backend と fronte
 - 順番（左から右、上から下）：基本の情報・メンバー・利用できる LLM・利用できるナレッジ・利用できる画像生成モデル・利用できる LoRA・利用できる画像ライブラリ・アーカイブ（メンバーを基本の情報の右に上げ、アーカイブをいちばん後ろにする）。読み上げの順も、この順になる
 - 同じ行のカードは、高さをそろえる（CSS グリッドの既定の `stretch`）。カードの間は `--space-md`
 - メインの幅が狭いとき（画面の幅 1200px 未満）は 1 列にする（順番は同じ）
-- メンバーの表は、カードの幅に収まらないときは、カードの中で横にスクロールする（表の列は減らさない）
+- メンバーの表は、カードの幅に収まらないときは、表だけを横にスクロールする（見出し・ボタンは動かさない。表の列は減らさない）
 
 ### カードの見た目
 
@@ -348,7 +348,7 @@ frontend の型（`types.gen.ts`）の名前になるため、backend と fronte
 ### 作り
 
 - `ProjectDetailView` の中で、区画をグリッドの要素（`project-detail__grid`）で包む。区画の部品（`ArchiveSectionView`・`ProjectAssignmentSectionView` など）は、ナレッジ・画像ライブラリの詳細でも使うので変えない。カードの見た目は、`.project-detail__grid > .admin-section` の CSS で付ける
-- CSS は `styles/global/admin.css` に足す
+- 余白・グリッド・表の横のスクロール（`project-detail__table-scroll` で表を包む。`MembersSection` は詳細のページだけの部品なので包んでよい）の CSS は `styles/global/admin.css` に足す。背景・ぼかし・枠・角丸・影は、`styles/global/base.css` のすりガラスのカードの共通の指定（`.login-form` などの並び）に `.project-detail__grid > .admin-section` を足して付ける
 
 ### テスト（frontend）
 

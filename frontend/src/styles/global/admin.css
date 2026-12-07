@@ -32,14 +32,17 @@
   min-width: 0;
   margin-top: 0;
   padding: var(--space-lg);
-  /* メンバーの表がカードの幅に収まらないときは、カードの中で横にスクロールする */
-  overflow-x: auto;
   /* 背景・枠・角丸・影は、すりガラスのカードの共通の指定（base.css） */
 }
 
 /* 見出しをカードの上の端に置く */
 .project-detail__grid > .admin-section > h2:first-child {
   margin-top: 0;
+}
+
+/* メンバーの表がカードの幅に収まらないときは、表だけを横にスクロールする（見出し・ボタンは動かさない） */
+.project-detail__table-scroll {
+  overflow-x: auto;
 }
 
 /* 基本の情報の入力欄は、カードの幅いっぱいにする */

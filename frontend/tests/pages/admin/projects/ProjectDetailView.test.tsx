@@ -63,16 +63,32 @@ function renderView(overrides: Partial<ProjectDetailViewProps> = {}) {
 
 describe('ProjectDetailView', () => {
   it('区画を 2 列のグリッドに、基本の情報・メンバー・利用できる…・アーカイブの順で並べる', () => {
+    const section = (heading: string) => (
+      <section className="admin-section">
+        <h2>{heading}</h2>
+      </section>
+    );
     renderView({
-      llmModelsSection: <h2>利用できる LLM</h2>,
-      knowledgeBasesSection: <h2>利用できるナレッジ</h2>,
-      imageModelsSection: <h2>利用できる画像生成モデル</h2>,
-      lorasSection: <h2>利用できる LoRA</h2>,
-      imageLibrariesSection: <h2>利用できる画像ライブラリ</h2>,
+      archive: archiveProps(true),
+      llmModelsSection: section('利用できる LLM'),
+      knowledgeBasesSection: section('利用できるナレッジ'),
+      imageModelsSection: section('利用できる画像生成モデル'),
+      lorasSection: section('利用できる LoRA'),
+      imageLibrariesSection: section('利用できる画像ライブラリ'),
     });
 
     const grid = document.querySelector('.project-detail__grid');
     expect(grid).not.toBeNull();
+    // カードの CSS（.project-detail__grid > .admin-section）が効くように、区画はグリッドのすぐ下に置く
+    const children = Array.from((grid as HTMLElement).children);
+    expect(children).toHaveLength(8);
+    expect(children.every((child) => child.classList.contains('admin-section'))).toBe(true);
+    // 「アーカイブされています」のお知らせは、グリッドの外（上）に出す
+    const notice = screen.getByText('このプロジェクトはアーカイブされています');
+    expect(grid?.contains(notice)).toBe(false);
+    expect(notice.compareDocumentPosition(grid as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     const headings = within(grid as HTMLElement)
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);

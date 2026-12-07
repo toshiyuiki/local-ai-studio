@@ -144,19 +144,22 @@ function MembersSection(props: ProjectMembersSectionProps) {
       {props.status ? (
         <LoadStatusView status={props.status} onReload={props.onReload} />
       ) : (
-        <Table
-          label="メンバー"
-          columns={columns}
-          rows={props.rows}
-          rowKey={(row) => row.userId}
-          emptyMessage="メンバーがいません"
-        />
+        // 表がカードの幅に収まらないときは、表だけを横にスクロールする（11_screen_user_project.md の「12.」）
+        <div className="project-detail__table-scroll">
+          <Table
+            label="メンバー"
+            columns={columns}
+            rows={props.rows}
+            rowKey={(row) => row.userId}
+            emptyMessage="メンバーがいません"
+          />
+        </div>
       )}
     </section>
   );
 }
 
-// プロジェクトの詳細・変更・利用できる LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ・メンバーの表示（/admin/projects/:projectId）
+// プロジェクトの詳細・変更・メンバー・利用できる LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ・アーカイブの表示（/admin/projects/:projectId）
 export default function ProjectDetailView(props: ProjectDetailViewProps) {
   return (
     <section>
