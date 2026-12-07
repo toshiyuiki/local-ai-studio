@@ -201,7 +201,7 @@
 
 - 部品は `components/Footer.tsx`（`<footer className="app-footer">`。中身は `<small>© Local AI Studio</small>`）。文言は部品の中に置く
 - ヘッダーのある画面：`AppLayout` の `app-layout__body` の下に置く。`position: sticky; bottom: 0` で、中身が長くてスクロールしても画面の下に見えたままにする。中身が短いときも、`app-layout` の `min-height: 100vh` で画面の下に来る
-- 見た目：高さは CSS 変数 `--footer-height`（32px）。文字は中央、`--text-xs`、色は `--text-secondary`。上に `--border-subtle` の線。背景はヘッダーと同じすりガラス（`--surface-1` と `--blur-panel`）。ヘッダーと同じく、カード・左のメニュー・右のカラムより上に出す（ダイアログより下）
+- 見た目：高さは CSS 変数 `--footer-height`（32px）。文字は中央、`--text-xs`、色は `--text-secondary`。上に `--border-subtle` の線。背景はヘッダーと同じすりガラス（`--surface-1` と `--blur-panel`）。カード・左のメニュー・右のカラムより上に出し、ヘッダーより下にする（`--z-footer`：9。ヘッダーのドロップダウンが画面の下まで伸びたとき、フッターに隠れないように。レビューの指摘で決めた）。ダイアログより下
 - フッターの分だけ、画面の高さで決めている所を縮める
   - 右のカラム（`.app-layout__aside`）：`100vh - --header-height - --footer-height`
   - チャット・RAG の画面（`.chat`）：`100vh - --header-height - --footer-height - 2 * --space-lg`（入力欄がフッターに隠れないように）

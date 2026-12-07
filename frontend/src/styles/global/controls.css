@@ -61,6 +61,7 @@
 
 /*
  * 読み込み中の回る輪（components/ui/LoadingText.tsx。17_screen_layout.md の「12.」）。
+ * 外側の .loading-text は目印のクラス（仕様の名前で、テストでも使う。今は CSS を当てていない）。
  * 行の高さに合わせて置く（.app-status の中央寄せはそのまま効く）
  */
 .loading-text__spinner {

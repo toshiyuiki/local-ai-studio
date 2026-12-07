@@ -57,7 +57,7 @@
 .app-footer {
   position: sticky;
   bottom: 0;
-  z-index: var(--z-header);
+  z-index: var(--z-footer);
   display: flex;
   flex-shrink: 0;
   align-items: center;
