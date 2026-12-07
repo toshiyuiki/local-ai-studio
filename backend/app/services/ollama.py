@@ -1,4 +1,5 @@
-"""Ollama の呼び出し（21_api_llm_chat.md の「2.」、埋め込みは 22_api_rag.md の「2.」）。
+"""Ollama の呼び出し（21_api_llm_chat.md の「2.」、埋め込みは 22_api_rag.md の「2.」、
+ファイルからの取り込み・削除は 21 の「9.」）。
 
 API には get_ollama_client（app/api/deps.py）で渡す。テストでは偽物に差し替える。
 """
@@ -8,8 +9,10 @@ import re
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
+import anyio
 import httpx2
 
 from app.services.http_service import map_send_errors, parse_nonzero_vector
@@ -17,6 +20,16 @@ from app.services.http_service import map_send_errors, parse_nonzero_vector
 # 接続は 5 秒、次のデータまでの待ち時間は 300 秒
 # （CPU でモデルを読み込む時間と、ほかの応答の順番待ちを含むため）
 OLLAMA_TIMEOUT = httpx2.Timeout(300.0, connect=5.0)
+
+# ファイルの取り込み（blob を送る・モデルを作る）の待ち時間：次のデータまで 600 秒
+# （大きいファイルを送る・読み込むため。08_backend_additions.md の「15.」）
+OLLAMA_IMPORT_TIMEOUT = httpx2.Timeout(600.0, connect=5.0)
+
+# blob を送るときに、一度に読むファイルの大きさ（バイト）
+BLOB_CHUNK_SIZE = 1024 * 1024
+
+# Ollama のエラーのメッセージとして返す最大の文字数（21_api_llm_chat.md の「9.」）
+OLLAMA_ERROR_MESSAGE_MAX_LENGTH = 500
 
 # LLM として扱うモデルの機能（埋め込み専用のモデルを除くため）
 COMPLETION_CAPABILITY = "completion"
@@ -56,6 +69,22 @@ class OllamaEmbedError(Exception):
 
 class OllamaEmbedModelNotFoundError(OllamaEmbedError):
     """埋め込みで、モデルが Ollama にない（Ollama が 404 を返した）。"""
+
+
+class OllamaCreateError(Exception):
+    """ファイルからモデルを作るときに、Ollama がエラーを返した。
+
+    GGUF でないファイル・Ollama が受け付けない名前など。
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        # Ollama のメッセージ（OLLAMA_ERROR_MESSAGE_MAX_LENGTH 文字まで）
+        self.message = message
+
+
+class OllamaDeleteNotFoundError(Exception):
+    """削除するモデルが Ollama にない（Ollama が 404 を返した）。"""
 
 
 @dataclass(frozen=True)
@@ -126,6 +155,85 @@ class OllamaClient:
         except (httpx2.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise OllamaUnavailableError from error
         return sorted((model for model in models if model is not None), key=lambda m: m.name)
+
+    async def list_model_names(self) -> set[str]:
+        """Ollama にある全部のモデル（埋め込み専用も含む）の名前を返す。
+
+        取り込むときに、同じ名前のモデルがないかを確かめるために使う（21 の「9.」）。
+        接続できない・タイムアウト・エラーの応答・想定しない形の応答は OllamaUnavailableError。
+        """
+        try:
+            response = await self._http.get("/api/tags")
+            response.raise_for_status()
+            return {str(item["name"]) for item in response.json()["models"]}
+        except (httpx2.HTTPError, ValueError, KeyError, TypeError) as error:
+            raise OllamaUnavailableError from error
+
+    async def has_blob(self, digest: str) -> bool:
+        """Ollama に、その SHA-256（16 進数）の中身（blob）がすでにあるかを返す。
+
+        接続できない・200 と 404 以外の応答は OllamaUnavailableError。
+        """
+        with map_send_errors(OllamaUnavailableError, OllamaUnavailableError):
+            response = await self._http.head(f"/api/blobs/sha256:{digest}")
+        if response.status_code == 404:
+            return False
+        if response.status_code != 200:
+            raise OllamaUnavailableError
+        return True
+
+    async def push_blob(self, digest: str, path: Path) -> None:
+        """ファイルの中身を、Ollama の blob として送る（少しずつ読み、メモリに全部を読まない）。
+
+        - 接続できない・タイムアウト・成功でない応答（中身とハッシュが合わないなど）：
+          OllamaUnavailableError
+        - ファイルを読めない：OSError（そのまま通す）
+        """
+        # ファイルは送る前に開く（読めないときに、Ollama へ送り始めないため）
+        file = await anyio.open_file(path, "rb")
+
+        async def chunks() -> AsyncIterator[bytes]:
+            while chunk := await file.read(BLOB_CHUNK_SIZE):
+                yield chunk
+
+        # 送り終えたとき・途中で失敗したときのどちらも、ここで閉じる
+        try:
+            with map_send_errors(OllamaUnavailableError, OllamaUnavailableError):
+                response = await self._http.post(
+                    f"/api/blobs/sha256:{digest}", content=chunks(), timeout=OLLAMA_IMPORT_TIMEOUT
+                )
+        finally:
+            await file.aclose()
+        if response.status_code not in (200, 201):
+            raise OllamaUnavailableError
+
+    async def create_model(self, name: str, file_name: str, digest: str) -> None:
+        """送った blob から、モデルを作る（/api/create）。同じ名前があると Ollama は上書きする。
+
+        - 接続できない・タイムアウト：OllamaUnavailableError
+        - Ollama がエラーを返した：OllamaCreateError（Ollama のメッセージ）
+        """
+        body = {"model": name, "files": {file_name: f"sha256:{digest}"}, "stream": False}
+        with map_send_errors(OllamaUnavailableError, OllamaUnavailableError):
+            response = await self._http.post(
+                "/api/create", json=body, timeout=OLLAMA_IMPORT_TIMEOUT
+            )
+        if response.status_code == 200:
+            return
+        raise OllamaCreateError(_error_message(response))
+
+    async def delete_model(self, name: str) -> None:
+        """モデルを Ollama から削除する（/api/delete）。
+
+        - モデルがない（404）：OllamaDeleteNotFoundError
+        - 接続できない・タイムアウト・そのほかのエラーの応答：OllamaUnavailableError
+        """
+        with map_send_errors(OllamaUnavailableError, OllamaUnavailableError):
+            response = await self._http.request("DELETE", "/api/delete", json={"model": name})
+        if response.status_code == 404:
+            raise OllamaDeleteNotFoundError
+        if response.status_code != 200:
+            raise OllamaUnavailableError
 
     async def chat(
         self,
@@ -203,6 +311,17 @@ class OllamaClient:
         if not isinstance(embeddings, list) or len(embeddings) != len(texts):
             raise OllamaEmbedError
         return [_to_vector(item) for item in embeddings]
+
+
+def _error_message(response: httpx2.Response) -> str:
+    """Ollama のエラーの応答（{"error": "..."}）のメッセージ。読めなければ HTTP の状態。"""
+    try:
+        message = response.json()["error"]
+    except (ValueError, KeyError, TypeError):
+        message = None
+    if not isinstance(message, str) or not message.strip():
+        message = f"HTTP {response.status_code}"
+    return message[:OLLAMA_ERROR_MESSAGE_MAX_LENGTH]
 
 
 def _to_vector(item: object) -> list[float]:

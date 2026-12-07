@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     initial_admin_password: str | None = None
     # Ollama の接続先（21_api_llm_chat.md の「2.」）
     ollama_base_url: str = "http://ollama:11434"
+    # 取り込む LLM の GGUF を置くフォルダ（コンテナの中のパス。08_backend_additions.md の「15.」）
+    llm_import_dir: str = "/llm-import"
     # 埋め込みに使う Ollama のモデル（08_backend_additions.md の「3.」。768 次元のモデルにする）
     embedding_model: str = "granite-embedding:278m"
     # 埋め込みの作業者を動かすか（テストでは false にする）

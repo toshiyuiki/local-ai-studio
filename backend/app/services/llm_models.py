@@ -81,3 +81,28 @@ def replace_project_llm_models(
 
 class ConcurrentChangeError(Exception):
     """同時に来たほかの設定と重なり、Ollama で確かめていないモデルを新しく許可することになった。"""
+
+
+def record_llm_import(db: Session, actor: Actor, name: str, file_name: str, size: int) -> None:
+    """LLM のファイルからの取り込みを、操作ログに記録する（21_api_llm_chat.md の「9.」）。"""
+    record_audit(
+        db,
+        actor,
+        "admin.llm_model.import",
+        detail={"name": name, "file_name": file_name, "size": size},
+    )
+    db.commit()
+
+
+def record_llm_delete(db: Session, actor: Actor, name: str, project_count: int) -> None:
+    """LLM の削除を、操作ログに記録する。
+
+    project_count は、削除したときに許可していたプロジェクトの数。
+    """
+    record_audit(
+        db,
+        actor,
+        "admin.llm_model.delete",
+        detail={"name": name, "project_count": project_count},
+    )
+    db.commit()
