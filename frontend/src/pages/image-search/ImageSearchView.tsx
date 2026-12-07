@@ -24,7 +24,7 @@ export type ImageSearchViewProps = {
 // 画像検索の画面の表示（16_screen_image_search.md の「4.」）。上に条件、下に結果
 export default function ImageSearchView(props: ImageSearchViewProps) {
   return (
-    <div className="image-search">
+    <div className="feature-page">
       <h1>{props.title}</h1>
       {props.form ? (
         <ImageSearchFormView {...props.form} />

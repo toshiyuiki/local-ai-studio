@@ -11,7 +11,6 @@ export default function ImageGenerationListView(props: ImageGenerationListViewPr
   return (
     <GenerationListView
       {...props}
-      classPrefix="image"
       renderBody={(item) => (
         <>
           {item.images.length > 0 && (
@@ -28,8 +27,8 @@ export default function ImageGenerationListView(props: ImageGenerationListViewPr
               ))}
             </div>
           )}
-          <p className="image-generation__prompt">{item.prompt}</p>
-          <p className="image-generation__summary">{item.summary}</p>
+          <p className="generation__text">{item.prompt}</p>
+          <p className="generation__summary">{item.summary}</p>
         </>
       )}
     />

@@ -16,11 +16,11 @@ export type SoundViewProps = {
 export default function SoundView(props: SoundViewProps) {
   const { license } = props;
   return (
-    <div className="sound-page">
+    <div className="feature-page">
       <h1>{props.title}</h1>
       <SoundFormView {...props.form} />
       <SoundGenerationListView {...props.list} />
-      <footer className="sound-page__license">
+      <footer className="feature-page__license">
         <p>{license.credit}</p>
         <p>
           {license.licenseBefore}

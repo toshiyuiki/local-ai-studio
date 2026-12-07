@@ -60,7 +60,7 @@ function VoiceSelects(props: VoiceFormViewProps) {
   switch (voiceSelect.kind) {
     case 'loading':
       return (
-        <div className="voice-form__row">
+        <div className="generation-form__row">
           <SelectField label="声" name="voice" options={LOADING_OPTIONS} value="" disabled />
           <SelectField label="スタイル" name="style" options={LOADING_OPTIONS} value="" disabled />
         </div>
@@ -77,7 +77,7 @@ function VoiceSelects(props: VoiceFormViewProps) {
       );
     case 'ready':
       return (
-        <div className="voice-form__row">
+        <div className="generation-form__row">
           <SelectField
             label="声"
             name="voice"
@@ -144,7 +144,7 @@ export default function VoiceFormView(props: VoiceFormViewProps) {
   const { values, errors, numbers } = props;
 
   return (
-    <section ref={sectionRef} className="voice-form" aria-label="入力">
+    <section ref={sectionRef} className="generation-form" aria-label="入力">
       <Form onSubmit={() => props.canSubmit && props.onSubmit()}>
         {props.sendError && <Message kind="error">{props.sendError}</Message>}
         <TextAreaField
@@ -160,7 +160,7 @@ export default function VoiceFormView(props: VoiceFormViewProps) {
           <span className="voice-form__length">{props.textLength}</span>
         </div>
         <VoiceSelects {...props} />
-        <div className="voice-form__row">
+        <div className="generation-form__row">
           <TenthsField label="速さ" name="speed" field="speed" info={numbers.speed} props={props} />
           <TenthsField
             label="スタイルの強さ"
@@ -178,7 +178,7 @@ export default function VoiceFormView(props: VoiceFormViewProps) {
           />
         </div>
         <p className="form-note">{props.hint}</p>
-        <div className="voice-form__actions">
+        <div className="generation-form__actions">
           <Button type="submit" variant="primary" disabled={!props.canSubmit}>
             生成する
           </Button>

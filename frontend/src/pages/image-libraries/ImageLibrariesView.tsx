@@ -140,7 +140,7 @@ function PreviewDialog(props: ProjectLibraryImagePreviewProps) {
 // 見るだけの画面なので、登録・削除などの操作は出さない
 export default function ImageLibrariesView(props: ImageLibrariesViewProps) {
   return (
-    <div className="image-libraries">
+    <div className="feature-page">
       <h1>{props.title}</h1>
       {props.library ? (
         <LibrarySelectView {...props.library} />
