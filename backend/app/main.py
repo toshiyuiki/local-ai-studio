@@ -79,7 +79,9 @@ async def _stop_workers(workers: list[asyncio.Task[None]]) -> None:
                 cancelled = True
         except Exception:
             logger.exception("作業者が、例外で終わっていました")
-    if cancelled:
+    # 作業者がキャンセルを捕まえて正常に終わると、await worker は例外を投げないので、
+    # 最後にもう一度タスク自身の状態を見る
+    if cancelled or _is_cancelling():
         raise asyncio.CancelledError
 
 

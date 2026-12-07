@@ -323,7 +323,7 @@ describe('useProjectAssignmentPresenter（imageLibraries）', () => {
     expect(result.current.viewProps.items).toEqual([]);
   });
 
-  it('400 のときは、API のメッセージを出し、一覧と割り当てを取り直す', async () => {
+  it('400 のときは API のメッセージを出し、一覧と割り当てを取り直す', async () => {
     vi.mocked(updateProjectImageLibraries).mockRejectedValue(
       new ApiError(400, 'x', {
         detail: 'アーカイブした画像ライブラリは割り当てられません：あいう写真',

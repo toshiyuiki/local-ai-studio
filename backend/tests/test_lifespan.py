@@ -249,14 +249,20 @@ async def test_start_error_stops_started_workers(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("swallow_second_cancel", [False, True])
 async def test_cancel_while_stopping_workers_is_raised_after_cleanup(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, swallow_second_cancel: bool
 ) -> None:
     """作業者を待っている間に lifespan のタスク自身がキャンセルされると、ほかの作業者も待ち、
     クライアントを閉じてから、キャンセルで終わる（08_backend_additions.md の「14.」の①）。
+
+    swallow_second_cancel が True のときは、作業者が 2 回目のキャンセルを捕まえて正常に終わる
+    （await worker が例外を投げなくても、キャンセルを見落とさない）。ほかの作業者がいると、その
+    作業者のキャンセルで気づいてしまうので、このときは作業者を 1 つだけにする。
     """
     created = _record_clients(monkeypatch)
-    started: list[asyncio.Event] = [asyncio.Event(), asyncio.Event()]
+    with_other_worker = not swallow_second_cancel
+    started = [asyncio.Event() for _ in range(2 if with_other_worker else 1)]
     stopping = asyncio.Event()
     finished: list[str] = []
 
@@ -269,7 +275,11 @@ async def test_cancel_while_stopping_workers_is_raised_after_cleanup(
             stopping.set()
             # 2 回目のキャンセルで終わる（lifespan のタスクのキャンセルが、
             # 待たれているこのタスクに伝わる）
-            await asyncio.Event().wait()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                if not swallow_second_cancel:
+                    raise
         finally:
             finished.append("slow")
 
@@ -284,7 +294,7 @@ async def test_cancel_while_stopping_workers_is_raised_after_cleanup(
     monkeypatch.setattr(main, "run_embedding_worker", slow_worker)
     monkeypatch.setattr(main, "run_image_worker", waiting_worker)
     monkeypatch.setattr(get_settings(), "embedding_worker_enabled", True)
-    monkeypatch.setattr(get_settings(), "image_worker_enabled", True)
+    monkeypatch.setattr(get_settings(), "image_worker_enabled", with_other_worker)
 
     async def run_lifespan() -> None:
         async with main.lifespan(main.app):
@@ -299,7 +309,7 @@ async def test_cancel_while_stopping_workers_is_raised_after_cleanup(
             await task
 
     assert task.cancelled()
-    assert sorted(finished) == ["slow", "waiting"]
+    assert sorted(finished) == (["slow", "waiting"] if with_other_worker else ["slow"])
     assert set(created) == {name for name, _ in CLIENTS}
     for name, client in created.items():
         assert client.is_closed, name
