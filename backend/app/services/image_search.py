@@ -20,10 +20,10 @@ from app.models.image_library import (
 from app.services.audit import Actor, record_audit
 from app.services.image_embedder import ImageEmbedding
 from app.services.image_libraries import (
-    ImageContent,
     is_available_image_library,
     select_available_image_library_ids,
 )
+from app.services.library_images import ImageContent
 
 # スコアの小数の桁数
 SCORE_DIGITS = 3

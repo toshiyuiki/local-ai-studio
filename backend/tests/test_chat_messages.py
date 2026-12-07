@@ -415,7 +415,7 @@ async def test_disconnect_saves_interrupted(
         async with anyio.create_task_group() as tg:
             tg.start_soon(call.run)
             await call.first_delta.wait()
-            # 応答を待つ間、DB の接続を持ち続けない（04_backend_base.md の「10.」）
+            # 応答を待つ間、DB の接続を持ち続けない（08_backend_additions.md の「2.」）
             assert engine.pool.checkedout() == 0  # type: ignore[attr-defined]
             call.disconnect.set()
 

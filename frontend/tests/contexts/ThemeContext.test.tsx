@@ -38,6 +38,8 @@ const dataTheme = () => document.documentElement.dataset.theme;
 describe('ThemeContext', () => {
   afterEach(() => {
     delete document.documentElement.dataset.theme;
+    // vi.spyOn で差し替えたものを戻す（テストが途中で失敗しても戻るよう、ここで戻す）
+    vi.restoreAllMocks();
   });
 
   it('選んだことがないときは「暗い」で、<html> に data-theme="dark" を付ける', () => {
@@ -83,6 +85,99 @@ describe('ThemeContext', () => {
     renderTheme();
 
     expect(dataTheme()).toBe('dark');
+  });
+
+  describe('ほかのタブで選び直したとき（storage イベント）', () => {
+    /** ほかのタブが localStorage を変えたときのイベントを送る（このタブの localStorage も先に変える） */
+    function changeInOtherTab(key: string | null, value: string | null) {
+      if (key === null) {
+        window.localStorage.clear();
+      } else if (value === null) {
+        window.localStorage.removeItem(key);
+      } else {
+        window.localStorage.setItem(key, value);
+      }
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+      });
+    }
+
+    it('選択と data-theme がすぐに変わる', () => {
+      stubOsTheme(false);
+      const { result } = renderTheme();
+      expect(dataTheme()).toBe('dark');
+
+      changeInOtherTab(THEME_STORAGE_KEY, 'light');
+      expect(result.current.preference).toBe('light');
+      expect(dataTheme()).toBe('light');
+    });
+
+    it('「OS に合わせる」に変わったら、OS の設定に従い、その変化も聞く', () => {
+      const os = stubOsTheme(true);
+      const { result } = renderTheme();
+
+      changeInOtherTab(THEME_STORAGE_KEY, 'system');
+      expect(result.current.preference).toBe('system');
+      expect(dataTheme()).toBe('light');
+
+      act(() => os.setLight(false));
+      expect(dataTheme()).toBe('dark');
+    });
+
+    it('覚えた値が消されたら（1 つだけ・すべて）、既定の「暗い」になる', () => {
+      stubOsTheme(false);
+      window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+      const { result } = renderTheme();
+      expect(dataTheme()).toBe('light');
+
+      changeInOtherTab(THEME_STORAGE_KEY, null);
+      expect(result.current.preference).toBe('dark');
+      expect(dataTheme()).toBe('dark');
+
+      changeInOtherTab(THEME_STORAGE_KEY, 'light');
+      expect(dataTheme()).toBe('light');
+      changeInOtherTab(null, null);
+      expect(result.current.preference).toBe('dark');
+      expect(dataTheme()).toBe('dark');
+    });
+
+    it('値が正しくないときは、既定の「暗い」になる', () => {
+      stubOsTheme(false);
+      window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+      const { result } = renderTheme();
+
+      changeInOtherTab(THEME_STORAGE_KEY, 'purple');
+      expect(result.current.preference).toBe('dark');
+      expect(dataTheme()).toBe('dark');
+    });
+
+    it('ほかの名前の変化では読み直さない', () => {
+      stubOsTheme(false);
+      window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+      const { result } = renderTheme();
+
+      // 覚えた値を変えておき、読み直したら分かるようにする
+      window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key: 'other-key', newValue: 'x' }));
+      });
+      expect(result.current.preference).toBe('light');
+      expect(dataTheme()).toBe('light');
+    });
+
+    it('画面を閉じたら聞くのをやめる', () => {
+      stubOsTheme(false);
+      const addSpy = vi.spyOn(window, 'addEventListener');
+      const removeSpy = vi.spyOn(window, 'removeEventListener');
+      const { unmount } = renderTheme();
+      const added = addSpy.mock.calls.filter(([type]) => type === 'storage');
+      expect(added).toHaveLength(1);
+
+      unmount();
+      const removed = removeSpy.mock.calls.filter(([type]) => type === 'storage');
+      expect(removed).toHaveLength(1);
+      expect(removed[0][1]).toBe(added[0][1]);
+    });
   });
 
   it('ThemeProvider の外で useTheme を使うとエラー', () => {

@@ -29,7 +29,15 @@ const PROJECT: ProjectResponse = {
   id: 1,
   name: 'Aプロジェクト',
   description: '',
-  features: { chat: false, image: false, rag: true, image_search: false },
+  features: {
+    chat: false,
+    image: false,
+    rag: true,
+    image_search: false,
+    model3d: false,
+    sound: false,
+    voice: false,
+  },
   llm_models: ['gemma3:270m', 'qwen2.5:0.5b'],
   knowledge_bases: [
     { id: 3, name: '社内規程', description: '' },
@@ -256,7 +264,17 @@ describe('useRagPresenter', () => {
   });
 
   it('RAG が無効なプロジェクトでは、「この機能はこのプロジェクトでは使えません」', () => {
-    withProject({ features: { chat: true, image: false, rag: false, image_search: false } });
+    withProject({
+      features: {
+        chat: true,
+        image: false,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
+    });
     const { result } = renderPresenter('/projects/1/rag');
 
     expect(result.current.presenter.disabledViewProps).toEqual({

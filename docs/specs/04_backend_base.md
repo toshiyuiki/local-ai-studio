@@ -4,6 +4,7 @@
 
 フェーズ2の最初の作業（`feature/2-backend-base`）で作る、FastAPI のひな形の仕様。
 認証・ユーザー・プロジェクトの機能はこの作業の範囲外で、後続の作業（`feature/2-api-spec` 以降）で作る。
+フェーズごとに足した決まり（ライブラリ・設定値・共通の処理の置き場所など）は `08_backend_additions.md`。
 
 ## 1. この作業の範囲
 
@@ -29,12 +30,12 @@
 | DB ドライバ | psycopg（v3） | 3.3.9 | `psycopg[binary]` |
 | マイグレーション | Alembic | 1.20.1 | |
 | テスト | pytest | 9.2.0 | |
-| テスト用 HTTP クライアント | ~~httpx 0.28.1~~ → httpx2 | 2.16.0 | FastAPI の `TestClient` が使う。フェーズ3で httpx2 に切り替え、本体の依存に移した（「10.」） |
+| テスト用 HTTP クライアント | ~~httpx 0.28.1~~ → httpx2 | 2.16.0 | FastAPI の `TestClient` が使う。フェーズ3で httpx2 に切り替え、本体の依存に移した（`08_backend_additions.md` の「2.」） |
 | 静的チェック・整形 | Ruff | 0.17.5 | |
 
 - pgvector の Python ライブラリは、RAG を作るフェーズ4で追加する
 - テストを実行すると、Starlette から「`TestClient` で httpx を使うのは非推奨で、httpx2 を使うように」という警告が出る。テストは動くので、この作業では httpx 0.28.1 のままにする。httpx2 に切り替えるかは、Ollama を呼び出す HTTP クライアントを選ぶフェーズ3で一緒に決める
-  - フェーズ3で httpx2 に切り替えると決めた（2026-11-14、「10.」）
+  - フェーズ3で httpx2 に切り替えると決めた（2026-11-14、`08_backend_additions.md` の「2.」）
 - ComfyUI のコンテナは Python 3.12 だが、backend とは別のコンテナなので合わせる必要はない
 
 ### DB アクセスを同期版にする理由
@@ -42,11 +43,11 @@
 - 利用者は2〜3人のモックで、同期版でも性能に問題がない
 - FastAPI は同期の処理をスレッドで実行するので、DB の待ち時間で他のリクエストが止まることはない
 - 非同期版に比べて、テストや Alembic の設定が簡単になる
-- Ollama・ComfyUI の呼び出し（時間がかかる処理）は、フェーズ3以降で httpx2 の非同期版を使う（「10.」）
+- Ollama・ComfyUI の呼び出し（時間がかかる処理）は、フェーズ3以降で httpx2 の非同期版を使う（`08_backend_additions.md` の「2.」）
 
 ## 3. ディレクトリ構成
 
-> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
+> `feature/2-auth`・`feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat`・`refactor/3` で作ったファイル（2026-11-19）と、`feature/5-image-models` で作ったファイル（2026-11-20）を反映した。フェーズ10（効果音）で作ったファイルと `refactor/10` で足したファイル（2026-12-05）も反映した。フェーズ7〜9（画像検索・3D モデル）のファイルは、フェーズ14 で書き足した（2026-12-06）。この作業（`feature/2-backend-base`）で作ったのは、`health.py`・`test_health.py` までの土台
 
 ```
 backend/
@@ -57,9 +58,11 @@ backend/
 ├── alembic/
 │   ├── env.py            # 接続先は設定値（DATABASE_URL）から読む
 │   ├── script.py.mako
-│   └── versions/         # マイグレーション（users・sessions、projects・project_members、project_llm_models、conversations・messages、knowledge_bases・documents、RAG の会話・message_sources、project_image_models・project_loras、image_generations・generated_images、audit_logs、messages のトークン数）
+│   └── versions/         # マイグレーション（users・sessions、projects・project_members、project_llm_models、conversations・messages、knowledge_bases・documents、RAG の会話・message_sources、project_image_models・project_loras、image_generations・generated_images、audit_logs、messages のトークン数、
+│                         #   projects の image_search_enabled・image_libraries・library_images・project_image_libraries、projects の model3d_enabled・model3d_items、
+│                         #   projects の sound_enabled・sound_generations、sound_generations の seconds の小数化、projects の voice_enabled・voice_generations）
 ├── app/
-│   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI の HTTP クライアント）、Content-Type の確認
+│   ├── main.py           # FastAPI アプリの作成、ルーターの登録、起動時・終了時の処理（Ollama・ComfyUI・image-embedder・forma-runner・voice の HTTP クライアント）、Content-Type の確認
 │   ├── core/
 │   │   ├── config.py     # 設定値（環境変数から読む）
 │   │   └── security.py   # パスワードのハッシュ化・照合、セッションの ID
@@ -68,25 +71,49 @@ backend/
 │   │   ├── session.py    # エンジン、セッション、get_db（依存関係）
 │   │   └── commit.py     # commit_or_raise（一意制約の違反を、指定した例外にしてコミットする）、
 │   │                     #   flush_or_raise（同じ扱いでフラッシュする。作った行の ID を操作ログに入れてからコミットするとき）
-│   ├── models/           # テーブルの定義（user.py、session.py、project.py、llm.py、chat.py、knowledge.py、image.py、audit.py）
-│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py、chat.py、rag.py、image.py、audit.py、usage.py、validators.py（NUL 文字の確認）、
+│   ├── models/           # テーブルの定義（user.py、session.py、project.py（機能の名前 Feature・FEATURES もここ）、llm.py、chat.py、knowledge.py、image.py、audit.py、
+│   │                     #   image_library.py（画像ライブラリ・ライブラリの画像・プロジェクトへの割り当て）、model3d.py（3D モデル）、
+│   │                     #   sound.py（効果音の生成。`08_backend_additions.md` の「7.」）、voice.py（ボイスの生成。`08_backend_additions.md` の「8.」）、generation.py（画像生成と効果音の生成で共通の、状態・prompt_id と error_message の長さ・シードの最大値））
+│   ├── schemas/          # リクエスト・レスポンスの型（auth.py、project.py、admin.py（ユーザー・プロジェクト・メンバー）・admin_models.py・admin_knowledge.py・admin_image_libraries.py（フェーズ19 で admin.py から分けた）、chat.py、rag.py、image.py、image_search.py、model3d.py、sound.py、voice.py、audit.py、usage.py、validators.py（NUL 文字の確認、省略できる項目の既定値 omittable、パスの区切りの確認）、
 │   │                     #   query.py（一覧の問い合わせの期間・ID の確認。操作ログと利用量で共通））
 │   ├── services/         # 業務の処理（auth.py、initial_admin.py、projects.py、admin_users.py、admin_projects.py、
-│   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。「10.」）、
-│   │                     #   knowledge_bases.py、chunking.py、embedding_worker.py（埋め込みの作業者。「11.」）、
+│   │                     #   llm_models.py、conversations.py、ollama.py（Ollama の呼び出し。`08_backend_additions.md` の「2.」）、
+│   │                     #   knowledge_bases.py（ナレッジ・割り当て）・knowledge_documents.py（文書。フェーズ19 で分けた）、chunking.py、embedding_worker.py（埋め込みの作業者。`08_backend_additions.md` の「3.」）、
 │   │                     #   embedding.py（作業者と RAG の会話で共通の、埋め込みのモデルがないときの文言・次元の確認）、
 │   │                     #   rag.py（ナレッジが使えるかの確認、チャンクの検索、システムプロンプト）、
-│   │                     #   comfyui.py（ComfyUI の呼び出し。「12.」）、image_models.py（画像生成モデル・LoRA の許可）、
-│   │                     #   image_generations.py（画像の生成・画像の取得）、image_worker.py（生成の作業者。「12.」）、
+│   │                     #   comfyui.py（ComfyUI の呼び出し。`08_backend_additions.md` の「4.」）、image_models.py（画像生成モデル・LoRA の許可）、
+│   │                     #   image_generations.py（画像の生成・画像の取得）、image_worker.py（生成の作業者。`08_backend_additions.md` の「4.」）、
 │   │                     #   image_workflow.py（ComfyUI のワークフローの組み立て）、
+│   │                     #   generation_jobs.py（画像生成・効果音・ボイスの作業者で共通の、ComfyUI に依存しない処理。
+│   │                     #   取り出し・完了と失敗の保存・中断・ループ。`08_backend_additions.md` の「7.」「8.」。refactor/11 で comfyui_jobs.py から分けた）、
+│   │                     #   comfyui_jobs.py（画像生成と効果音の作業者で共通の、ComfyUI に送って待つ・取り消し・後片付けの流れ。`08_backend_additions.md` の「7.」）、
+│   │                     #   generations.py（画像生成・効果音・ボイスの生成で共通の、1人 3 件の上限と例外）、
+│   │                     #   sound_generations.py（効果音の生成・音の取得）、sound_worker.py（効果音の作業者）、
+│   │                     #   sound_workflow.py（効果音のワークフローの組み立て）、
+│   │                     #   image_embedder.py（image-embedder の呼び出し。`08_backend_additions.md` の「5.」）、forma_runner.py（forma-runner の呼び出し。`08_backend_additions.md` の「6.」）、
+│   │                     #   image_libraries.py（画像ライブラリ・割り当ての管理、利用者の画像の一覧）・library_images.py（画像の管理。フェーズ19 で分けた）、image_files.py（画像の大きさと形式の確認）、
+│   │                     #   image_embedding_worker.py（画像の特徴を作る作業者。`08_backend_additions.md` の「5.」）、image_search.py（画像検索・ライブラリの画像の取得）、
+│   │                     #   model3d_items.py（3D モデルの保存・一覧・名前の変更・削除）、
+│   │                     #   voice_client.py（voice の呼び出し。`08_backend_additions.md` の「8.」）、voice_generations.py（ボイスの生成・音の取得）、
+│   │                     #   voice_worker.py（ボイスの作業者）、
+│   │                     #   http_service.py（外部サービスのクライアントで共通の、応答の確かめ。`08_backend_additions.md` の「9.」）、
+│   │                     #   project_assignments.py（ナレッジ・画像ライブラリの割り当ての置き換えで共通の処理。`08_backend_additions.md` の「13.」）、
+│   │                     #   processing_jobs.py（文書の埋め込みと画像の特徴の作業者で共通の、状態の扱い。`08_backend_additions.md` の「13.」）、
+│   │                     #   worker_loop.py（5 つの作業者で共通のループ。`08_backend_additions.md` の「13.」）、
 │   │                     #   audit.py（操作ログの記録）、usage.py（利用量の集計）。24_api_usage_audit.md の「7.」）
 │   └── api/
 │       ├── router.py     # /api 配下のルーターをまとめる
-│       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client、
+│       ├── deps.py       # get_current_user・require_admin・get_my_project（参加しているプロジェクト）・get_ollama_client・get_comfyui_client・get_image_embedder_client・get_forma_runner_client・get_voice_client、
 │       │                 #   管理者のルーターを作る admin_router
-│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理）
-│       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（503 への変換。「10.」）
-│       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（503 への変換。「12.」）
+│       ├── errors.py     # API のエラーの文言（detail。ユーザー・プロジェクト・メンバー、LLM の管理・会話、ナレッジ・文書、画像生成モデル・LoRA の管理、画像生成、画像ライブラリ・画像検索、3D モデル、効果音、ボイス）
+│       ├── external_service.py  # API から外部サービスを呼ぶときの共通の処理（call_service_or_503：呼ぶ前にトランザクションを終え、503 に変える。`08_backend_additions.md` の「2.」「9.」）
+│       ├── ollama.py     # API から Ollama を呼ぶときの共通の処理（call_ollama_or_503。503 への変換。`08_backend_additions.md` の「2.」）
+│       ├── comfyui.py    # API から ComfyUI を呼ぶときの共通の処理（call_comfyui_or_503。503 への変換。`08_backend_additions.md` の「4.」）、効果音のモデルを除いた画像生成モデルの一覧（list_image_checkpoints）
+│       ├── image_embedder.py  # API から image-embedder を呼ぶときの共通の処理（call_image_embedder_or_503。503・400 への変換。`08_backend_additions.md` の「5.」）
+│       ├── forma_runner.py    # API から forma-runner を呼ぶときの共通の処理（call_forma_runner_or_503。503・400 への変換。`08_backend_additions.md` の「6.」）
+│       ├── voice.py      # API から voice を呼ぶときの共通の処理（call_voice_or_503。503 への変換。`08_backend_additions.md` の「8.」）
+│       ├── library_images.py  # ライブラリの画像（サムネイル・元の画像）の返し方（管理者の API と画像検索の API で共通）
+│       ├── file_responses.py  # ファイル（生成画像・ライブラリの画像・3D モデル）のバイト列を返す API で共通の値
 │       ├── conversation_stream.py  # メッセージの送信の応答（NDJSON のストリーミング、応答の保存、作成中の会話の登録）。
 │       │                 #   チャットと RAG で共通の流れ（StreamReply・start_reply・ConversationStreamResponse）
 │       ├── chat_stream.py  # チャットの送信の応答（ChatReply：会話の履歴だけを送る）
@@ -99,25 +126,43 @@ backend/
 │           ├── conversations.py   # /api/projects/{id}/conversations...（kind が chat の会話だけ）
 │           ├── rag_conversations.py  # /api/projects/{id}/rag/conversations...
 │           ├── image_generations.py  # /api/projects/{id}/image-generations...・/api/projects/{id}/generated-images/{image_id}
+│           ├── image_search.py    # /api/projects/{id}/image-search・library-images/{image_id}/...・image-libraries/{library_id}/images（25_api_image_search.md）
+│           ├── model3d.py         # /api/projects/{id}/model3d-items...・model3d-guide（3D モデル。26_api_model3d.md）
+│           ├── sound.py           # /api/projects/{id}/sound-generations...（効果音。27_api_sound.md）
+│           ├── voice.py           # /api/projects/{id}/voices・/api/projects/{id}/voice-generations...（ボイス。28_api_voice.md）
 │           ├── admin_users.py     # /api/admin/users...
-│           ├── admin_projects.py  # /api/admin/projects...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジを含む）
+│           ├── admin_projects.py  # /api/admin/projects...（プロジェクトとメンバー）
+│           ├── admin_project_allowances.py  # /api/admin/projects/{id}/...（プロジェクトで許可する LLM・画像生成モデル・LoRA、割り当てるナレッジ・画像ライブラリ。フェーズ19 で admin_projects.py から分けた）
 │           ├── admin_llm_models.py  # /api/admin/llm-models
 │           ├── admin_image_models.py  # /api/admin/image-models・/api/admin/loras
 │           ├── admin_knowledge_bases.py  # /api/admin/knowledge-bases...（ナレッジと文書）
+│           ├── admin_image_libraries.py  # /api/admin/image-libraries...（画像ライブラリと画像）
 │           ├── admin_audit_logs.py  # /api/admin/audit-logs...（操作ログ）
 │           └── admin_usage.py     # /api/admin/usage（利用量。自分の利用量 /api/auth/me/usage は auth.py）
 └── tests/
     ├── conftest.py       # テスト用 DB の準備、TestClient、データを作るフィクスチャ・関数（会話を含む）、共通の定数・admin フィクスチャ、
-    │                     #   Ollama・ComfyUI を偽物に差し替える fake_ollama・fake_comfyui フィクスチャ、送信のテスト（チャット・RAG）で共通の
+    │                     #   Ollama・ComfyUI・voice を偽物に差し替える fake_ollama・fake_comfyui・fake_voice フィクスチャ、送信のテスト（チャット・RAG）で共通の
     │                     #   member・session_token フィクスチャと saved_messages・add_message
     ├── fake_ollama.py    # Ollama の偽物（21_api_llm_chat.md の「7.」）
     ├── fake_comfyui.py   # ComfyUI の偽物（23_api_image.md の「9.」）
+    ├── fake_voice.py     # voice の偽物（28_api_voice.md の「9.」）
+    ├── fake_image_embedder.py  # image-embedder の偽物（25_api_image_search.md）
+    ├── fake_forma_runner.py    # forma-runner の偽物（26_api_model3d.md）
+    ├── http_errors.py    # 接続の失敗でない httpx2 の例外を起こす MockTransport の応答（`08_backend_additions.md` の「9.」）
+    ├── vectors.py        # テストで使う、長さ 1 のベクトル（unit_vector。Ollama・image-embedder の偽物とテストで共通）
     ├── test_health.py
+    ├── test_external_service.py・test_http_service.py
+    ├── test_image_embedder_client.py・test_forma_runner_client.py
     ├── test_auth.py・test_csrf.py・test_initial_admin.py・test_db_commit.py
     ├── test_projects.py・test_admin_users.py・test_admin_projects.py
     ├── test_admin_llm_models.py・test_ollama_client.py・test_conversations.py・test_chat_messages.py
     ├── test_chunking.py・test_admin_knowledge_bases.py・test_project_knowledge_bases.py・test_embedding_worker.py
     ├── test_admin_image_models.py・test_comfyui_client.py・test_image_generations.py・test_image_worker.py・test_image_workflow.py
+    ├── test_sound_generations.py・test_sound_worker.py・test_sound_workflow.py
+    ├── test_voice_client.py・test_voice_generations.py・test_voice_worker.py
+    ├── test_admin_image_libraries.py・test_project_image_libraries.py・test_image_embedding_worker.py・test_image_search.py
+    ├── test_model3d_items.py
+    ├── test_worker_loop.py  # 作業者のループ（`08_backend_additions.md` の「13.」の③）
     ├── streaming.py      # ストリーミングの API を呼ぶテストの道具（AsgiCall・parse_lines。チャットと RAG で共通）
     ├── test_rag_conversations.py
     └── test_audit_logs.py・test_usage.py
@@ -216,224 +261,3 @@ backend/
 4. pytest と Ruff のチェックがすべて通る
 5. ソースを変更すると、自動で再読み込みされる
 6. README.md に backend の起動・テストの手順を追記する
-
-## 9. 認証の作業（`feature/2-auth`）での追加
-
-> ステータス：決定（2026-11-13）
-
-API の仕様は `20_api_auth_user_project.md` の「2. 認証」、テーブルは `30_data_auth_user_project.md` を参照。
-
-### 追加するライブラリ
-
-| 項目 | 採用 | バージョン | 補足 |
-|---|---|---|---|
-| パスワードのハッシュ化 | argon2-cffi | 25.1.0 | Argon2id。Python 3.13 に対応。既定の設定（RFC 9106 の低メモリ向けの設定）を使う |
-
-- 依存する argon2-cffi-bindings は、`uv.lock` で固定する。最新の 26.2.0 は 2026-11-13（当日）の公開のため、1つ前の 26.1.0（2026-08-20 公開）で固定する（公開直後の版の不具合を避けるため）。`pyproject.toml` に `argon2-cffi-bindings==26.1.0` を書く
-- 候補だった pwdlib（0.3.1）は、argon2-cffi を包むライブラリ。使うのは Argon2id だけなので、直接 argon2-cffi を使い、依存を減らす
-
-### 設定値
-
-| 環境変数 | 内容 | 値の例 |
-|---|---|---|
-| `INITIAL_ADMIN_LOGIN_ID` | 最初の管理者のログイン ID | `admin` |
-| `INITIAL_ADMIN_PASSWORD` | 最初の管理者のパスワード（8〜128文字） | `change-me-admin` |
-
-- `.env.example` に上の2つを追加し、docker-compose.yml の `backend` の `environment` で渡す（`${INITIAL_ADMIN_LOGIN_ID:-}` のように、未設定でもエラーにしない）
-- 最初の管理者を作ったあとは、`.env` の値を消してもよい（ユーザーが1人以上いれば使わない）
-- セッションの ID はランダムな文字列を DB で照合するため、署名用の秘密鍵は使わない
-
-### 起動時の処理
-
-- backend の起動時に、`alembic upgrade head` を自動で実行してから Uvicorn を起動する
-  - 最初の管理者を作るには users テーブルが必要なため。手動の `alembic upgrade head` を忘れても動くようにする
-  - Dockerfile の起動コマンドを `sh -c "alembic upgrade head && uvicorn ..."` に変える
-- そのあと、FastAPI の起動時の処理（lifespan）で最初の管理者を作る（`APP_ENV=test` のときは作らない）
-
-### 追加するファイル
-
-```
-backend/
-├── alembic/versions/
-│   └── xxxx_create_users_sessions.py  # users・sessions を作る
-├── app/
-│   ├── main.py                 # lifespan（最初の管理者）と、Content-Type の確認を追加
-│   ├── core/
-│   │   ├── config.py           # INITIAL_ADMIN_* を追加
-│   │   └── security.py         # パスワードのハッシュ化・照合、セッションの ID の生成とハッシュ値
-│   ├── models/
-│   │   ├── user.py
-│   │   └── session.py          # ログインのセッション（UserSession。DB のセッションと区別する）
-│   ├── schemas/
-│   │   └── auth.py             # リクエスト・レスポンスの型（Pydantic）
-│   ├── services/
-│   │   ├── auth.py             # ログイン、ログアウト、セッションの確認、パスワードの変更
-│   │   └── initial_admin.py    # 最初の管理者の作成
-│   └── api/
-│       ├── deps.py             # get_current_user（ログイン必須）、require_admin（管理者のみ）、get_my_project（参加しているプロジェクト）、feature_project（機能が有効なプロジェクト）
-│       └── routes/
-│           └── auth.py         # /api/auth/...
-└── tests/
-    ├── test_auth.py
-    ├── test_initial_admin.py
-    └── test_csrf.py
-```
-
-- `require_admin` は、管理者の API を作る `feature/2-user-project` で使う。この作業では作ってテストだけ書く
-
-### テスト
-
-- ログイン：成功（Cookie の属性、`me` と同じ形）、パスワードの誤り・存在しない ID・無効なユーザーで同じ 401
-- ログイン時に古いセッションが削除される
-- `GET /api/auth/me`：ログインしていない・期限切れのセッション（行も削除される）で 401。`projects` は空の配列（この作業の時点。`feature/2-user-project` からは、参加しているプロジェクトを返す。テストは `test_projects.py`）
-- ログアウト：セッションの行と Cookie が消える。ログインしていなくても 204
-- パスワードの変更：成功で、ほかのセッションだけが消える。今のパスワードの誤りで 400。文字数の誤りで 422
-- `Content-Type` のない POST が 415 になる
-- 最初の管理者：ユーザーが0人なら作る、1人以上なら何もしない、値が未設定・規則に合わないときは作らない
-- `require_admin`：一般ユーザーで 403、管理者で通る
-
-## 10. フェーズ3（チャット）での追加
-
-> ステータス：決定（2026-11-14）
-
-API の仕様は `21_api_llm_chat.md`、テーブルは `31_data_llm_chat.md` を参照。
-
-### HTTP クライアントを httpx2 に切り替える
-
-| 項目 | 採用 | バージョン | 補足 |
-|---|---|---|---|
-| HTTP クライアント | httpx2 | 2.16.0（2026-10-21 公開） | httpx の後継。Pydantic が保守し、API は httpx と同じ。Ollama の呼び出し（`AsyncClient`）と、テストの `TestClient` の両方で使う |
-
-- httpx2 は、Ollama の呼び出しで使うため、`dev` ではなく本体の依存（`dependencies`）に入れる
-- `dev` の httpx 0.28.1 は外す。Starlette の `TestClient` は httpx2 があればそれを使うため、「2.」の非推奨の警告が出なくなる
-- 決めた理由：httpx は更新が止まりがちで、Starlette も httpx2 を求めている。後で切り替えるより、Ollama の呼び出しを書く前に切り替えるほうが手間が少ないため（2026-11-14）
-- 非同期のテストは anyio の pytest プラグイン（`@pytest.mark.anyio`）を使う。anyio は FastAPI の依存として入っているため、pytest-asyncio は入れない
-
-### 設定値
-
-| 環境変数 | 内容 | 値の例 |
-|---|---|---|
-| `OLLAMA_BASE_URL` | Ollama の接続先 | `http://ollama:11434`（既定） |
-
-- docker-compose.yml の `backend` の `environment` で渡し、`depends_on` に `ollama`（`condition: service_started`）を加える。Ollama が動いていなくても、チャット以外の画面は使えるようにする
-- `ollama` の `environment` に `OLLAMA_NUM_PARALLEL: "1"` を加える（応答を1件ずつ作る。`01_architecture.md` の「5.」）
-
-### Ollama の呼び出しの置き場所
-
-- `app/services/ollama.py` に `OllamaClient`（モデルの一覧、チャットのストリーミング）を作り、`app/api/deps.py` の `get_ollama_client` で API に渡す
-- API から Ollama を呼ぶときの共通の処理（503 への変換、呼ぶ前に DB のトランザクションを終える）は `app/api/ollama.py` に置く
-- `AsyncClient` は FastAPI の起動時の処理（lifespan）で1つ作り、終了時に閉じる
-- テストでは、`app.dependency_overrides` で偽物に差し替える（`21_api_llm_chat.md` の「7.」）
-
-### DB との組み合わせ
-
-- DB は同期版のまま使う（「2.」）。ストリーミングの API は `async` で書き、DB の読み書き（ユーザーのメッセージ・応答の保存）は、その時だけ新しい DB のセッションを開いて、スレッドで実行する（`run_in_threadpool`）
-  - ストリーミングの間、DB のセッション（接続）を持ち続けないようにするため
-
-## 11. フェーズ4（RAG）での追加
-
-> ステータス：たたき台（2026-11-19）
-
-API の仕様は `22_api_rag.md`、テーブルは `32_data_rag.md` を参照。
-
-### 追加するライブラリ
-
-| 項目 | 採用 | バージョン | 補足 |
-|---|---|---|---|
-| pgvector の SQLAlchemy 対応 | pgvector | 0.5.1（2026-10-09 公開） | `vector(768)` の列の型と、距離の演算（`cosine_distance`）に使う。ほかのライブラリに依存しない |
-
-- 文書は txt・md だけを扱い、JSON で受け取るため、PDF の読み取り（pypdf など）と python-multipart は入れない（`22_api_rag.md` の「1.」）
-
-### 設定値
-
-| 環境変数 | 内容 | 値の例 |
-|---|---|---|
-| `EMBEDDING_MODEL` | 埋め込みに使う Ollama のモデル | `granite-embedding:278m`（既定） |
-| `EMBEDDING_WORKER_ENABLED` | 埋め込みの作業者を動かすか | `true`（既定）。テストでは `false` |
-
-- `EMBEDDING_MODEL` を次元の違うモデルに変えるときは、列の型の変更が必要（`32_data_rag.md`）
-- `EMBEDDING_WORKER_ENABLED` は、pytest の `tests/conftest.py` で `false` に切り替える（`APP_ENV` と同じやり方）
-
-### 埋め込みの作業者の置き場所
-
-- `app/services/embedding_worker.py` に作り、FastAPI の起動時の処理（lifespan）で asyncio のタスクとして始め、終了時に止める（`OllamaClient` の `AsyncClient` を使う）
-- DB の読み書きは、チャットと同じく、その時だけ新しい DB のセッションを開いてスレッドで実行する（「10.」の「DB との組み合わせ」）
-- Uvicorn は1プロセスで動かすため、作業者は1つだけになる
-
-## 12. フェーズ5（画像生成）での追加
-
-> ステータス：たたき台（2026-11-20）。`feature/5-image-models` で `COMFYUI_BASE_URL` と ComfyUI の呼び出し（一覧）を、`feature/5-image-gen` で生成の呼び出し・`IMAGE_WORKER_ENABLED`・生成の作業者を作った（`IMAGE_WORKER_ENABLED` は `EMBEDDING_WORKER_ENABLED` と同じく docker-compose.yml には書かず、既定の `true` で動かす）
-
-API の仕様は `23_api_image.md`、テーブルは `33_data_image.md` を参照。
-
-### 追加するライブラリ
-
-なし。ComfyUI の呼び出しは httpx2 で行い、進捗の受け取りに WebSocket は使わない（`23_api_image.md` の「1.」）。画像は ComfyUI が作った PNG をそのまま保存するため、画像の処理のライブラリ（Pillow など）も入れない。
-
-### 設定値
-
-| 環境変数 | 内容 | 値の例 |
-|---|---|---|
-| `COMFYUI_BASE_URL` | ComfyUI の接続先 | `http://comfyui:8188`（既定） |
-| `IMAGE_WORKER_ENABLED` | 生成の作業者を動かすか | `true`（既定）。テストでは `false` |
-
-- docker-compose.yml の `backend` の `environment` で `COMFYUI_BASE_URL` を渡し、`depends_on` に `comfyui`（`condition: service_started`）を加える。ComfyUI が動いていなくても、画像生成以外の画面は使えるようにする
-- `IMAGE_WORKER_ENABLED` は、pytest の `tests/conftest.py` で `false` に切り替える（`EMBEDDING_WORKER_ENABLED` と同じやり方）
-
-### ComfyUI の呼び出しと作業者の置き場所
-
-- `app/services/comfyui.py` に `ComfyUIClient` を作り、`app/api/deps.py` の `get_comfyui_client` で API に渡す。`AsyncClient` は lifespan で1つ作り（Ollama とは別。接続先が違うため）、終了時に閉じる
-- API から ComfyUI を呼ぶときの共通の処理（503 への変換、呼ぶ前に DB のトランザクションを終える）は、`app/api/ollama.py` と同じ形で `app/api/comfyui.py` に置く
-- ワークフローの組み立ては `app/services/image_workflow.py`（DB・ComfyUI に依存しない関数）
-- 生成の作業者は `app/services/image_worker.py`。lifespan で asyncio のタスクとして始め、終了時に（ComfyUI の HTTP クライアントを閉じる前に）止める。埋め込みの作業者とは別のタスクにする（Ollama と ComfyUI は別のコンテナで、互いを待たせないため）
-- DB の読み書きは、チャット・埋め込みの作業者と同じく、その時だけ新しい DB のセッションを開いてスレッドで実行する（「10.」の「DB との組み合わせ」）
-- 画像の取得の API は、DB から読んだバイト列を `Response`（`media_type="image/png"`）で返す
-
-## 13. フェーズ7（画像検索）での追加
-
-> ステータス：たたき台（2026-11-25。image-embedder は `feature/7-image-embedder` の実装に合わせて更新）
-
-API の仕様は `25_api_image_search.md`、テーブルは `35_data_image_search.md`、コンテナは `01_architecture.md` を参照。
-
-### backend に追加するライブラリ
-
-なし。`image-embedder` の呼び出しは httpx2 で行う。画像の形式はバイト列の先頭で確かめ、読み込み・サムネイルは `image-embedder` が行うため、backend には Pillow を入れない（「12.」と同じ）。base64 は Python の標準ライブラリ（`base64.b64decode(..., validate=True)`）で戻す。
-
-### backend の設定値
-
-| 環境変数 | 内容 | 値の例 |
-|---|---|---|
-| `IMAGE_EMBEDDER_BASE_URL` | `image-embedder` の接続先 | `http://image-embedder:8000`（既定） |
-| `IMAGE_EMBEDDING_WORKER_ENABLED` | 画像の特徴を作る作業者を動かすか | `true`（既定）。テストでは `false` |
-| `IMAGE_SIMILAR_THRESHOLD` | 類似画像の検索で「ほぼ同じ」とするスコア | `0.80`（既定）。0〜1 |
-
-- docker-compose.yml の `backend` の `environment` で `IMAGE_EMBEDDER_BASE_URL` を渡し、`depends_on` に `image-embedder`（`condition: service_started`）を加える。`image-embedder` が動いていなくても、画像検索以外の画面は使えるようにする
-- `IMAGE_EMBEDDING_WORKER_ENABLED` は、pytest の `tests/conftest.py` で `false` に切り替える（`EMBEDDING_WORKER_ENABLED` と同じやり方）
-- 置き場所は `25_api_image_search.md` の「10.」
-
-### `image-embedder`（新しいコンテナ）
-
-backend とは別のプロジェクトとして、`image-embedder/` に置く。
-
-| 項目 | 採用 | バージョン | 補足 |
-|---|---|---|---|
-| ベースイメージ | `python` | `3.12-slim-bookworm` | ComfyUI と同じ（PyTorch の CPU 版の動作を確かめた組み合わせ） |
-| パッケージ管理 | uv | 0.13.8 | backend と同じ。`pyproject.toml` と `uv.lock` で固定する。PyTorch は CPU 版の配布元（`https://download.pytorch.org/whl/cpu`）から入れる |
-| 機械学習 | torch | 2.15.0（CPU 版） | ComfyUI と同じ |
-| モデルの読み込み | transformers | 5.22.2 | 試し（2026-11-24）で使った版 |
-| 画像の前処理（速い版） | torchvision | 0.29.2（CPU 版） | transformers の画像の前処理の速い版が使う。ComfyUI のイメージ（試しで使った）と同じ版で、試しと同じ特徴になる（`feature/7-image-embedder` で追加。入れないと遅い版の前処理になり、試しと計算が変わるおそれがある。入れた形で、試しと同じ特徴になることを確かめた） |
-| 画像の読み込み・サムネイル | Pillow | 13.0.0 | 試しで使った版（JPEG・PNG・WebP の読み込み、WebP の書き出し） |
-| Web フレームワーク | FastAPI | 0.162.5 | backend と同じ |
-| サーバー | Uvicorn | 0.54.0 | backend と同じ。1 プロセスで動かす |
-| テスト・静的チェック | pytest・Ruff | 9.2.0・0.17.5 | backend と同じ。テストの TestClient に httpx2（2.16.0）も使う |
-
-- ディレクトリ：`image-embedder/app/main.py`（API）、`app/models.py`（モデルの読み込みと特徴の計算）、`app/images.py`（base64・画像の読み込み・サムネイル）、`tests/`、`Dockerfile`、`pyproject.toml`
-- 設定値（環境変数）：`HF_HOME=/models`（`data/image-embedder/hf` をマウントする）、`HF_HUB_OFFLINE=1`、`CHARACTER_MODEL`（既定 `openai/clip-vit-base-patch32`）、`SIMILAR_MODEL`（既定 `facebook/dinov2-base`）、それぞれのリビジョン（`CHARACTER_MODEL_REVISION`・`SIMILAR_MODEL_REVISION`。取得したときのコミットの ID）、`TORCH_NUM_THREADS`（既定 4）、`HF_HUB_DISABLE_PROGRESS_BARS=1`（重みの読み込みの進み具合をログに出さない）。モデル名・リビジョンの既定値は `app/config.py` にも置き、docker-compose.yml で同じ値を渡す（CLIP `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268`、DINOv2 `f9e44c814b77203eaa57a6bdbbd535f21ede1415`。2026-11-24 の試しで取得した版）。設定値は `app/config.py`（pydantic-settings は入れず、標準ライブラリで読む）
-- 前処理は CLIP・DINOv2 とも `AutoImageProcessor` を使う（試しの CLIP は `AutoProcessor` だったが、画像の前処理は同じもので、テキストのトークナイザーを読み込まずに済む）
-- 起動：モデルを読み込んだあと、白い画像で 1 回計算しておく（最初の計算だけ、重みのファイルを読むため 30 秒ほどかかったため。`feature/7-image-embedder` の確認）。起動から使えるまで約 30 秒。Uvicorn は `--reload` を使わない（変更のたびにモデルを読み込み直すと時間がかかるため。コードを変えたら `docker compose restart image-embedder`）
-- モデルの取得：`app/download.py` を作り、`scripts/setup-models.ps1` から `docker compose run --rm --no-deps -e HF_HUB_OFFLINE=0 image-embedder python -m app.download` で呼ぶ。設定・前処理の設定・重み（`model.safetensors`、なければ `pytorch_model.bin`）だけを `snapshot_download` で取る（CLIP の取得する版には safetensors がない）
-- 特徴の計算は、2026-11-24 の試しのスクリプト（`similarity_trial.py`。手元の `data/similarity-trial/` に置いたもので、Git には含めない。`25_api_image_search.md` の「1.」）と同じにする：CLIP は `get_image_features` の結果、DINOv2 は `last_hidden_state` の先頭（CLS）。どちらも長さ 1 に正規化する
-- 特徴の計算は `torch.no_grad()` で、1件ずつ順に行う（API の中で、スレッドが 1 本の `ThreadPoolExecutor` を lifespan で作り、画像の読み込み・サムネイル・計算をそこで実行する。はじめは `asyncio.Lock` とスレッドの形だったが、待っている側が取り消されると Lock が外れて計算が重なりうるため変えた。レビューの指摘）
-- 画像の形式：`Image.open` で読み込みを試す形式を JPEG・PNG・WebP に絞る。Pillow が MPO と判定する JPEG（複数の画像の情報が付いたもの。HDR の情報を持つスマートフォンの写真など）も受け付け、応答の `format` は `JPEG` にする。16 ビットのグレー（`I;16`）は 256 で割って 8 ビットにしてから RGB にする（レビューの指摘）
-- テスト：モデルを読み込まずに動かせるよう、特徴を作る部分を差し替える（`25_api_image_search.md` の「10.」）。コマンドは `docker compose exec image-embedder pytest` など、README.md の「テスト・静的チェック」に足す
-- バックアップ：モデルは `scripts/backup.ps1` の `-IncludeModels` のときに `data/image-embedder/hf` も写す（`07_backup.md` を直す）

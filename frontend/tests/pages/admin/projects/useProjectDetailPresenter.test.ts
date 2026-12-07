@@ -62,7 +62,15 @@ describe('useProjectDetailPresenter', () => {
       description: '説明',
       canSave: false,
     });
-    expect(basic(result).features.map((f) => f.checked)).toEqual([true, false, false, false]);
+    expect(basic(result).features.map((f) => f.checked)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
     expect(result.current.viewProps.archive?.archived).toBe(false);
     expect(result.current.viewProps.members?.rows).toEqual([
       expect.objectContaining({ userId: 2, displayName: '山田', loginId: 'yamada', role: '一般' }),
@@ -82,7 +90,15 @@ describe('useProjectDetailPresenter', () => {
   it('変えた項目（機能は変えた機能だけ）を PATCH で送り、自分の情報を取り直す', async () => {
     vi.mocked(updateProject).mockResolvedValue({
       ...ADMIN_PROJECT,
-      features: { chat: true, image: true, rag: false, image_search: false },
+      features: {
+        chat: true,
+        image: true,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     });
     const result = await renderLoaded();
 
@@ -193,7 +209,15 @@ describe('useProjectDetailPresenter の区画に渡す値', () => {
   it('「利用できる LLM」「利用できるナレッジ」の区画に、プロジェクトの ID と機能の有効・無効を渡す', async () => {
     vi.mocked(fetchAdminProject).mockResolvedValue({
       ...ADMIN_PROJECT,
-      features: { chat: false, image: false, rag: true, image_search: false },
+      features: {
+        chat: false,
+        image: false,
+        rag: true,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     });
 
     const result = await renderLoaded();
@@ -203,17 +227,25 @@ describe('useProjectDetailPresenter の区画に渡す値', () => {
       chatEnabled: false,
       ragEnabled: true,
     });
-    expect(result.current.knowledgeBases).toEqual({ projectId: 1, ragEnabled: true });
+    expect(result.current.knowledgeBases).toEqual({ projectId: 1, featureEnabled: true });
   });
 
   it('「利用できる画像ライブラリ」の区画に、プロジェクトの ID と画像検索の有効・無効を渡す', async () => {
     vi.mocked(fetchAdminProject).mockResolvedValue({
       ...ADMIN_PROJECT,
-      features: { chat: false, image: false, rag: false, image_search: true },
+      features: {
+        chat: false,
+        image: false,
+        rag: false,
+        image_search: true,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     });
 
     const result = await renderLoaded();
 
-    expect(result.current.imageLibraries).toEqual({ projectId: 1, imageSearchEnabled: true });
+    expect(result.current.imageLibraries).toEqual({ projectId: 1, featureEnabled: true });
   });
 });

@@ -15,7 +15,7 @@ dependencies = [
     "argon2-cffi-bindings==26.1.0",
     # Ollama の呼び出しと、テストの TestClient で使う HTTP クライアント（httpx の後継）
     "httpx2==2.16.0",
-    # pgvector の列の型（vector）と、距離の演算に使う（04_backend_base.md の「11.」）
+    # pgvector の列の型（vector）と、距離の演算に使う（08_backend_additions.md の「3.」）
     "pgvector==0.5.1",
 ]
 

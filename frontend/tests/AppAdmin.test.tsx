@@ -161,7 +161,8 @@ describe('プロジェクトの作成からメンバーの追加まで', () => {
     expect(screen.getByRole('button', { name: 'プロジェクトがありません' })).toBeDisabled();
 
     // 作成する
-    await user.click(screen.getByRole('button', { name: 'プロジェクトを追加' }));
+    // 「プロジェクトがありません」はヘッダーにも出るので、画面を読み込み終えるのはボタンで待つ
+    await user.click(await screen.findByRole('button', { name: 'プロジェクトを追加' }));
     const createDialog = screen.getByRole('dialog', { name: 'プロジェクトを追加' });
     await user.type(within(createDialog).getByLabelText('名称'), '新しいプロジェクト');
     await user.click(within(createDialog).getByRole('checkbox', { name: 'チャット' }));
@@ -177,7 +178,15 @@ describe('プロジェクトの作成からメンバーの追加まで', () => {
     expect(JSON.parse(String(createInit?.body))).toEqual({
       name: '新しいプロジェクト',
       description: '',
-      features: { chat: true, image: false, rag: false, image_search: false },
+      features: {
+        chat: true,
+        image: false,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     });
 
     // 自分をメンバーに追加する
@@ -201,6 +210,7 @@ describe('LLM の管理', () => {
     stubApi({
       'GET /api/auth/me': () => Response.json(ADMIN_ME),
       'GET /api/admin/llm-models': () => Response.json([LLM_GEMMA, LLM_QWEN]),
+      'GET /api/admin/llm-imports': () => Response.json([]),
     });
     const user = userEvent.setup();
 

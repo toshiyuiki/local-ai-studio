@@ -81,7 +81,15 @@ describe('useProjectLayoutPresenter', () => {
   it('チャットの画面で、チャットが有効なときだけ、右のカラムに会話の一覧を出す', async () => {
     const chatEnabled = {
       ...projectResponse(PROJECT_B),
-      features: { chat: true, image: true, rag: true, image_search: false },
+      features: {
+        chat: true,
+        image: true,
+        rag: true,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     };
     vi.mocked(fetchProject).mockResolvedValue(chatEnabled);
 
@@ -109,7 +117,15 @@ describe('useProjectLayoutPresenter', () => {
 
     vi.mocked(fetchProject).mockResolvedValue({
       ...projectResponse(PROJECT_B),
-      features: { chat: true, image: true, rag: false, image_search: false },
+      features: {
+        chat: true,
+        image: true,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     });
     const disabled = renderPresenter('/projects/2/rag');
     await waitFor(() => expect(disabled.current.project).not.toBeNull());
@@ -130,9 +146,17 @@ describe('useProjectLayoutPresenter', () => {
   });
 
   describe('左のメニューの項目（17_screen_layout.md の「3.」）', () => {
-    const ALL_FEATURES = { chat: true, image: true, rag: true, image_search: true };
+    const ALL_FEATURES = {
+      chat: true,
+      image: true,
+      rag: true,
+      image_search: true,
+      model3d: true,
+      sound: true,
+      voice: true,
+    };
 
-    it('画像検索が有効なときだけ、画像検索のあとに「画像ライブラリ」を出す', async () => {
+    it('画像検索が有効なときだけ、画像検索のすぐあとに「画像ライブラリ」を出す（3D モデルはその後ろ、効果音・ボイスはさらにその後ろ）', async () => {
       vi.mocked(fetchProject).mockResolvedValue({
         ...projectResponse(PROJECT_B),
         features: ALL_FEATURES,
@@ -147,6 +171,9 @@ describe('useProjectLayoutPresenter', () => {
         { to: '/projects/2/rag', label: 'RAG', icon: 'menu_book' },
         { to: '/projects/2/image-search', label: '画像検索', icon: 'image_search' },
         { to: '/projects/2/image-libraries', label: '画像ライブラリ', icon: 'photo_library' },
+        { to: '/projects/2/model3d', label: '3D モデル', icon: 'view_in_ar' },
+        { to: '/projects/2/sound', label: '効果音', icon: 'graphic_eq' },
+        { to: '/projects/2/voice', label: 'ボイス', icon: 'record_voice_over' },
       ]);
     });
 
@@ -168,7 +195,15 @@ describe('useProjectLayoutPresenter', () => {
       vi.mocked(useAuthenticatedUser).mockReturnValue(ADMIN_ME);
       vi.mocked(fetchProject).mockResolvedValue({
         ...projectResponse(PROJECT_B),
-        features: { chat: false, image: false, rag: false, image_search: false },
+        features: {
+          chat: false,
+          image: false,
+          rag: false,
+          image_search: false,
+          model3d: false,
+          sound: false,
+          voice: false,
+        },
       });
 
       const result = renderPresenter('/projects/2');

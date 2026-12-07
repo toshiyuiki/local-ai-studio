@@ -8,11 +8,21 @@ import pytest
 
 from app.services.comfyui import (
     COMFYUI_CLIENT_ID,
+    COMFYUI_TIMEOUT,
     ComfyUIClient,
     ComfyUIError,
     ComfyUIImage,
     ComfyUIPromptResult,
     ComfyUIUnavailableError,
+    create_http_client,
+)
+from tests.http_errors import broken_gzip_response, raise_too_many_redirects
+
+# 接続の失敗でない httpx2 の例外を起こす応答（08_backend_additions.md の「9.」）
+OTHER_HTTP_ERRORS = pytest.mark.parametrize(
+    "handler",
+    [broken_gzip_response, raise_too_many_redirects],
+    ids=["decoding", "redirects"],
 )
 
 
@@ -23,11 +33,24 @@ def _client(handler: Callable[[httpx2.Request], httpx2.Response]) -> ComfyUIClie
     return ComfyUIClient(http)
 
 
+def test_create_http_client() -> None:
+    """接続先と、タイムアウト（接続 5 秒、読み込み 30 秒）を設定する。"""
+    http = create_http_client("http://comfyui:8188")
+
+    assert str(http.base_url) == "http://comfyui:8188"
+    assert http.timeout == COMFYUI_TIMEOUT
+    assert (http.timeout.connect, http.timeout.read) == (5.0, 30.0)
+
+
 # 一覧の関数と、ComfyUI のパス
 LISTS = pytest.mark.parametrize(
     ("method", "path"),
-    [("list_checkpoints", "/models/checkpoints"), ("list_loras", "/models/loras")],
-    ids=["checkpoints", "loras"],
+    [
+        ("list_checkpoints", "/models/checkpoints"),
+        ("list_loras", "/models/loras"),
+        ("list_text_encoders", "/models/text_encoders"),
+    ],
+    ids=["checkpoints", "loras", "text_encoders"],
 )
 
 
@@ -98,6 +121,17 @@ async def test_list_transport_error(
         await _list(_client(handler), method)
 
 
+@LISTS
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_list_other_http_error(
+    method: str, path: str, handler: Callable[[httpx2.Request], httpx2.Response]
+) -> None:
+    """一覧では、接続の失敗でない httpx2 の例外も ComfyUIUnavailableError（08 の「9.」）。"""
+    with pytest.raises(ComfyUIUnavailableError):
+        await _list(_client(handler), method)
+
+
 # ---- 生成の依頼・履歴の確認・画像の取り出し・取り消し・履歴の後片付け ----
 
 WORKFLOW = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "a"}}}
@@ -110,10 +144,11 @@ CALLS = pytest.mark.parametrize(
         lambda client: client.queue_prompt(WORKFLOW),
         lambda client: client.get_history("p1"),
         lambda client: client.get_image(IMAGE),
+        lambda client: client.get_audio(IMAGE),
         lambda client: client.cancel("p1"),
         lambda client: client.delete_history("p1"),
     ],
-    ids=["queue_prompt", "get_history", "get_image", "cancel", "delete_history"],
+    ids=["queue_prompt", "get_history", "get_image", "get_audio", "cancel", "delete_history"],
 )
 
 
@@ -217,6 +252,32 @@ async def test_get_history_success() -> None:
     )
 
 
+@pytest.mark.anyio
+async def test_get_history_audio() -> None:
+    """PreviewAudio の出力（audio）は、ノードごとの出力の音として返す。
+
+    27_api_sound.md の「2.」。
+    """
+    body = {
+        "p1": {
+            "outputs": {
+                "8": {
+                    "audio": [{"filename": "ComfyUI_00001_.flac", "subfolder": "", "type": "temp"}]
+                }
+            },
+            "status": {"status_str": "success", "completed": True, "messages": []},
+        }
+    }
+
+    result = await _client(lambda _: httpx2.Response(200, json=body)).get_history("p1")
+
+    assert result == ComfyUIPromptResult(
+        succeeded=True,
+        images={},
+        audio={"8": [ComfyUIImage(filename="ComfyUI_00001_.flac", subfolder="", type="temp")]},
+    )
+
+
 @pytest.mark.parametrize(
     "status",
     [
@@ -245,6 +306,8 @@ async def test_get_history_failed(status: dict[str, object]) -> None:
         {"p1": {"outputs": {"7": {"images": "x"}}, "status": {"status_str": "success"}}},
         {"p1": {"outputs": {"7": {"images": [{"filename": 1}]}}, "status": {}}},
         {"p1": {"outputs": {"7": {"images": ["x"]}}, "status": {}}},
+        {"p1": {"outputs": {"8": {"audio": "x"}}, "status": {}}},
+        {"p1": {"outputs": {"8": {"audio": [{"filename": "a.flac"}]}}, "status": {}}},
     ],
     ids=[
         "not-object",
@@ -254,6 +317,8 @@ async def test_get_history_failed(status: dict[str, object]) -> None:
         "images-not-list",
         "filename-not-string",
         "image-not-object",
+        "audio-not-list",
+        "audio-type-missing",
     ],
 )
 @pytest.mark.anyio
@@ -279,6 +344,19 @@ async def test_get_image() -> None:
         "subfolder": "sub",
         "type": "temp",
     }
+
+
+@pytest.mark.anyio
+async def test_get_audio() -> None:
+    """音も GET /view で取り出す（画像と同じ）。"""
+    requests: list[httpx2.Request] = []
+    client = _recording_client(requests, httpx2.Response(200, content=b"fLaCdata"))
+
+    data = await client.get_audio(ComfyUIImage(filename="a.flac", subfolder="", type="temp"))
+
+    assert data == b"fLaCdata"
+    assert requests[0].url.path == "/view"
+    assert dict(requests[0].url.params) == {"filename": "a.flac", "subfolder": "", "type": "temp"}
 
 
 @pytest.mark.anyio
@@ -339,6 +417,18 @@ async def test_transport_error(
         raise error("失敗", request=request)
 
     with pytest.raises(ComfyUIUnavailableError):
+        await call(_client(handler))
+
+
+@CALLS
+@OTHER_HTTP_ERRORS
+@pytest.mark.anyio
+async def test_other_http_error(
+    call: Callable[[ComfyUIClient], Awaitable[object]],
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """一覧以外では、接続の失敗でない httpx2 の例外は ComfyUIError（08 の「9.」）。"""
+    with pytest.raises(ComfyUIError):
         await call(_client(handler))
 
 

@@ -35,6 +35,9 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   'image.generation.create': '画像の生成の作成',
   'image.generation.cancel': '生成の取り消し',
   'image.generation.delete': '生成の削除',
+  // フェーズ24（21_api_llm_chat.md の「9.」）
+  'admin.llm_model.import': 'LLM の取り込み',
+  'admin.llm_model.delete': 'LLM の削除',
   // フェーズ7（25_api_image_search.md の「7.」）
   'admin.project_image_libraries.update': '利用できる画像ライブラリの設定',
   'admin.image_library.create': '画像ライブラリの作成',
@@ -43,6 +46,18 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   'admin.library_image.delete': '画像の削除',
   'admin.library_image.retry': '特徴のやり直し',
   'image_search.search': '画像検索',
+  // フェーズ9（26_api_model3d.md の「6.」）
+  'model3d.item.create': '3D モデルの作成',
+  'model3d.item.update': '3D モデルの名前の変更',
+  'model3d.item.delete': '3D モデルの削除',
+  // フェーズ10（27_api_sound.md の「7.」）
+  'sound.generation.create': '効果音の生成の作成',
+  'sound.generation.cancel': '効果音の生成の取り消し',
+  'sound.generation.delete': '効果音の生成の削除',
+  // フェーズ11（28_api_voice.md の「7.」）
+  'voice.generation.create': 'ボイスの生成の作成',
+  'voice.generation.cancel': 'ボイスの生成の取り消し',
+  'voice.generation.delete': 'ボイスの生成の削除',
 };
 
 /** 操作の日本語。一覧にない操作（backend が先に増やしたなど）は、action をそのまま返す */
@@ -67,6 +82,9 @@ export const AUDIT_ACTION_CATEGORIES: readonly { value: string; label: string }[
   { value: 'rag.', label: 'RAG' },
   { value: 'image.', label: '画像生成' },
   { value: 'image_search.', label: '画像検索' },
+  { value: 'model3d.', label: '3D モデル' },
+  { value: 'sound.', label: '効果音' },
+  { value: 'voice.', label: 'ボイス' },
 ];
 
 /** 対象の種類の日本語（34_data_usage_audit.md の「1.」の target_type） */
@@ -80,6 +98,12 @@ const TARGET_TYPE_LABELS: Record<string, string> = {
   // フェーズ7（25_api_image_search.md の「7.」）
   image_library: '画像ライブラリ',
   library_image: 'ライブラリの画像',
+  // フェーズ9（26_api_model3d.md の「6.」）
+  model3d_item: '3D モデル',
+  // フェーズ10（27_api_sound.md の「7.」）
+  sound_generation: '効果音',
+  // フェーズ11（28_api_voice.md の「7.」）
+  voice_generation: 'ボイス',
 };
 
 /** 対象を「会話 #12」の形にする。ないときは空 */

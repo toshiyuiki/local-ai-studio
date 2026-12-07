@@ -3,7 +3,7 @@
 > ステータス：決定（2026-11-14）
 
 frontend のコードの分け方の決まり。画面（pages）と、処理を持つ部品（components）は、MVP（Model・View・Presenter）の形で作り、表示（View）をできるだけ処理から切り離す。
-ライブラリとバージョン、Docker、テストの実行方法は `05_frontend_base.md` を参照。backend の構成は今のまま（`04_backend_base.md`）。
+ライブラリとバージョン、Docker、テストの実行方法は `05_frontend_base.md` を参照。フェーズ16 以降の共通化・ファイルの分割は `09_frontend_shared.md`。backend の構成は今のまま（`04_backend_base.md`）。
 
 ## 1. 目的
 
@@ -40,6 +40,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 - 名前は `use` で始め、View に渡す値と関数を `viewProps` として返す。ほかに Page が使う値（移る先など）があれば、`viewProps` と並べて返す
 - Context（ログイン状態）、`services/` の関数、React Router のフック（`useNavigate`・`useLocation`）を使ってよい
 - 表示の文言や、どのメッセージを出すかは Presenter（または画面の Model）で決め、View には文字列で渡す
+- Presenter が長くなった（目安 400 行を超えた）画面は、区画ごとのフック（`use<画面><区画>.ts`。例：`useModel3dScriptForm.ts`）に分けてよい。区画のフックは、その区画の状態・問い合わせ・送信を持ち、その区画の View の props（`viewProps`）を返す。ほかの区画や画面の Presenter が使う値・関数（例：読み込みが 403 か、台本の区画の今の入力、台本の区画に写す関数）は `viewProps` と並べて返し、区画どうしは画面の Presenter を通して渡す（3D モデルの画面では、台本の区画 → 詳細の向きだけ）。画面の Presenter（`use<画面>Presenter.ts`）は、プロジェクト・画面のアドレスを読み、区画のフックを呼んで `viewProps` にまとめる。区画のフックは画面の Presenter からだけ呼び、テストは画面の Presenter を通して行う（分ける前のテストをそのまま使う。フェーズ12。`feature/12-model3d-presenter-split`）
 
 ### 状態や処理がない画面・部品
 
@@ -48,7 +49,7 @@ Page ── Presenter（useXxxPresenter） ── Model（services/、画面だ�
 
 ## 3. ディレクトリ構成
 
-> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した
+> `feature/2-user-project`・`refactor/2`・`feature/3-llm-models`・`feature/3-chat` で作ったファイル（2026-11-14）と、`refactor/3` で移したファイル・`feature/4-knowledge`・`feature/4-rag-chat` で作ったファイル（2026-11-19）、`feature/5-image-models` で作ったファイル（2026-11-20）、`feature/6-audit-log`・`feature/6-usage` で作ったファイルと `refactor/6` で足したファイル（2026-11-21）、`feature/7-*` で作ったファイルと `refactor/7` で足し・移したファイル、`feature/8-layout` で変えたファイル（2026-11-26）、`feature/8-image-library-view` で作ったファイルと `refactor/8` で移したファイル（2026-11-27）、フェーズ8のデザインの作業（`feature/8-design-*`・`feature/8-light-theme` など）と `refactor/8-shared` で足した共通の部品（2026-11-28）を反映した。`feature/9-model3d-screen` で作ったファイル（2026-12-03）と、`refactor/9` で足し・移したファイル（2026-12-04）も反映した。`feature/10-sound-screen` で作ったファイル（2026-12-05）と、`refactor/10` で足したファイルも反映した
 
 ```
 frontend/src/
@@ -56,7 +57,8 @@ frontend/src/
 ├── App.tsx                         # ルーティングの定義（11_screen_user_project.md の「1.」）
 ├── queryClient.ts                  # TanStack Query の既定の設定（再試行・ウィンドウに戻ったときの取り直し）
 ├── api/
-│   ├── client.ts                   # HTTP の共通処理（fetch、エラー、401 の扱い、ストリーミングの apiFetchStream、`/api` のアドレスを作る apiUrl）。どの機能にも属さない
+│   ├── client.ts                   # HTTP の共通処理（fetch、エラー、401 の扱い、ストリーミングの apiFetchStream、本文を文字列のまま返す apiFetchText（feature/9-model3d-screen）、
+│   │                               #   `/api` のアドレスを作る apiUrl）。どの機能にも属さない
 │   └── generated/
 │       └── types.gen.ts            # backend の OpenAPI から作った型（手で直さない。「8.」）
 ├── services/                       # Model：複数の画面で使う、React に依存しない処理と型
@@ -78,6 +80,18 @@ frontend/src/
 │   ├── imageSearch/                # 画像検索：imageSearchApi.ts（検索、ライブラリの画像の一覧、サムネイル・元の画像のアドレス）、types.ts、queryKeys.ts、
 │   │                               #   librarySelection.ts（ライブラリの選び方・選択肢・選択欄の値の変換、ライブラリがないときの文言。画像検索と画像ライブラリの画面で共通。
 │   │                               #   refactor/8 で両方の画面の Model から移した）（16_screen_image_search.md）
+│   ├── model3d/                    # 3D モデル：model3dApi.ts（一覧・1 件・作成・名前の変更・削除・LLM 用の説明）、types.ts、queryKeys.ts、
+│   │                               #   paths.ts（画面のアドレス、API のパス（LLM 用の説明を含む）、プレビュー・GLB・STL のアドレスとファイルの種類の型）（18_screen_model3d.md。feature/9-model3d-screen）
+│   ├── sound/                      # 効果音：soundApi.ts（一覧・作成・取り消し・削除）、types.ts、queryKeys.ts、
+│   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（19_screen_sound.md。feature/10-sound-screen）
+│   ├── voice/                      # ボイス：voiceApi.ts（声の一覧、生成の一覧・作成・取り消し・削除）、types.ts、queryKeys.ts（声の一覧・生成の一覧）、
+│   │                               #   paths.ts（API のパス、音（FLAC）のアドレス）（1A_screen_voice.md。feature/11-voice-screen）
+│   ├── generations/
+│   │   ├── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
+│   │   │                           #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
+│   │   └── createError.ts          # 生成の作成のエラーを画面ですることに変える共通の処理（3 画面の toCreateErrorAction が使う。フェーズ18。`09_frontend_shared.md` の「3.」の①）
+│   ├── clipboard/
+│   │   └── clipboard.ts            # クリップボードへの写し（copyText。writeText、なければ execCommand。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen、18 の「8.」で見直し）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
 │   │   ├── types.ts                # 共通の会話・メッセージ・ストリーミングの行の型、会話の種類（chat・rag）
 │   │   ├── conversationKinds.ts    # 種類ごとの API・問い合わせのキー・画面のアドレス・根拠を出すか・一覧の名前の下の文言
@@ -111,12 +125,15 @@ frontend/src/
 │   │   ├── queryKeys.ts
 │   │   ├── validation.ts           # 入力の確認（ログイン ID・表示名・パスワード・名称・説明）
 │   │   ├── format.ts               # ロール・状態・モデルのサイズの表示（日時は text/dateTime.ts、件数は text/countFormat.ts）
+│   │   ├── processingStatus.ts     # ナレッジの文書・画像ライブラリの画像の処理の状態（待機中・処理中の判定・取り直す間隔・表示・色。フェーズ17。`09_frontend_shared.md` の「2.」）
 │   │   └── errorMessages.ts        # エラーの文言（403・detail・エラー番号、Ollama・ComfyUI に接続できない 503）
 │   ├── errors/
-│   │   └── loadErrors.ts           # 利用者の画面（チャット・RAG・画像生成、会話の一覧、自分の利用状況、画像ライブラリ）の読み込みのエラーの判定（403・404）と文言
+│   │   ├── loadErrors.ts           # 利用者の画面（チャット・RAG・画像生成、会話の一覧、自分の利用状況、画像ライブラリ）の読み込みのエラーの判定（403・404）と文言
 │   │                               #   （refactor/5 で conversation/errorMessages.ts から移した。管理画面は admin/errorMessages.ts）
 │   │                               #   取得の状態の型 QueryState と、読み込み中と表示するかの isLoadingQuery（失敗したあとの取り直しの間も読み込み中）は、
 │   │                               #   管理画面（pages/admin/loadStatus.ts）とも共通。404 の判定 isNotFoundError も admin/errorMessages.ts から書き出し直す（refactor/8-shared）
+│   │   └── operationErrors.ts      # 利用者の画面の操作（取り消し・名前の変更・削除）のエラーの文言 toOperationErrorMessage（API のメッセージ、エラー番号。期限切れは出さない）。
+│   │                               #   画像生成と 3D モデルの画面で共通（refactor/9 で両方の画面の Model から移した）
 │   ├── usage/                      # 利用量：usageApi.ts（/api/admin/usage・/api/auth/me/usage）、types.ts、queryKeys.ts
 │   ├── period/
 │   │   └── period.ts               # 期間（今月・先月・期間を指定）から from・to を作る、期間の入力の確認（操作ログ・利用状況の画面）
@@ -124,6 +141,8 @@ frontend/src/
 │   │   └── routeParams.ts          # 画面のアドレスの ID を数値にする
 │   └── text/
 │       ├── charCount.ts            # 文字数の数え方（サロゲートペアを1文字）
+│       ├── tenths.ts               # 小数第 1 位までの数の読み取りと表示（効果音の長さ、ボイスの速さ・強さ・高さ。
+│       │                           #   feature/11-voice-screen で pages/sound/soundForm.ts から移した）
 │       ├── nameInitial.ts          # 表示名の頭文字（ヘッダーのユーザーメニューの丸いアイコン。feature/8-layout）
 │       ├── countFormat.ts          # 件数の表示（「12,034」。管理画面と画像検索の画面。refactor/7 で admin/format.ts から移した）
 │       ├── statusTone.ts           # 状態の文字の色の種類の型 StatusTone（warning・success・danger。画面の Model が状態から決め、View の StatusText が使う。
@@ -169,6 +188,8 @@ frontend/src/
 │   │   ├── ImagePreviewDialog.tsx  # 元の画像を大きく表示するダイアログ（中身は呼び出し側、下に「閉じる」。画像ライブラリの管理画面・
 │   │   │                           #   画像ライブラリの画面・画像検索で共通。refactor/8-shared）
 │   │   ├── ImageThumbnailButton.tsx  # サムネイルのボタン（「○○を大きく表示」。クラスは呼び出し側が渡す。同じ 3 か所で共通。refactor/8-shared）
+│   │   ├── ManualCopyDialog.tsx    # クリップボードに写せなかったときに、手でコピーしてもらうダイアログ（文をすべて選んで出す。3D モデルの説明とエラーのコピー。
+│   │   │                           #   18 の「8.」。feature/12-model3d-clipboard）
 │   │   ├── SaveButton.tsx          # フォームの「保存する」（主ボタン、送信中は「保存中…」。管理画面の詳細の区画と会話の名前の変更で共通。refactor/8-shared）
 │   │   ├── OptionalMessage.tsx     # あるときだけ出すメッセージ（種類と文言。管理画面の区画とパスワードの変更で共通。refactor/8-shared）
 │   │   ├── useAutoResizeTextArea.ts  # 複数行の入力欄の高さを入力に合わせる（メッセージの入力欄。View の中で使う。17 の「11.」）
@@ -176,6 +197,8 @@ frontend/src/
 │   ├── Header.tsx                  # 表示だけ（View のみ）
 │   ├── Sidebar.tsx                 # 表示だけ（View のみ）。項目は呼び出し側が渡す。項目の前に区切りの線を入れられる（separatorBefore。
 │   │                               #   feature/8-layout で、メニューの下に部品を差し込む children を消した）
+│   ├── LazyPage.tsx                # 画面を開いたときに読み込む部品を作る lazyPage（読み込み中・読み込めないときの表示。App.tsx で使う。
+│   │                               #   05 の「4.」の「画面ごとの読み込み」。feature/12-route-code-split）
 │   ├── ProjectFeatureView.tsx      # 表示だけ（View のみ）。機能の画面の見出しと本文（チャット・RAG・画像生成・画像検索が無効なときの画面で使う。
 │   │                               #   refactor/3 で pages/project-feature/ から移した）
 │   ├── user-menu/                  # 処理を持つ部品は、画面と同じ形にする
@@ -190,15 +213,29 @@ frontend/src/
 │   │   ├── FilterSelectView.tsx    # 絞り込みの選択欄（View のみ。型 SelectFilter）
 │   │   ├── PeriodFilterView.tsx    # 期間の選択欄と「期間を指定」の日付の入力欄（View のみ。型 PeriodFilter）
 │   │   └── usePeriodFilter.ts      # 期間の state・「期間を指定」を初めて選んだときの日付・期間の計算の結果と View に渡す値（Presenter で使う共通のフック）
+│   ├── generations/                # 画像生成・効果音・ボイスの生成の一覧で共通（refactor/10。フェーズ18 で View とフックを足した）
+│   │   ├── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
+│   │   ├── useGenerationList.ts    # 生成の一覧の処理（取得・2 秒ごとの取り直し・経過時間・取り消し・削除と確認・一覧の上のエラー）と、
+│   │   │                           #   一覧の View に渡す値。Presenter で使う共通のフック（フェーズ18。`09_frontend_shared.md` の「3.」の③）
+│   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（1 件の中身は各画面の View が渡す。クラス名は 3 画面で共通（`09_frontend_shared.md` の「5.」）。フェーズ18。`09_frontend_shared.md` の「3.」の②）
+│   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18。`09_frontend_shared.md` の「3.」の②）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
-│   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える）
+│   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える。送信の部分は useConversationSend.ts）
+│   │   ├── useConversationSend.ts    # 送信の部分（作成中のやり取り・通信中の送信と通信を切る処理・会話の作成とアドレスの置き換え・
+│   │   │                             #   ストリーム・停止・取り直し）。フェーズ19 で分けた（`09_frontend_shared.md` の「4.」の②）
 │   │   ├── ConversationView.tsx・ConversationMessageListView.tsx・ConversationComposerView.tsx  # 画面・メッセージの一覧・入力欄
 │   │   └── ConversationRenameDialog.tsx・useConversationRenameDialogPresenter.ts・ConversationRenameDialogView.tsx
-│   └── conversation-list/          # チャット・RAG の画面の会話の一覧（ProjectLayout が種類を渡し、右のカラム「会話の履歴」に出す。
-│                                   #   feature/8-layout で、出す場所を左のサイドバーから右のカラムへ変えた）
-│       ├── ConversationList.tsx
-│       ├── useConversationListPresenter.ts
-│       └── ConversationListView.tsx
+│   ├── conversation-list/          # チャット・RAG の画面の会話の一覧（ProjectLayout が種類を渡し、右のカラム「会話の履歴」に出す。
+│   │                               #   feature/8-layout で、出す場所を左のサイドバーから右のカラムへ変えた）
+│   │   ├── ConversationList.tsx
+│   │   ├── useConversationListPresenter.ts
+│   │   └── ConversationListView.tsx
+│   └── model3d-viewer/             # 3D 表示（18_screen_model3d.md の「3.」「4.」。feature/9-model3d-screen）。表示だけの部品（View と同じ扱い。services・contexts・api を使わない）
+│       ├── Model3dViewer.tsx       # 入口。本体を React.lazy で読み込み、読み込み中・本体を読み込めないとき（エラーの境界）の表示を持つ
+│       ├── Model3dViewerCanvas.tsx # 本体（React.lazy で読み込む）。three.js の部分を container に作り、読み込み中・失敗・「向きを戻す」を出す
+│       ├── Model3dViewerFailed.tsx # 「3D 表示を読み込めませんでした」の表示（上の 2 つの部品で共通。refactor/9）
+│       ├── model3dScene.ts         # three.js の部分（WebGLRenderer・GLTFLoader・OrbitControls。React に依存しない。テストではこれを差し替える）
+│       └── model3dViewerProps.ts   # 2 つの部品で共通の props の型と、失敗の文言
 ├── pages/
 │   ├── login/
 │   │   ├── LoginPage.tsx
@@ -227,9 +264,12 @@ frontend/src/
 │   ├── images/                     # /projects/:projectId/images（14_screen_image.md の「3.」）
 │   │   ├── ImagesPage.tsx・useImagesPresenter.ts・ImagesView.tsx
 │   │   ├── ImageGenerationFormView.tsx   # 入力欄
-│   │   ├── ImageGenerationListView.tsx   # 生成の一覧（削除の確認のダイアログを含む）
+│   │   ├── ImageGenerationListView.tsx   # 生成の一覧（共通の components/generations/GenerationListView.tsx に、画像の並び・プロンプト・設定の要約を渡す。フェーズ18）
 │   │   ├── imageGenerationForm.ts        # この画面の Model（入力の確認、本文への変換、同じ設定で入力、選択肢が変わったときの整理）
-│   │   └── imageGenerationList.ts        # この画面の Model（状態の表示、設定の要約、経過時間、取り直すかの判定、エラーの文言）
+│   │   └── imageGenerationList.ts        # この画面の Model（設定の要約、一覧の1件、エラーの文言。状態の表示・経過時間・取り直すかの判定は
+│   │                                     #   services/generations/generationStatus.ts、経過時間の数え直しは components/generations/useElapsedNow.ts
+│   │                                     #   （components/generations/useGenerationList.ts の中で使う）。
+│   │                                     #   取り消し・削除のエラーの文言は services/errors/operationErrors.ts）
 │   ├── image-search/               # /projects/:projectId/image-search（16_screen_image_search.md の「4.」〜「6.」）
 │   │   ├── ImageSearchPage.tsx・useImageSearchPresenter.ts・ImageSearchView.tsx
 │   │   ├── ImageSearchFormView.tsx       # ライブラリ・種類・画像の選択
@@ -238,6 +278,33 @@ frontend/src/
 │   ├── image-libraries/            # /projects/:projectId/image-libraries（一般ユーザーの画像ライブラリの閲覧。16_screen_image_search.md の「8.」）
 │   │   ├── ImageLibrariesPage.tsx・useImageLibrariesPresenter.ts・ImageLibrariesView.tsx  # View はグリッドと元の画像のダイアログを含む
 │   │   └── imageLibrariesModel.ts        # この画面の Model（ライブラリの説明、件数・大きさの文言、エラーの文言）
+│   ├── model3d/                    # /projects/:projectId/model3d/:itemId?（18_screen_model3d.md。feature/9-model3d-screen）
+│   │   ├── Model3dPage.tsx・useModel3dPresenter.ts・Model3dView.tsx  # Presenter は区画のフックをまとめる（プロジェクト・アドレス・403 の取り直し・無効の表示）
+│   │   ├── useModel3dScriptForm.ts       # 台本の区画のフック（入力・作る・LLM 用の説明の取得とコピー・エラーのコピー・手でコピーするダイアログ）。フェーズ12 で分けた
+│   │   ├── useModel3dDetail.ts           # 詳細のフック（1 件の取得・名前の変更・台本を写す・削除・確認のダイアログ）。フェーズ12 で分けた
+│   │   ├── useModel3dList.ts             # 一覧のフック（一覧の取得・カード）。フェーズ12 で分けた
+│   │   ├── model3dPresenterShared.ts     # 区画のフックで共通の処理（区画のフックの引数の型、プロジェクト・一覧の取り直し、変わった 3D モデルのキャッシュへの反映、プロジェクトが変わったら送信を外す）。フェーズ12 で分けた
+│   │   ├── Model3dScriptFormView.tsx     # 台本の区画（LLM 用の説明のコピー、お知らせ、台本のエラーとコピー。手でコピーするダイアログを含む）
+│   │   ├── Model3dDetailView.tsx         # 詳細（3D 表示・プレビュー・名前の変更・数値・知らせ・ダウンロード・台本。確認のダイアログを含む）
+│   │   ├── Model3dListView.tsx           # 自分の 3D モデルの一覧（カード）
+│   │   └── model3dModel.ts               # この画面の Model（入力の確認、文字数・寸法・数値の表示、ダウンロードのファイル名、部品の数の知らせ、
+│   │                                     #   置き換えの確認をするか、エラーの文言。名前の変更・削除のエラーの文言は services/errors/operationErrors.ts）
+│   ├── sound/                      # /projects/:projectId/sound（19_screen_sound.md。feature/10-sound-screen。作りは画像生成と同じ）
+│   │   ├── SoundPage.tsx・useSoundPresenter.ts・SoundView.tsx  # View は一番下にライセンスの説明を出す
+│   │   ├── SoundFormView.tsx             # 入力欄（例のボタン、日本語の注意）
+│   │   ├── SoundGenerationListView.tsx   # 生成の一覧（共通の GenerationListView.tsx に、説明・設定の要約・音（GenerationAudioView.tsx）を渡す。フェーズ18）
+│   │   ├── soundForm.ts                  # この画面の Model（入力の確認、日本語の文字の判定、本文への変換、同じ設定で入力、例・目安の文言）
+│   │   ├── soundGenerationList.ts        # この画面の Model（設定の要約、ダウンロードのファイル名、一覧の1件、送信のエラーの文言）
+│   │   └── soundLicense.ts               # ライセンスの説明の文言と、本文のアドレス
+│   ├── voice/                      # /projects/:projectId/voice（1A_screen_voice.md。feature/11-voice-screen。作りは効果音と同じ）
+│   │   ├── VoicePage.tsx・useVoicePresenter.ts・VoiceView.tsx  # View は一番下にライセンスの説明（リンク付き）を出す
+│   │   ├── VoiceFormView.tsx             # 入力欄（文字数、声・スタイルの選択欄（読み込み中・声がない・エラーの表示）、数値と説明）
+│   │   ├── VoiceGenerationListView.tsx   # 生成の一覧（共通の GenerationListView.tsx に、音の長さ・文章・設定の要約・音（GenerationAudioView.tsx）を渡す。フェーズ18）
+│   │   ├── voiceForm.ts                  # この画面の Model（入力の確認、文字数の表示、声を変えたときのスタイルの選び直し、最初の声、
+│   │   │                                 #   選択肢、本文への変換、同じ設定で入力、説明・目安の文言。
+│   │   │                                 #   声・スタイルの選択欄の状態 toVoiceSelectState と、声がないときの文言。refactor/11 で Presenter から移した）
+│   │   ├── voiceGenerationList.ts        # この画面の Model（設定の要約、音の長さ、ダウンロードのファイル名、一覧の1件、送信のエラーの文言）
+│   │   └── voiceLicense.ts               # ライセンスの説明の文（リンクの部分とアドレス）
 │   ├── project-feature/            # /projects/:projectId（最初の機能へ移る。feature/5-image-gen で「準備中」の画面を消した。
 │   │                               #   feature/7-image-libraries で画像検索の仮の「準備中」の画面を置き、feature/7-image-search で消した）
 │   │   └── ProjectIndexPage.tsx・useProjectIndexPresenter.ts
@@ -260,7 +327,7 @@ frontend/src/
 │   │   │   ├── KnowledgeBaseDetailPage.tsx・useKnowledgeBaseDetailPresenter.ts・KnowledgeBaseDetailView.tsx
 │   │   │   ├── KnowledgeDocumentsSection.tsx・useKnowledgeDocumentsPresenter.ts・KnowledgeDocumentsSectionView.tsx  # 詳細の「文書」の区画（Page が組み立てて View に渡す）
 │   │   │   ├── documentFile.ts     # 文書のファイルの確認（拡張子・大きさ・UTF-8・文字数）
-│   │   │   ├── knowledgeDocuments.ts  # 文書の表の行、取り直すかの判定、文言
+│   │   │   ├── knowledgeDocuments.ts  # 文書の表の行、文言（取り直すかの判定は services/admin/processingStatus.ts）
 │   │   │   └── knowledgeBaseForm.ts  # 変えた項目の取り出し、アーカイブの確認の文言
 │   │   ├── image-libraries/        # /admin/image-libraries（画像ライブラリの一覧・詳細・画像の追加。16_screen_image_search.md の「2.」「3.」）
 │   │   │   └── knowledge-bases/ と同じ分け方（一覧・作成のダイアログ・詳細・画像の区画・画像の追加のダイアログと、その Model）
@@ -279,19 +346,20 @@ frontend/src/
 │   │       ├── MemberAddDialog.tsx・useMemberAddDialogPresenter.ts・MemberAddDialogView.tsx
 │   │       ├── ProjectLlmModelsSection.tsx・useProjectLlmModelsPresenter.ts・ProjectLlmModelsSectionView.tsx  # 詳細の「利用できる LLM」の区画（Page が組み立てて View に渡す）
 │   │       ├── projectLlmModels.ts  # この区画だけで使う Model（並べる LLM、注意の文言）
-│   │       ├── ProjectKnowledgeBasesSection.tsx・useProjectKnowledgeBasesPresenter.ts・ProjectKnowledgeBasesSectionView.tsx  # 詳細の「利用できるナレッジ」の区画
-│   │       ├── projectKnowledgeBases.ts  # この区画だけで使う Model（並べるナレッジ、注意の文言）
-│   │       ├── ProjectImageLibrariesSection.tsx・useProjectImageLibrariesPresenter.ts・ProjectImageLibrariesSectionView.tsx  # 詳細の「利用できる画像ライブラリ」の区画
-│   │       ├── projectImageLibraries.ts  # この区画だけで使う Model（並べる画像ライブラリ、注意の文言）
+│   │       ├── ProjectAssignmentSection.tsx・useProjectAssignmentPresenter.ts・ProjectAssignmentSectionView.tsx  # 詳細の「利用できるナレッジ」「利用できる画像ライブラリ」の区画（kind で切り替える。フェーズ16 でまとめた。`09_frontend_shared.md` の「1.」）
+│   │       ├── projectAssignments.ts  # この区画だけで使う Model（区画ごとの文言、並べるもの、注意の文言）
 │   │       ├── ProjectImageAllowanceSection.tsx・useProjectImageAllowancePresenter.ts・ProjectImageAllowanceSectionView.tsx  # 詳細の「利用できる画像生成モデル」「利用できる LoRA」の区画（kind で切り替える）
 │   │       ├── projectImageAllowances.ts  # この区画だけで使う Model（区画ごとの文言、注意の文言）
 │   │       ├── sameSet.ts          # 許可・割り当ての区画で共通の Model（2つの集まりが同じか。チェックを変えたかの判定。refactor/8-shared で
-│   │       │                       #   projectKnowledgeBases.ts の sameIds・projectLlmModels.ts の sameNames を 1 つにした）
+│   │       │                       #   projectKnowledgeBases.ts（今の projectAssignments.ts）の sameIds・projectLlmModels.ts の sameNames を 1 つにした）
 │   │       ├── FeatureCheckboxesView.tsx  # 有効な機能のチェックボックス（追加と詳細で使う）
 │   │       ├── useRefreshAfterProjectChange.ts  # プロジェクト・メンバーを変えたあとに、関係するデータを最新にする（Presenter で共通に使うフック）
 │   │       └── projectForm.ts      # この画面だけで使う Model（変えた項目の取り出し、確認の文言）
 │   └── NotFoundPage.tsx            # 状態も処理もない画面（Page だけ）
-└── styles/                     # variables.css（CSS 変数。03 の「4.」）・global.css
+└── styles/                     # variables.css（CSS 変数。03 の「4.」）・global.css（global/ の下のファイルを順に @import するだけ）
+    └── global/                 # 全体のスタイルを、元の続いた範囲で分けたもの（base・layout・controls・auth・header-menus・
+                                #   tables-dialogs・admin・conversation・images・sound-voice・admin-lists・image-libraries・
+                                #   image-search・model3d。`09_frontend_shared.md` の「4.」の①。読み込む順を変えない）
 ```
 
 - `frontend/public/favicon.svg`：ファビコン（ロゴと同じ絵柄。03 の「4.」。`feature/8-design-base`）
@@ -342,7 +410,7 @@ frontend/src/
 
 | 対象のファイル | 禁止する import |
 |---|---|
-| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx` | `services/`・`contexts/`・`api/` |
+| `**/*View.tsx`、`components/ui/**`、`components/Header.tsx`、`components/Sidebar.tsx`、`components/LazyPage.tsx`（画面ごとの読み込み。`feature/12-route-code-split` で追加）、`components/model3d-viewer/**`（3D 表示。`feature/9-model3d-screen` で追加。three.js を使う `model3dScene.ts` も含む。three は禁止の対象ではない） | `services/`・`contexts/`・`api/` |
 | `services/**` | `react`・`react-router`・`contexts/` |
 | `layouts/**` | `pages/`（`refactor/3` で追加） |
 
@@ -380,7 +448,7 @@ frontend/src/
 
 ### サーバーのデータ（TanStack Query）
 
-- `useQuery`・`useMutation` は Presenter の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
+- `useQuery`・`useMutation` は Presenter（区画のフックに分けた画面は、区画のフック。「2.」）の中で使う。API を呼ぶ関数は `services/` に置き、`useQuery` の `queryFn` に渡す
 - 問い合わせのキー（queryKey）は、機能ごとに `services/<機能>/queryKeys.ts` にまとめる（変更のあとに、一覧を取り直す指定で使うため）。React に依存しない値なので `services/` に置ける
 - ログイン状態（AuthContext）は、今の作りのまま（TanStack Query に移さない）
 
@@ -424,7 +492,7 @@ frontend/src/
 
 - 仕様は `03_ui_policy.md` の「4.」の「明るいテーマ」、ユーザーメニューは `17_screen_layout.md` の「5.」
 - Model `services/theme/themePreference.ts`：選択の型 `ThemePreference`（`system`・`dark`・`light`）、`localStorage` への保存と読み出し（使えないときは例外を出さず「暗い」）、選択と OS の設定から実際のテーマ（`dark`・`light`）を決める関数。React に依存しない
-- `contexts/ThemeContext.tsx`：選択を状態に持ち、実際のテーマを `document.documentElement` の `data-theme` に付ける。「OS に合わせる」の間は `matchMedia('(prefers-color-scheme: light)')` の変化を聞く。フック `useTheme`（選択と、選択を変える関数）を書き出す（このファイルも `react-refresh/only-export-components` を無効にしてよい）。`App` の外側（`AuthProvider` と同じ所）に置く
+- `contexts/ThemeContext.tsx`：選択を状態に持ち、実際のテーマを `document.documentElement` の `data-theme` に付ける。「OS に合わせる」の間は `matchMedia('(prefers-color-scheme: light)')` の変化を聞く。ほかのタブで選び直したときは `storage` イベントで読み直す（フェーズ20。`09_frontend_shared.md` の「6.」）。フック `useTheme`（選択と、選択を変える関数）を書き出す（このファイルも `react-refresh/only-export-components` を無効にしてよい）。`App` の外側（`AuthProvider` と同じ所）に置く
 - `index.html` の `<head>` の小さいスクリプト：画面を描く前に、覚えた選択から `data-theme` を付ける（一瞬だけ暗いテーマが出ないように）。保存の名前と決め方は `themePreference.ts` と同じにする（どちらかを変えたらもう一方も直す。テストで同じ結果になることを確かめる）
 - ユーザーメニューの Presenter が `useTheme` を使い、View に選択と選ぶ関数を渡す
 

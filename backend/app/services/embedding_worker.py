@@ -4,7 +4,7 @@ backend の起動時（app/main.py の lifespan）に asyncio のタスクとし
 pending の文書を ID の古い順に1件ずつ取り出し、チャンクに分けて Ollama で埋め込み、保存する。
 
 DB の読み書きは、その時だけ新しい DB のセッションを開いてスレッドで実行し、Ollama を待つ間は
-トランザクションを持たない（04_backend_base.md の「10.」「11.」）。
+トランザクションを持たない（08_backend_additions.md の「2.」「3.」）。
 テストでは作業者を始めず（EMBEDDING_WORKER_ENABLED=false）、process_next_document を直接呼ぶ。
 """
 
@@ -12,20 +12,16 @@ import logging
 from dataclasses import dataclass
 from itertools import batched
 
-import anyio
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import Document, DocumentChunk
 from app.models.knowledge import (
     DOCUMENT_ERROR_MESSAGE_MAX_LENGTH,
-    DOCUMENT_STATUS_ERROR,
-    DOCUMENT_STATUS_PENDING,
-    DOCUMENT_STATUS_PROCESSING,
     DOCUMENT_STATUS_READY,
 )
+from app.services import processing_jobs
 from app.services.auth import now
 from app.services.chunking import split_into_chunks
 from app.services.embedding import EMBEDDING_MODEL_NOT_FOUND_MESSAGE, has_embedding_dimensions
@@ -34,6 +30,7 @@ from app.services.ollama import (
     OllamaEmbedModelNotFoundError,
     OllamaUnavailableError,
 )
+from app.services.worker_loop import run_worker_loop
 
 logger = logging.getLogger(__name__)
 
@@ -65,45 +62,17 @@ def reset_processing_documents() -> int:
 
     起動したときに1回だけ呼ぶ。戻した文書の数を返す。
     """
-    with SessionLocal() as db:
-        result = db.execute(
-            update(Document)
-            .where(Document.status == DOCUMENT_STATUS_PROCESSING)
-            .values(status=DOCUMENT_STATUS_PENDING, updated_at=now())
-        )
-        db.commit()
-        return result.rowcount
+    return processing_jobs.reset_processing(_DOCUMENT_KIND)
 
 
 def _claim_next_document() -> _ClaimedDocument | None:
-    """pending の文書を ID の古い順に1件取り出し、processing にする（なければ None）。
-
-    行をロックして取り出す。ほかの処理（削除など）がロックしている行は飛ばす。
-    """
-    with SessionLocal() as db:
-        document = db.scalars(
-            select(Document)
-            .where(Document.status == DOCUMENT_STATUS_PENDING)
-            .order_by(Document.id)
-            .limit(1)
-            .with_for_update(skip_locked=True)
-        ).one_or_none()
-        if document is None:
-            return None
-        document.status = DOCUMENT_STATUS_PROCESSING
-        document.updated_at = now()
-        db.commit()
-        return _ClaimedDocument(id=document.id, content=document.content)
+    """pending の文書を ID の古い順に1件取り出し、processing にする（なければ None）。"""
+    return processing_jobs.claim_next(_DOCUMENT_KIND)
 
 
 def _lock_processing_document(db: Session, document_id: int) -> Document | None:
     """文書の行をロックして返す。削除された・processing でないときは None。"""
-    document = db.scalars(
-        select(Document).where(Document.id == document_id).with_for_update()
-    ).one_or_none()
-    if document is None or document.status != DOCUMENT_STATUS_PROCESSING:
-        return None
-    return document
+    return processing_jobs.lock_processing(db, _DOCUMENT_KIND, document_id)
 
 
 def _save_ready(
@@ -137,15 +106,12 @@ def _save_error(document_id: int, message: str) -> bool:
 
     文書が削除されていた・processing でなかったときは、何もせずに False を返す。
     """
-    with SessionLocal() as db:
-        document = _lock_processing_document(db, document_id)
-        if document is None:
-            return False
-        document.status = DOCUMENT_STATUS_ERROR
-        document.error_message = message[:DOCUMENT_ERROR_MESSAGE_MAX_LENGTH]
-        document.updated_at = now()
-        db.commit()
-        return True
+    return processing_jobs.save_error(_DOCUMENT_KIND, document_id, message)
+
+
+def _return_to_pending(document_id: int) -> None:
+    """processing の文書を pending に戻す（削除された・processing でないときは何もしない）。"""
+    processing_jobs.return_to_pending(_DOCUMENT_KIND, document_id)
 
 
 async def _embed_chunks(ollama: OllamaClient, model: str, chunks: list[str]) -> list[list[float]]:
@@ -194,29 +160,16 @@ async def process_next_document(ollama: OllamaClient, model: str) -> bool:
     return True
 
 
-def _return_to_pending(document_id: int) -> None:
-    """processing の文書を pending に戻す（削除された・processing でないときは何もしない）。"""
-    with SessionLocal() as db:
-        document = _lock_processing_document(db, document_id)
-        if document is None:
-            return
-        document.status = DOCUMENT_STATUS_PENDING
-        document.updated_at = now()
-        db.commit()
-
-
 async def _record_error(document_id: int, message: str) -> None:
-    """文書を error にする。
-
-    error にできないとき（DB に一時的に接続できないなど）は、pending に戻して後でやり直す。
-    それもできないときは、例外を呼び出し側（ループ）に投げる（文書は processing のまま残り、
-    次の起動で pending に戻る）。
-    """
-    try:
-        await run_in_threadpool(_save_error, document_id, message)
-    except Exception:
-        logger.exception("文書（ID %s）のエラーの記録で、エラーが発生しました", document_id)
-        await run_in_threadpool(_return_to_pending, document_id)
+    """文書を error にする。できないときは pending に戻す（processing_jobs.record_error）。"""
+    await processing_jobs.record_error(
+        document_id,
+        message,
+        save_row_error=_save_error,
+        return_row_to_pending=_return_to_pending,
+        logger=logger,
+        label="文書",
+    )
 
 
 async def run_embedding_worker(
@@ -227,18 +180,19 @@ async def run_embedding_worker(
     最初に processing の文書を pending に戻してから、pending の文書を1件ずつ処理する。
     pending の文書がない・DB のエラーのときは、idle_seconds 秒待ってから確かめ直す。
     """
-    reset_done = False
-    while True:
-        try:
-            if not reset_done:
-                count = await run_in_threadpool(reset_processing_documents)
-                reset_done = True
-                if count:
-                    logger.info("処理中だった文書 %s 件を、埋め込みの待ちに戻しました", count)
-            processed = await process_next_document(ollama, model)
-        except Exception:
-            # DB に接続できないときなど。作業者は止めずに、待ってから続ける
-            logger.exception("埋め込みの作業者で、エラーが発生しました")
-            processed = False
-        if not processed:
-            await anyio.sleep(idle_seconds)
+    await run_worker_loop(
+        reset_processing_documents,
+        lambda: process_next_document(ollama, model),
+        logger=logger,
+        reset_message="処理中だった文書 %s 件を、埋め込みの待ちに戻しました",
+        error_message="埋め込みの作業者で、エラーが発生しました",
+        idle_seconds=idle_seconds,
+    )
+
+
+# 文書の状態の扱い（processing_jobs.py）に渡すもの
+_DOCUMENT_KIND = processing_jobs.ProcessingKind(
+    table=Document,
+    error_message_max_length=DOCUMENT_ERROR_MESSAGE_MAX_LENGTH,
+    to_claimed=lambda document: _ClaimedDocument(id=document.id, content=document.content),
+)

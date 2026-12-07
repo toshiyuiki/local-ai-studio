@@ -18,12 +18,12 @@ export type ImagesViewProps = {
 // 画像生成の画面の表示（14_screen_image.md の「3.」）。上に入力欄、下に生成の一覧（新しい順）
 export default function ImagesView(props: ImagesViewProps) {
   return (
-    <div className="images-page">
+    <div className="feature-page">
       <h1>{props.title}</h1>
       {props.form ? (
         <ImageGenerationFormView {...props.form} />
       ) : (
-        <p className="images-page__unavailable">{props.formUnavailableMessage}</p>
+        <p className="feature-page__unavailable">{props.formUnavailableMessage}</p>
       )}
       <ImageGenerationListView {...props.list} />
     </div>

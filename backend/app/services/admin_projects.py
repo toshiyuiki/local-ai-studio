@@ -1,5 +1,6 @@
 """プロジェクトとメンバーの管理（管理者向け）。"""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.commit import commit_or_raise, flush_or_raise
 from app.models import Project, ProjectMember, User
+from app.models.project import FEATURES, Feature, feature_column
 from app.services.audit import Actor, changed_values, record_audit
 from app.services.auth import now
 
@@ -78,25 +80,21 @@ def create_project(
     name: str,
     description: str,
     *,
-    chat: bool,
-    image: bool,
-    rag: bool,
-    image_search: bool,
+    features: Mapping[Feature, bool],
 ) -> ProjectWithCount:
     """プロジェクトを作る。名称が使われていれば ProjectNameTakenError。
 
-    actor は操作する管理者（操作ログに記録する）。
+    actor は操作する管理者（操作ログに記録する）。features はすべての機能の有効・無効。
     """
     if _name_taken(db, name):
         raise ProjectNameTakenError
+    # 機能の並びを FEATURES にそろえる（操作ログの features の順にもなる）
+    all_features = {feature: features[feature] for feature in FEATURES}
     created_at = now()
     project = Project(
         name=name,
         description=description,
-        chat_enabled=chat,
-        image_enabled=image,
-        rag_enabled=rag,
-        image_search_enabled=image_search,
+        **{feature_column(feature): value for feature, value in all_features.items()},
         is_archived=False,
         created_at=created_at,
         updated_at=created_at,
@@ -111,16 +109,7 @@ def create_project(
         project_id=project.id,
         target_type="project",
         target_id=project.id,
-        detail={
-            "name": name,
-            "description": description,
-            "features": {
-                "chat": chat,
-                "image": image,
-                "rag": rag,
-                "image_search": image_search,
-            },
-        },
+        detail={"name": name, "description": description, "features": all_features},
     )
     _commit_project(db)
     return ProjectWithCount(project=project, member_count=0)
@@ -133,13 +122,10 @@ def update_project(
     *,
     name: str | None = None,
     description: str | None = None,
-    chat: bool | None = None,
-    image: bool | None = None,
-    rag: bool | None = None,
-    image_search: bool | None = None,
+    features: Mapping[Feature, bool] | None = None,
     is_archived: bool | None = None,
 ) -> Project:
-    """プロジェクトを変更する。None の項目は変えない。
+    """プロジェクトを変更する。None の項目は変えない（features は、入れた機能だけを変える）。
 
     名称が使われていれば ProjectNameTakenError。
     値が今と違う項目があれば、操作ログ（admin.project.update）を記録する（features は、
@@ -152,26 +138,22 @@ def update_project(
     detail: dict[str, object] = changed_values(
         project, {"name": name, "description": description, "is_archived": is_archived}
     )
-    features = {
-        feature: value
-        for feature, value in {
-            "chat": chat,
-            "image": image,
-            "rag": rag,
-            "image_search": image_search,
-        }.items()
-        if value is not None and getattr(project, f"{feature}_enabled") != value
+    # 送った機能を FEATURES の順に並べる
+    given_features = {
+        feature: features[feature] for feature in FEATURES if features and feature in features
     }
-    if features:
-        detail["features"] = features
+    changed_features = {
+        feature: value
+        for feature, value in given_features.items()
+        if getattr(project, feature_column(feature)) != value
+    }
+    if changed_features:
+        detail["features"] = changed_features
 
-    changes = {
+    changes: dict[str, object] = {
         "name": name,
         "description": description,
-        "chat_enabled": chat,
-        "image_enabled": image,
-        "rag_enabled": rag,
-        "image_search_enabled": image_search,
+        **{feature_column(feature): value for feature, value in given_features.items()},
         "is_archived": is_archived,
     }
     changed = False

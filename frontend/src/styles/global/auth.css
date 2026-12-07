@@ -1,0 +1,49 @@
+/* ログイン画面（残りの高さの中央にフォーム、画面の下にフッター） */
+.login-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.login-page__body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ログイン画面のフッターは固定しない（画面の高さで収まるため） */
+.login-page .app-footer {
+  position: static;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 360px;
+  padding: var(--space-lg);
+}
+
+.login-form__service {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+
+.login-form__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* パスワードの変更画面 */
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 400px;
+}

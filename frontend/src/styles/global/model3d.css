@@ -1,0 +1,253 @@
+/* 3D モデルの画面（18_screen_model3d.md の「3.」）。外側・見出し・すりガラスのカードは上の画像の画面と共通 */
+.model3d-script form,
+.model3d-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+}
+
+.model3d-script__help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.model3d-script__help p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+/* 台本：等幅のフォント、行を折り返さない */
+.model3d-script__script {
+  font-family: var(--font-mono);
+  white-space: pre;
+  overflow-x: auto;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.model3d-script__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.model3d-script__length,
+.model3d-detail__date {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 台本のエラー（400）：警告の色。横に「コピー」 */
+.model3d-script__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.model3d-script__error-text,
+.model3d-detail__warning {
+  display: flex;
+  flex: 1;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--warning);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.model3d-script__error-icon,
+.model3d-detail__warning-icon {
+  flex: none;
+  margin-top: 2px;
+  font-size: var(--icon-sm);
+}
+
+/* 詳細：左に 3D 表示、右にプレビュー（狭いときは縦に並べる） */
+.model3d-detail__views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-md);
+}
+
+.model3d-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* 3D 表示の背景は画面のテーマの色（three.js の背景は透明） */
+.model3d-viewer__stage {
+  height: 320px;
+  overflow: hidden;
+  touch-action: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.model3d-viewer__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.model3d-viewer__status {
+  margin: 0;
+}
+
+.model3d-viewer__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.model3d-detail__preview-link {
+  display: block;
+  align-self: start;
+}
+
+.model3d-detail__preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.model3d-detail__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.model3d-detail__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.model3d-detail__rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.model3d-detail__rename-actions,
+.model3d-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.model3d-detail__stats {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Forma の注意（英文のまま。小さく） */
+.model3d-detail__forma-warnings {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.model3d-detail__forma-warnings-title {
+  margin: 0;
+}
+
+.model3d-detail__forma-warnings ul {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-md);
+}
+
+.model3d-detail__script summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.model3d-detail__script pre {
+  max-height: 400px;
+  margin: var(--space-sm) 0 0;
+  overflow: auto;
+}
+
+/* 自分の 3D モデルの一覧（カードのグリッド） */
+.model3d-list__title {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-lg);
+}
+
+.model3d-list__empty {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.model3d-list__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.model3d-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-xs);
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast);
+}
+
+.model3d-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* 開いているカードの印 */
+.model3d-card--selected {
+  background: var(--accent-soft-bg);
+  border-color: var(--accent-soft-border);
+}
+
+.model3d-card__preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.model3d-card__title {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model3d-card__warning {
+  margin-right: var(--space-xs);
+  color: var(--warning);
+}
+
+.model3d-card__date {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}

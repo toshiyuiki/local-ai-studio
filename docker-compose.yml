@@ -1,5 +1,5 @@
 # ローカルAIスタジオ：Docker Compose 定義
-# db / ollama / comfyui / image-embedder / backend / frontend（CPU のみで動作）
+# db / ollama / comfyui / image-embedder / forma-runner / voice / backend / frontend（CPU のみで動作）
 name: local-ai-studio
 
 services:
@@ -55,6 +55,8 @@ services:
       # モデルはホストから直接ファイルを置けるようにフォルダをマウントする
       - ./data/comfyui/models/checkpoints:/app/ComfyUI/models/checkpoints
       - ./data/comfyui/models/loras:/app/ComfyUI/models/loras
+      # 効果音の文章の読み取りのモデル（T5。27_api_sound.md の「2.」）
+      - ./data/comfyui/models/text_encoders:/app/ComfyUI/models/text_encoders
       - ./data/comfyui/output:/app/ComfyUI/output
       - ./data/comfyui/input:/app/ComfyUI/input
     ports:
@@ -71,7 +73,7 @@ services:
       HF_HUB_OFFLINE: "1"
       # 重みの読み込みの進み具合（ログが長くなる）を出さない
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
-      # モデルと、取得したときのコミットの ID（04_backend_base.md の「13.」）
+      # モデルと、取得したときのコミットの ID（08_backend_additions.md の「5.」）
       CHARACTER_MODEL: openai/clip-vit-base-patch32
       CHARACTER_MODEL_REVISION: 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268
       SIMILAR_MODEL: facebook/dinov2-base
@@ -82,6 +84,39 @@ services:
       - ./data/image-embedder/hf:/models
     ports:
       - "${IMAGE_EMBEDDER_PORT:-8100}:8000"
+
+  # 3D モデルの台本を計算する API（Forma の CLI + FastAPI。26_api_model3d.md の「2.」）
+  # 保存するデータを持たない。秘密の値（DB のパスワードなど）は渡さない
+  forma-runner:
+    build: ./forma-runner
+    image: local-ai-studio/forma-runner:dev
+    restart: unless-stopped
+    environment:
+      # 1 本の計算の上限（秒）と、できた GLB の上限（MB）。backend にも同じ値を渡す
+      FORMA_TIME_LIMIT_SEC: ${FORMA_TIME_LIMIT_SEC:-10}
+      FORMA_MAX_OUTPUT_MB: ${FORMA_MAX_OUTPUT_MB:-10}
+      # 1 本の計算のメモリの上限（MB）
+      FORMA_MEMORY_LIMIT_MB: "1024"
+    volumes:
+      - ./forma-runner:/app
+    ports:
+      - "${FORMA_RUNNER_PORT:-8180}:8000"
+
+  # 日本語の文章から声を作る API（Style-Bert-VITS2 + FastAPI。28_api_voice.md の「2.」）
+  # BERT と声は data/voice に置く（scripts/setup-models.ps1）。秘密の値（DB のパスワードなど）は渡さない
+  voice:
+    build: ./voice
+    image: local-ai-studio/voice:dev
+    restart: unless-stopped
+    environment:
+      VOICE_BERT_DIR: /models/bert
+      VOICE_MODELS_DIR: /models/voices
+      TORCH_NUM_THREADS: "8"
+    volumes:
+      - ./voice:/app
+      - ./data/voice:/models:ro
+    ports:
+      - "${VOICE_PORT:-8190}:8000"
 
   # バックエンド（FastAPI）
   backend:
@@ -103,10 +138,21 @@ services:
       COMFYUI_BASE_URL: http://comfyui:8188
       # image-embedder の接続先（25_api_image_search.md の「2.」）
       IMAGE_EMBEDDER_BASE_URL: http://image-embedder:8000
+      # forma-runner の接続先と、3D モデルの上限（26_api_model3d.md の「2.」。forma-runner と同じ値）
+      FORMA_RUNNER_BASE_URL: http://forma-runner:8000
+      FORMA_TIME_LIMIT_SEC: ${FORMA_TIME_LIMIT_SEC:-10}
+      FORMA_MAX_OUTPUT_MB: ${FORMA_MAX_OUTPUT_MB:-10}
+      # 効果音のモデルのファイル名（ComfyUI の checkpoints・text_encoders。08_backend_additions.md の「7.」）
+      SOUND_MODEL: ${SOUND_MODEL:-stable-audio-open-1.0.safetensors}
+      SOUND_TEXT_ENCODER: ${SOUND_TEXT_ENCODER:-t5-base.safetensors}
+      # voice の接続先（28_api_voice.md の「2.」）
+      VOICE_BASE_URL: http://voice:8000
       # Windows のフォルダをマウントすると変更の通知が届かないため、ポーリングで変更を検知する
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
       - ./backend:/app
+      # 取り込む LLM の GGUF を管理者が置くフォルダ（読むだけ。08_backend_additions.md の「15.」）
+      - ./data/llm-import:/llm-import:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -120,6 +166,12 @@ services:
         condition: service_started
       # image-embedder も同じく、動いていなくても画像検索以外の画面は使えるようにする
       image-embedder:
+        condition: service_started
+      # forma-runner も同じく、動いていなくても 3D モデル以外の画面は使えるようにする
+      forma-runner:
+        condition: service_started
+      # voice も同じく、動いていなくてもボイス以外の画面は使えるようにする
+      voice:
         condition: service_started
 
   # フロントエンド（React + TypeScript + Vite の開発サーバー）

@@ -27,7 +27,7 @@
 | login_id | varchar(32) | 必須 | 操作したユーザーのログイン ID（その時の値を写す）。ログインの失敗では、入力されたログイン ID（NUL 文字を取り除き、33 文字以上なら先頭の 32 文字） |
 | action | varchar(64) | 必須 | 操作の種類（`24_api_usage_audit.md` の「4.」の表） |
 | project_id | bigint | 空を許す、projects への外部キー | 操作したプロジェクト（プロジェクトに関わる操作のとき） |
-| target_type | varchar(32) | 空を許す | 操作の対象の種類（`user`・`project`・`knowledge_base`・`document`・`conversation`・`image_generation`。フェーズ7で `image_library`・`library_image` を追加） |
+| target_type | varchar(32) | 空を許す | 操作の対象の種類（`user`・`project`・`knowledge_base`・`document`・`conversation`・`image_generation`。フェーズ7で `image_library`・`library_image`、フェーズ9で `model3d_item`、フェーズ10で `sound_generation`、フェーズ11で `voice_generation` を追加） |
 | target_id | bigint | 空を許す | 操作の対象の ID |
 | detail | jsonb | 必須、既定値 `{}` | 操作の内容（変えた項目と値など。「2.」） |
 

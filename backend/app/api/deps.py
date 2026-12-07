@@ -6,7 +6,7 @@ feature_project（機能が有効なプロジェクト）。
 """
 
 from collections.abc import Callable
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.security import APIKeyCookie
@@ -16,12 +16,15 @@ from app.api.errors import FEATURE_DISABLED_DETAIL, PROJECT_NOT_FOUND_DETAIL
 from app.db.base import BIGINT_MAX
 from app.db.session import get_db
 from app.models import Project, User
+from app.models.project import Feature, feature_column
 from app.models.user import ROLE_ADMIN
 from app.services import projects as projects_service
 from app.services.auth import get_user_by_session
 from app.services.comfyui import ComfyUIClient
+from app.services.forma_runner import FormaRunnerClient
 from app.services.image_embedder import ImageEmbedderClient
 from app.services.ollama import OllamaClient
+from app.services.voice_client import VoiceClient
 
 # セッションの ID を入れる Cookie の名前
 SESSION_COOKIE_NAME = "las_session"
@@ -84,6 +87,24 @@ def get_image_embedder_client(request: Request) -> ImageEmbedderClient:
     return ImageEmbedderClient(request.app.state.image_embedder_http)
 
 
+def get_forma_runner_client(request: Request) -> FormaRunnerClient:
+    """forma-runner を呼ぶクライアントを返す。
+
+    テストでは dependency_overrides で偽物に差し替える。
+    HTTP クライアントは、起動時の処理（app/main.py の lifespan）で1つ作ったものを使う。
+    """
+    return FormaRunnerClient(request.app.state.forma_runner_http)
+
+
+def get_voice_client(request: Request) -> VoiceClient:
+    """voice を呼ぶクライアントを返す。
+
+    テストでは dependency_overrides で偽物に差し替える。
+    HTTP クライアントは、起動時の処理（app/main.py の lifespan）で1つ作ったものを使う。
+    """
+    return VoiceClient(request.app.state.voice_http)
+
+
 def admin_router(prefix: str) -> APIRouter:
     """管理者の API（/api/admin/...）のルーターを作る。
 
@@ -108,6 +129,8 @@ CurrentAdmin = Annotated[User, Depends(require_admin)]
 Ollama = Annotated[OllamaClient, Depends(get_ollama_client)]
 ComfyUI = Annotated[ComfyUIClient, Depends(get_comfyui_client)]
 ImageEmbedder = Annotated[ImageEmbedderClient, Depends(get_image_embedder_client)]
+FormaRunner = Annotated[FormaRunnerClient, Depends(get_forma_runner_client)]
+Voice = Annotated[VoiceClient, Depends(get_voice_client)]
 
 # パスの ID。DB の ID の範囲（1〜bigint の最大値）の外は 422 にする（DB のエラーを防ぐため）
 ProjectId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
@@ -119,6 +142,9 @@ ImageGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 GeneratedImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 ImageLibraryId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 LibraryImageId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+Model3dItemId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+SoundGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
+VoiceGenerationId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 
 def get_my_project(project_id: ProjectId, user: CurrentUser, db: DbSession) -> Project:
@@ -138,16 +164,17 @@ MyProject = Annotated[Project, Depends(get_my_project)]
 
 
 def feature_project(
-    feature: Literal["chat", "image", "rag", "image_search"],
+    feature: Feature,
 ) -> Callable[[Project], Project]:
-    """機能（チャット・画像生成・RAG・画像検索）が有効なプロジェクトを返す依存関係を作る。
+    """機能（チャット・画像生成・RAG・画像検索・3D モデル・効果音・ボイス）が有効な
+    プロジェクトを返す依存関係を作る。
 
     参加していない・アーカイブされたプロジェクトは 404（管理者も同じ。get_my_project）。
     機能が無効なら 403（過去の会話・生成も見られない）。
     作った関数は、機能ごとに1つだけ作ってモジュールの値にする（FastAPI が同じリクエストの中で
     結果を使い回せるように）。
     """
-    attribute = f"{feature}_enabled"
+    attribute = feature_column(feature)
 
     def get_feature_project(project: MyProject) -> Project:
         if not getattr(project, attribute):

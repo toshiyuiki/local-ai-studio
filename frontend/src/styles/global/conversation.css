@@ -1,0 +1,349 @@
+/* 会話の一覧（チャット・RAG の画面の右のカラム「会話の履歴」） */
+.conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.conversation-list__new {
+  display: flex;
+  width: 100%;
+}
+
+/* 見出し（「会話の履歴」と、日付のまとまりの「今日」「昨日」など）は小さい控えめな文字 */
+.conversation-list__heading,
+.conversation-list__group-heading {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
+/* 見出し「会話の履歴」（「新しい会話」と一覧の間） */
+.conversation-list__heading {
+  margin: var(--space-sm) var(--menu-item-padding-x) 0;
+  letter-spacing: 0.08em;
+}
+
+.conversation-list__link {
+  display: block;
+  padding: 6px var(--menu-item-padding-x);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.conversation-list__link--active,
+.conversation-list__link--active:hover {
+  color: var(--text-primary);
+  background: var(--surface-3);
+}
+
+/* 会話の名前と、その下の行（RAG のナレッジの名前・日時） */
+.conversation-list__label,
+.conversation-list__meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conversation-list__meta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+/* 日時は等幅のフォントで桁をそろえる */
+.conversation-list__time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 日付で分けたまとまり（「今日」「昨日」など）の見出し */
+.conversation-list__group-heading {
+  margin: var(--space-xs) var(--menu-item-padding-x) 2px;
+  letter-spacing: 0.04em;
+}
+
+.conversation-list__empty {
+  margin: 0 var(--menu-item-padding-x);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/* チャット・RAG チャットの画面（メッセージの一覧だけを動かし、入力欄は下に置いたままにする） */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  /* フッター（画面の下に固定）に入力欄が隠れないよう、その分も引く */
+  height: calc(100vh - var(--header-height) - var(--footer-height) - 2 * var(--space-lg));
+}
+
+/* 会話の見出し（タイトル・操作・ナレッジ）：下の罫線で、メッセージの一覧と分ける */
+.chat__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  /* 罫線の上下に余白を取る（下は .chat の gap に足す） */
+  padding-bottom: var(--space-md);
+  margin-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.chat__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.chat__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+/* RAG の「ナレッジ：○○」 */
+.chat__subtitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.chat__actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.chat__messages {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.chat__message-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat__empty {
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.chat-message {
+  max-width: 80%;
+  padding: var(--space-sm) 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.chat-message--user {
+  align-self: flex-end;
+  background: var(--surface-2);
+}
+
+.chat-message--assistant {
+  align-self: flex-start;
+  background: var(--surface-1);
+}
+
+.chat-message__model {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.chat-message__content,
+.chat-message__waiting,
+.chat-message__note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-message__waiting,
+.chat-message__note {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/* RAG の応答の根拠 */
+.chat-message__sources,
+.chat-message__sources-status {
+  margin: var(--space-sm) 0 0;
+  font-size: var(--text-sm);
+}
+
+.chat-message__sources-status {
+  color: var(--text-secondary);
+}
+
+.chat-message__sources summary {
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.chat-message__source-list {
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-message__source + .chat-message__source {
+  margin-top: var(--space-sm);
+}
+
+.chat-message__source-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 500;
+}
+
+.chat-message__source-title .icon {
+  font-size: var(--icon-xs);
+  color: var(--accent);
+}
+
+.chat-message__source-content {
+  margin: 0;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * メッセージの入力欄：すりガラスの箱にまとめる。
+ * メッセージの入力欄を選んでいる間だけ、箱の縁を光らせる（モデルの選択欄・ボタンのときは光らせない）。
+ * 入力欄そのものの光は消し、二重に光らないようにする
+ */
+.chat-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 12px;
+  background: var(--surface-2);
+  backdrop-filter: var(--blur-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.chat-composer:has(textarea:focus) {
+  border-color: var(--accent-focus-border);
+  box-shadow:
+    0 0 0 3px var(--accent-focus-ring),
+    var(--shadow-panel);
+}
+
+/* メッセージの入力欄：枠と背景をなくし、箱に溶け込ませる（17_screen_layout.md の「11.」） */
+.chat-composer textarea {
+  /* 高さは入力に合わせて変える（useAutoResizeTextArea。1 行から 3 行まで）ので、手で変える操作はなくす */
+  padding: 2px 4px;
+  font-size: var(--text-md);
+  line-height: 1.7;
+  resize: none;
+  background: transparent;
+  border: none;
+}
+
+.chat-composer textarea:focus {
+  box-shadow: none;
+}
+
+/* 下の行：左に選択欄、右にヒントと送信 */
+.chat-composer__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.chat-composer__spacer {
+  flex: 1;
+}
+
+/* 小さい丸い枠の選択欄（先頭にアイコン） */
+.chat-composer__select {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding-left: var(--space-sm);
+  color: var(--text-secondary);
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  transition: border-color var(--transition-fast);
+}
+
+.chat-composer__select:hover,
+.chat-composer__select:focus-within {
+  border-color: var(--border-strong);
+}
+
+.chat-composer__select .icon {
+  font-size: var(--icon-xs);
+}
+
+.chat-composer__select select {
+  max-width: 220px;
+  height: 100%;
+  padding: 0 var(--space-sm) 0 2px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.chat-composer__select select:focus {
+  color: var(--text-primary);
+  box-shadow: none;
+}
+
+/* 「Ctrl Enter で送信」のヒント */
+.chat-composer__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.chat-composer__hint small {
+  font-size: inherit;
+}
+
+/* キーの表示 */
+kbd {
+  padding: 2px 6px;
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-kbd);
+}
+
+/* 画面には出さず、読み上げにだけ残す */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

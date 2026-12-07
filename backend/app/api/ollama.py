@@ -1,24 +1,19 @@
 """API から Ollama を呼ぶときの共通の処理。"""
 
-from fastapi import HTTPException, status
-from fastapi.concurrency import run_in_threadpool
+from collections.abc import Awaitable, Callable
+
 from sqlalchemy.orm import Session
 
 from app.api.errors import OLLAMA_UNAVAILABLE_DETAIL
-from app.services.ollama import OllamaClient, OllamaModel, OllamaUnavailableError
+from app.api.external_service import call_service_or_503
+from app.services.ollama import OllamaUnavailableError
 
 
-async def list_ollama_models_or_503(ollama: OllamaClient, db: Session) -> list[OllamaModel]:
-    """Ollama にある LLM を返す。接続できない・エラーのときは 503。
+async def call_ollama_or_503[T](call: Callable[[], Awaitable[T]], db: Session) -> T:
+    """Ollama を呼んだ結果を返す。接続できない・エラーのときは 503。
 
-    Ollama を待つ間に DB の接続をトランザクションの途中のまま持ち続けないよう、
-    呼ぶ前にトランザクションを終える（04_backend_base.md の「10.」）。
-    そのため、それまでに読んだ行は、次に使うときに読み直される。
+    呼ぶ前にトランザクションを終える（call_service_or_503。08_backend_additions.md の「2.」）。
     """
-    await run_in_threadpool(db.rollback)
-    try:
-        return await ollama.list_models()
-    except OllamaUnavailableError:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=OLLAMA_UNAVAILABLE_DETAIL
-        ) from None
+    return await call_service_or_503(
+        call, db, detail=OLLAMA_UNAVAILABLE_DETAIL, unavailable=OllamaUnavailableError
+    )

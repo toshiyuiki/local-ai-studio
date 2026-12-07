@@ -5,10 +5,10 @@
 
 from fastapi.concurrency import run_in_threadpool
 
-from app.api.comfyui import call_comfyui_or_503
+from app.api.comfyui import call_comfyui_or_503, list_image_checkpoints
 from app.api.deps import ComfyUI, DbSession, admin_router
 from app.models import ProjectImageModel, ProjectLora
-from app.schemas.admin import AdminImageModel, AdminLora
+from app.schemas.admin_models import AdminImageModel, AdminLora
 from app.services import image_models as image_models_service
 
 # ルーターのすべての API で、管理者かを確かめる（一般ユーザーは 403）
@@ -22,9 +22,9 @@ loras_router = admin_router("/admin/loras")
     responses={503: {"description": "ComfyUI に接続できない"}},
 )
 async def list_image_models(db: DbSession, comfyui: ComfyUI) -> list[AdminImageModel]:
-    """ComfyUI にある画像生成モデル（チェックポイント）の一覧（名前の順）。"""
-    names = await call_comfyui_or_503(comfyui.list_checkpoints, db)
-    # DB は同期版のため、スレッドで実行する（04_backend_base.md の「10.」）
+    """ComfyUI にある画像生成モデル（チェックポイント）の一覧（名前の順。効果音のモデルを除く）。"""
+    names = await call_comfyui_or_503(lambda: list_image_checkpoints(comfyui), db)
+    # DB は同期版のため、スレッドで実行する（08_backend_additions.md の「2.」）
     counts = await run_in_threadpool(
         image_models_service.count_projects_by_name, db, ProjectImageModel
     )

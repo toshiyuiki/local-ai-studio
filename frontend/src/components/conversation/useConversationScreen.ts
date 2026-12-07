@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { isForbiddenError } from '../../services/errors/loadErrors';
@@ -8,20 +8,14 @@ import type { ConversationKindApi } from '../../services/conversation/conversati
 import {
   EMPTY_CONVERSATION_MESSAGE,
   NO_LLM_MESSAGE,
-  STREAM_INTERRUPTED_MESSAGE,
   WAITING_MESSAGE,
-  applyStreamLine,
   buildMessageItems,
   chooseDefaultModel,
   deleteConfirmMessage,
-  isFinalStreamLine,
   toConversationLoadStatus,
   toConversationKey,
   toMutationErrorMessage,
-  toSendErrorAction,
   type ConversationKey,
-  type LiveExchange,
-  type LivePhase,
 } from '../../services/conversation/conversationModel';
 import type { ConversationBase, ConversationDetailBase } from '../../services/conversation/types';
 import { FEATURE_DISABLED_MESSAGE, featureInfo } from '../../services/projects/features';
@@ -31,23 +25,7 @@ import type { ProjectFeatureViewProps } from '../ProjectFeatureView';
 import type { KnowledgeBaseSelectProps } from './ConversationComposerView';
 import type { ConversationRenameDialogProps } from './ConversationRenameDialog';
 import type { ConversationViewProps } from './ConversationView';
-
-/** 応答を作成中のやり取り（Presenter の状態） */
-type LiveState = LiveExchange & {
-  /** 送信ごとの番号（前の送信の後処理が、次の送信の表示を消さないようにする） */
-  runId: number;
-  /** 送り先の会話（新しい会話で、会話を作る前は null） */
-  conversationId: number | null;
-  phase: LivePhase;
-};
-
-/** 通信中の送信（停止・ほかの画面へ移ったときに切るため） */
-type ActiveRun = {
-  conversationId: number | null;
-  controller: AbortController;
-  /** 通信を切った理由（stop：停止を押した、leave：ほかの会話・画面へ移った） */
-  abortReason: 'stop' | 'leave' | null;
-};
+import { useConversationSend } from './useConversationSend';
 
 /** 会話ごとの画面の状態（ほかの会話・新しい会話へ移ったら、まとめて捨てる） */
 type ConversationUiState = {
@@ -116,6 +94,7 @@ export type ConversationScreen = {
 // （feature/3-chat の useChatPresenter の中身。feature/4-rag-chat で、種類（options.api）で切り替える形にした）
 // /chat と /chat/:conversationId（RAG は /rag と /rag/:conversationId）で同じ部品を使い、
 // 新しい会話から会話の画面へアドレスを置き換えても、状態（作成中の応答）を作り直さない。
+// 送信の部分（作成中のやり取り・ストリーム・停止）は useConversationSend.ts（フェーズ19 で分けた）。
 // 画面での確認は表示のためだけで、メンバー・機能・会話の持ち主・ナレッジはサーバーが確かめる
 export function useConversationScreen<
   C extends ConversationBase,
@@ -143,7 +122,6 @@ export function useConversationScreen<
   const { input, modelChoice, sendError, streamNotice, pageError, deleteConfirmOpen, renameOpen } =
     ui;
   const [missingConversationId, setMissingConversationId] = useState<number | null>(null);
-  const [live, setLive] = useState<LiveState | null>(null);
   if (pendingNavId !== null && routeKey === pendingNavId) {
     // 新しい会話からのアドレスの置き換えが反映された：状態はそのまま引き継ぐ
     setScope(routeKey);
@@ -159,13 +137,25 @@ export function useConversationScreen<
     setUi((state) => ({ ...state, ...patch }));
   }
 
-  /** 入力欄が空なら、送った内容を戻す（送信に失敗した・応答が始まる前に停止したとき） */
-  function restoreInput(content: string) {
-    setUi((state) => (state.input === '' ? { ...state, input: content } : state));
-  }
-
-  const activeRunRef = useRef<ActiveRun | null>(null);
-  const runIdRef = useRef(0);
+  // 送信の部分（作成中のやり取り・ストリーム・停止。ほかの会話・画面へ移ったら通信を切る）
+  const { currentLive, generating, busy, send, stop } = useConversationSend({
+    projectId,
+    api,
+    createInput,
+    conversationId,
+    routeKey,
+    pendingNavId,
+    callbacks: {
+      onSendStart: () =>
+        patchUi({ sendError: null, streamNotice: null, pageError: null, input: '' }),
+      restoreInput: (content) =>
+        setUi((state) => (state.input === '' ? { ...state, input: content } : state)),
+      showSendError: (message) => patchUi({ sendError: message }),
+      showStreamNotice: (notice) => patchUi({ streamNotice: notice }),
+      waitNavigation: setPendingNavId,
+      markMissing: setMissingConversationId,
+    },
+  });
 
   const detailQuery = useQuery({
     queryKey: api.queryKeys.conversation(projectId, conversationId ?? 0),
@@ -173,25 +163,6 @@ export function useConversationScreen<
     enabled: enabled && conversationId !== null && conversationId !== missingConversationId,
   });
   const detail = conversationId !== null ? detailQuery.data : undefined;
-
-  // ほかの会話・画面へ移ったら、作成中の応答の通信を切る（停止と同じ。確認は出さない）
-  useEffect(() => {
-    const active = activeRunRef.current;
-    if (active && active.conversationId !== routeKey) {
-      active.abortReason = 'leave';
-      active.controller.abort();
-    }
-  }, [routeKey]);
-  useEffect(
-    () => () => {
-      const active = activeRunRef.current;
-      if (active) {
-        active.abortReason = 'leave';
-        active.controller.abort();
-      }
-    },
-    [],
-  );
 
   // 読み込みが 403（機能が無効になった）なら、プロジェクトの情報を取り直す（無効の表示に変わる）
   const forbidden = isForbiddenError(detailQuery.error);
@@ -214,14 +185,6 @@ export function useConversationScreen<
     },
   });
 
-  // この画面の会話の、作成中のやり取り（ほかの会話のものは出さない）
-  // （アドレスの置き換えを待っている間は、新しい会話の画面に、置き換え先の会話のやり取りを出す）
-  const displayedId = conversationId ?? (routeKey === null ? pendingNavId : null);
-  const currentLive = live && live.conversationId === displayedId ? live : null;
-  const generating =
-    currentLive !== null && (currentLive.phase === 'sending' || currentLive.phase === 'streaming');
-  const busy = currentLive !== null;
-
   const model =
     modelChoice !== null && allowedModels.includes(modelChoice)
       ? modelChoice
@@ -232,125 +195,10 @@ export function useConversationScreen<
   const messageCheck = checkMessage(input);
   const canSend = messageCheck.canSend && !busy && model !== null && blockedMessage === null;
 
-  /** 会話の一覧と会話の内容を取り直す */
-  async function refreshConversation(id: number | null) {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: api.queryKeys.conversations(projectId) }),
-      id !== null
-        ? queryClient.invalidateQueries({ queryKey: api.queryKeys.conversation(projectId, id) })
-        : Promise.resolve(),
-    ]);
-  }
-
-  /** 作成中のやり取りを変える（ほかの送信のものなら変えない） */
-  function updateLive(runId: number, update: (state: LiveState) => LiveState | null) {
-    setLive((state) => (state && state.runId === runId ? update(state) : state));
-  }
-
-  async function send() {
+  /** 「送信」（送れるときだけ送る） */
+  function submit() {
     if (!canSend || model === null) return;
-    const content = input;
-    const runId = ++runIdRef.current;
-    const controller = new AbortController();
-    const run: ActiveRun = { conversationId, controller, abortReason: null };
-    activeRunRef.current = run;
-    let targetId = conversationId;
-    let opened = false;
-    let started = false;
-    let finished = false;
-
-    patchUi({ sendError: null, streamNotice: null, pageError: null, input: '' });
-    setLive({
-      runId,
-      conversationId,
-      phase: 'sending',
-      model,
-      userMessage: null,
-      assistantText: '',
-      assistantMessage: null,
-    });
-
-    try {
-      if (targetId === null) {
-        // 新しい会話：会話を作り、アドレスを置き換える（履歴に残さない）
-        const conversation = await api.createConversation(projectId, createInput);
-        const newId = conversation.id;
-        targetId = newId;
-        queryClient.setQueryData(
-          api.queryKeys.conversation(projectId, newId),
-          api.emptyDetail(conversation),
-        );
-        // 作った会話を、右のカラムの会話の一覧にすぐ出す（開いている会話の印を付けるため）
-        void queryClient.invalidateQueries({ queryKey: api.queryKeys.conversations(projectId) });
-        // 会話を作っている間に停止した・ほかの画面へ移ったときは、送らない（下の catch で扱う）
-        controller.signal.throwIfAborted();
-        run.conversationId = newId;
-        updateLive(runId, (state) => ({ ...state, conversationId: newId }));
-        setPendingNavId(newId);
-        navigate(api.path(projectId, newId), { replace: true });
-      }
-
-      const lines = await api.openMessageStream(
-        projectId,
-        targetId,
-        { content, model },
-        controller.signal,
-      );
-      opened = true;
-      const id = targetId;
-      for await (const line of lines) {
-        if (line.type === 'start') {
-          started = true;
-          // タイトルを付けたあとの会話の情報を、表示中の会話に反映する
-          queryClient.setQueryData<D>(api.queryKeys.conversation(projectId, id), (old) =>
-            old ? { ...old, ...line.conversation } : old,
-          );
-          void queryClient.invalidateQueries({
-            queryKey: api.queryKeys.conversations(projectId),
-          });
-        }
-        // 届いた行を、作成中のやり取りに反映する（届いた文字・根拠、保存したメッセージ、段階）
-        updateLive(runId, (state) => applyStreamLine(state, line));
-        if (line.type === 'error') patchUi({ streamNotice: line.detail });
-        if (isFinalStreamLine(line)) {
-          finished = true;
-          break;
-        }
-      }
-      if (!finished) patchUi({ streamNotice: STREAM_INTERRUPTED_MESSAGE });
-    } catch (error) {
-      if (controller.signal.aborted) {
-        // 停止（またはほかの画面へ移った）。応答が始まる前に停止したときは、入力を戻す
-        if (!started && run.abortReason === 'stop') {
-          restoreInput(content);
-        }
-      } else if (!opened) {
-        // ストリーミングが始まる前のエラー：入力を戻す
-        restoreInput(content);
-        const action = toSendErrorAction(error);
-        patchUi({ sendError: action.message });
-        if (action.notFound && targetId !== null) setMissingConversationId(targetId);
-        if (action.refetchProject) {
-          void queryClient.invalidateQueries({ queryKey: projectQueryKeys.detail(projectId) });
-        }
-      } else {
-        // ストリーミングの途中で通信が切れた
-        patchUi({ streamNotice: STREAM_INTERRUPTED_MESSAGE });
-      }
-    } finally {
-      if (activeRunRef.current === run) activeRunRef.current = null;
-      updateLive(runId, (state) => ({ ...state, phase: 'finishing' }));
-      // 会話の一覧（タイトル・並び）と会話の内容を取り直してから、作成中の表示を消す
-      await refreshConversation(targetId);
-      updateLive(runId, () => null);
-    }
-  }
-
-  function stop() {
-    const active = activeRunRef.current;
-    if (!active) return;
-    active.abortReason = 'stop';
-    active.controller.abort();
+    void send(input, model);
   }
 
   const messages = buildMessageItems(detail?.messages ?? [], currentLive, api.showSources);
@@ -391,7 +239,7 @@ export function useConversationScreen<
               generating,
               onModelChange: (value) => patchUi({ modelChoice: value }),
               onInputChange: (value) => patchUi({ input: value }),
-              onSubmit: () => void send(),
+              onSubmit: submit,
               onStop: stop,
             }
           : null,

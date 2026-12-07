@@ -214,7 +214,7 @@ describe('ImageGenerationListView', () => {
 
     const item = within(screen.getByRole('list')).getByRole('listitem');
     expect(item).toHaveTextContent('完了');
-    expect(within(item).getByText('完了')).toHaveClass('image-generation__status', 'text-success');
+    expect(within(item).getByText('完了')).toHaveClass('generation__status', 'text-success');
     expect(item).toHaveTextContent('2026-11-20 19:00');
     expect(item).toHaveTextContent('a cute cat');
     expect(item).toHaveTextContent('512×512 / lcm・4 ステップ');

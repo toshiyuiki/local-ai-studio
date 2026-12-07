@@ -4,7 +4,7 @@
 スクリプトは手元の data/similarity-trial/ に置いたもので、Git には含めない
 （25_api_image_search.md の「1.」）。
 CLIP は get_image_features の結果、DINOv2 は last_hidden_state の先頭（CLS）。
-どちらも長さ 1 に正規化する（04_backend_base.md の「13.」）。
+どちらも長さ 1 に正規化する（08_backend_additions.md の「5.」）。
 """
 
 from dataclasses import dataclass

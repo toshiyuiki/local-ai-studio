@@ -1,0 +1,116 @@
+/*
+ * ファイルの名前は画像の画面だが、生成の画面（画像生成・効果音・ボイス）と機能の画面に共通のクラス
+ * （feature-page・generation-form・generation-list・generation）もここに置く（09_frontend_shared.md の「5.」）。
+ * 規則の順を変えないよう、元の場所に残している
+ */
+/* 画像の画面の外側（画像生成（14_screen_image.md の「3.」）・画像検索・画像ライブラリ（16_screen_image_search.md の「4.」「8.」）、3D モデル（18_screen_model3d.md の「3.」）、効果音（19_screen_sound.md の「3.」）、ボイス（1A_screen_voice.md の「3.」）） */
+.feature-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.feature-page h1 {
+  margin: 0;
+}
+
+/* 入力のまとまり（画像生成・効果音・ボイス・画像検索）：すりガラスのカード（見た目は base.css の「すりガラスのカード」） */
+.generation-form form,
+.image-search__form form {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md);
+}
+
+.generation-form form {
+  gap: var(--space-sm);
+}
+
+.generation-form textarea {
+  resize: vertical;
+}
+
+.generation-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.image-form__lora > .button {
+  align-self: flex-end;
+}
+
+/* 入力のまとまりの下のボタン（画像生成・効果音・ボイス・画像検索） */
+.generation-form__actions,
+.image-search__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 一覧・結果の見出し（画像生成・効果音・ボイスの生成の一覧、画像検索の結果） */
+.generation-list__title,
+.image-search__results-title {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-lg);
+}
+
+.generation-list__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.generation {
+  padding: var(--space-md) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.generation__header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.generation__status {
+  font-weight: 700;
+}
+
+.generation__date,
+.generation__summary {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.generation__date {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.image-generation__images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.image-generation__image {
+  display: block;
+  width: 160px;
+  height: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.generation__text,
+.generation__summary {
+  margin: var(--space-xs) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.generation__actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}

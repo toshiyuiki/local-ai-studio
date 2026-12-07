@@ -2,6 +2,7 @@ import { ApiError } from '../../api/client';
 import { checkImageFile, FileReadError } from '../images/imageFile';
 import { countChars } from '../text/charCount';
 import { toMutationErrorMessage } from './errorMessages';
+import { PROCESSING_POLL_INTERVAL_MS } from './processingStatus';
 
 // 画像ライブラリへの画像の追加の Model（16_screen_image_search.md の「3.」の「画像の追加」）。
 // 選んだファイルの確認、1枚ずつ順に送る処理・中止・結果の集計を行う。React に依存しない
@@ -158,9 +159,8 @@ export async function uploadSequentially(
   return summary;
 }
 
-/** 登録中に画像の一覧を取り直す最短の間隔（ミリ秒。画像の一覧の取り直しの間隔と同じ 3 秒）。
- * libraryImages.ts の LIBRARY_IMAGES_POLL_INTERVAL_MS はこの値を使う */
-export const UPLOAD_REFRESH_INTERVAL_MS = 3000;
+/** 登録中に画像の一覧を取り直す最短の間隔（ミリ秒。画像の一覧の取り直しの間隔（3 秒）と同じ） */
+export const UPLOAD_REFRESH_INTERVAL_MS = PROCESSING_POLL_INTERVAL_MS;
 
 export type ThrottledRefresh = {
   /** 1枚を登録できたときに呼ぶ。最初の 1 回と、前に取り直してから間隔がたったときだけ取り直す */

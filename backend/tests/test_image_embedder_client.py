@@ -37,8 +37,9 @@ from tests.fake_image_embedder import (
     FAKE_CHARACTER_MODEL,
     FAKE_SIMILAR_MODEL,
     SIMILAR_DIMENSIONS,
-    unit_vector,
 )
+from tests.http_errors import broken_gzip_response, raise_too_many_redirects
+from tests.vectors import unit_vector
 
 THUMBNAIL = b"RIFF\x00\x00\x00\x00WEBPthumb"
 
@@ -108,6 +109,20 @@ async def test_embed_unavailable(error: Exception) -> None:
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
+    "handler",
+    [broken_gzip_response, raise_too_many_redirects],
+    ids=["decoding", "redirects"],
+)
+async def test_embed_other_http_error(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """接続の失敗でない httpx2 の例外は、想定しない応答（ImageEmbedderError。08 の「9.」）。"""
+    with pytest.raises(ImageEmbedderError):
+        await _client(handler).embed(TEST_PNG)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
     ("detail", "error"),
     [
         ("invalid_image", ImageEmbedderInvalidImageError),
@@ -143,6 +158,14 @@ async def test_embed_bad_request(detail: str, error: type[Exception]) -> None:
         httpx2.Response(200, json=_embed_body(character=["a"] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(character=[0.0] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(similar=[0] * SIMILAR_DIMENSIONS)),
+        # float に入らないほど大きい整数（08 の「10.」）
+        httpx2.Response(200, json=_embed_body(character=[10**400] * CHARACTER_DIMENSIONS)),
+        # DB の列に入らない値（float32 の vector・integer。08 の「10.」）
+        httpx2.Response(200, json=_embed_body(similar=[1e300] * SIMILAR_DIMENSIONS)),
+        # float32（DB）ではすべて 0 になる特徴
+        httpx2.Response(200, json=_embed_body(character=[1e-50] * CHARACTER_DIMENSIONS)),
+        httpx2.Response(200, json=_embed_body(width=2**31)),
+        httpx2.Response(200, json=_embed_body(height=2**31)),
         httpx2.Response(200, json=_embed_body(models={"character": "clip"})),
         httpx2.Response(200, json=_embed_body(models={"character": "c", "similar": "s" * 201})),
     ],

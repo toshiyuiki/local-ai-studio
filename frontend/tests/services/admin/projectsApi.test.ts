@@ -31,7 +31,15 @@ describe('admin/projectsApi', () => {
     const body = {
       name: 'サンプルプロジェクト',
       description: '説明',
-      features: { chat: true, image: false, rag: false, image_search: false },
+      features: {
+        chat: true,
+        image: false,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     };
 
     await expect(createProject(body)).resolves.toEqual(ADMIN_PROJECT);

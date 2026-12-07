@@ -9,9 +9,12 @@ from app.models.image import GeneratedImage, ImageGeneration, ProjectImageModel,
 from app.models.image_library import ImageLibrary, LibraryImage, ProjectImageLibrary
 from app.models.knowledge import Document, DocumentChunk, KnowledgeBase, ProjectKnowledgeBase
 from app.models.llm import ProjectLlmModel
+from app.models.model3d import Model3dItem
 from app.models.project import Project, ProjectMember
 from app.models.session import UserSession
+from app.models.sound import SoundGeneration
 from app.models.user import User
+from app.models.voice import VoiceGeneration
 
 __all__ = [
     "AuditLog",
@@ -25,6 +28,7 @@ __all__ = [
     "LibraryImage",
     "Message",
     "MessageSource",
+    "Model3dItem",
     "Project",
     "ProjectImageLibrary",
     "ProjectImageModel",
@@ -32,6 +36,8 @@ __all__ = [
     "ProjectLlmModel",
     "ProjectLora",
     "ProjectMember",
+    "SoundGeneration",
     "User",
     "UserSession",
+    "VoiceGeneration",
 ]

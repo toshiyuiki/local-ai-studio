@@ -1,0 +1,70 @@
+/* 管理画面 */
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.admin-section {
+  margin-top: var(--space-lg);
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 480px;
+}
+
+/*
+ * プロジェクトの詳細：区画をすりガラスのカードにして 2 列に並べる（11_screen_user_project.md の「12.」）。
+ * 区画の部品はナレッジ・画像ライブラリの詳細でも使うので、ここで包んだときだけカードにする
+ */
+.project-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+}
+
+.project-detail__grid > .admin-section {
+  min-width: 0;
+  margin-top: 0;
+  padding: var(--space-lg);
+  /* 背景・枠・角丸・影は、すりガラスのカードの共通の指定（base.css） */
+}
+
+/* 見出しをカードの上の端に置く */
+.project-detail__grid > .admin-section > h2:first-child {
+  margin-top: 0;
+}
+
+/* メンバーの表がカードの幅に収まらないときは、表だけを横にスクロールする（見出し・ボタンは動かさない） */
+.project-detail__table-scroll {
+  overflow-x: auto;
+}
+
+/* 基本の情報の入力欄は、カードの幅いっぱいにする */
+.project-detail__grid .admin-form {
+  max-width: none;
+}
+
+/* メインの幅が狭いときは 1 列にする（順番は同じ） */
+@media (max-width: 1199px) {
+  .project-detail__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 表の「操作」の列に並べるボタン */
+.table__actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* 文書の登録の結果（ファイルごと） */
+.upload-results {
+  margin: 0 0 var(--space-md);
+  padding-left: var(--space-lg);
+}

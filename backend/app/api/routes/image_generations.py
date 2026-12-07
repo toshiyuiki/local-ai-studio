@@ -33,10 +33,11 @@ from app.api.errors import (
     IMAGE_MODEL_NOT_ALLOWED_DETAIL,
     LORA_NOT_ALLOWED_DETAIL,
 )
+from app.api.file_responses import IMMUTABLE_FILE_CACHE_CONTROL
 from app.db.session import SessionLocal
 from app.models import ImageGeneration as ImageGenerationRow
 from app.models import Project, ProjectImageModel, ProjectLora
-from app.models.image import GENERATION_STATUS_QUEUED
+from app.models.generation import GENERATION_STATUS_QUEUED
 from app.schemas.image import (
     GeneratedImage,
     ImageGeneration,
@@ -47,10 +48,12 @@ from app.schemas.image import (
 from app.services import image_generations as generations_service
 from app.services import image_models as image_models_service
 from app.services.audit import AuditActor
-from app.services.image_worker import cancel_in_comfyui
-
-# 画像の取得の応答に付ける Cache-Control（画像は変わらないため、ブラウザに1日持たせる）
-GENERATED_IMAGE_CACHE_CONTROL = "private, max-age=86400"
+from app.services.comfyui_jobs import cancel_in_comfyui
+from app.services.generations import (
+    ActiveGenerationsLimitError,
+    GenerationNotCancelableError,
+    GenerationNotDeletableError,
+)
 
 _COMMON_RESPONSES: dict[int | str, dict[str, str]] = {
     401: {"description": "ログインしていない"},
@@ -198,7 +201,7 @@ def create_image_generation(
     )
     try:
         generation = generations_service.create_generation(db, project.id, user, params)
-    except generations_service.ActiveGenerationsLimitError:
+    except ActiveGenerationsLimitError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=IMAGE_GENERATIONS_LIMIT_DETAIL
         ) from None
@@ -250,11 +253,11 @@ async def cancel_image_generation(
     project_id, generation_id = project.id, generation.id
     actor = AuditActor.of(user)
     # ComfyUI を待つ間に DB の接続を持ち続けないよう、リクエストのセッションのトランザクションを
-    # 終え、取り消しは新しいセッションで行う（04_backend_base.md の「10.」）
+    # 終え、取り消しは新しいセッションで行う（08_backend_additions.md の「2.」）
     await run_in_threadpool(db.rollback)
     try:
         response, prompt_id = await run_in_threadpool(_cancel, project_id, actor, generation_id)
-    except generations_service.GenerationNotCancelableError:
+    except GenerationNotCancelableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=IMAGE_GENERATION_NOT_CANCELABLE_DETAIL
         ) from None
@@ -278,7 +281,7 @@ def delete_image_generation(
     """生成を削除する（削除した日時を入れるだけで、生成と画像のデータは残す）。"""
     try:
         deleted = generations_service.delete_generation(db, project.id, user, generation.id)
-    except generations_service.GenerationNotDeletableError:
+    except GenerationNotDeletableError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=IMAGE_GENERATION_NOT_DELETABLE_DETAIL
         ) from None
@@ -313,5 +316,5 @@ def get_generated_image(
     return Response(
         content=data,
         media_type="image/png",
-        headers={"Cache-Control": GENERATED_IMAGE_CACHE_CONTROL},
+        headers={"Cache-Control": IMMUTABLE_FILE_CACHE_CONTROL},
     )

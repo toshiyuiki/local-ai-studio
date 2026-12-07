@@ -52,6 +52,16 @@
 - フォント名（`Noto Sans JP Variable` など）は、入れたパッケージの CSS で確かめ、違っていたらこの表と 03 を直す（確かめた。表のとおり）
 - `@material-symbols/svg-400` には、Google の公式のアイコン集にあるのに入っていないアイコンがある（`auto_awesome`・`expand_more`・`expand_less` など）。アイコンを足すときは、パッケージの `rounded/` にあるかを先に確かめる
 
+### フェーズ9で追加するもの（3D モデル。`feature/9-model3d-screen`）
+
+| 項目 | 採用 | バージョン | 補足 |
+|---|---|---|---|
+| 3D 表示 | three | 0.187.0 | GLB の読み込み（`GLTFLoader`）と、マウス・タッチの操作（`OrbitControls`）。`three/addons/...` から import する（`18_screen_model3d.md` の「4.」） |
+| three の型定義 | @types/three | 0.187.0 | `devDependencies` |
+
+- 版は 2026-12-03 に npm の最新の安定版（`latest`）を確かめて固定した（`@types/three` の `ts6.0` の版も 0.187.0）
+- three は 3D モデルの画面を開いたときだけ読み込む（`React.lazy` と動的な `import`）。ビルドでは別のファイル（`Model3dViewerCanvas-*.js`、約 640kB、gzip で約 160kB）に分かれ、ほかの画面の読み込みは重くならない（ビルドで確かめた）
+
 ## 3. ディレクトリ構成
 
 > 今のディレクトリ構成は `06_frontend_architecture.md` の「3.」を参照（`feature/2-frontend-mvp` で MVP の形に移し、`feature/2-user-project` でプロジェクト・管理画面を加えた）。下は土台を作った時点の構成で、`api/health.ts`・`HomePage.tsx`・`ComingSoonPage.tsx` は今はない
@@ -114,6 +124,18 @@ frontend/
 | 上記以外 | 「ページが見つかりません」の画面 |
 
 - 画面のサイズは PC を前提にする（スマホ対応は `03_ui_policy.md` で未定のため、決まったら対応する）
+
+### 画面ごとの読み込み（フェーズ12。`feature/12-route-code-split`、2026-12-06）
+
+ビルドで「500kB を超えた」の警告が出ていた（本体の JS が 553kB。react-dom・react-router・TanStack Query と、全画面のコードが最初の読み込みに入っていた）。最初に読む量を減らすため、画面ごとに分けて読み込む。
+
+- ログイン画面以外の画面（`pages/` の `XxxPage.tsx`）は、`React.lazy` と動的な `import` で、その画面を開いたときに読み込む。ログイン画面は、ログインしていない人が最初に開く画面のため、最初から読み込む。レイアウト（ヘッダー・サイドバー・管理のメニュー）も最初から読み込む
+- 読み込んでいる間は、画面の場所（レイアウトの中）に「読み込み中…」（共通の `LoadingText`）を出す。ヘッダーとサイドバーは出したまま
+- 読み込めない（アプリを更新してファイルの名前が変わった、サーバーに届かない）ときは、画面の場所に「画面を読み込めませんでした」と「再読み込み」（共通の `ReloadableError`）を出す。「再読み込み」は、ページ全体を読み込み直す（新しいファイルの名前を取り直すため）。ほかの画面へ移ったら、失敗の表示を捨てて、その画面を読み込む。同じ画面に戻ったときは、`React.lazy` が失敗を覚えているため失敗の表示のまま（「再読み込み」で直す）。画面を描くときの予期しないエラーも、同じ表示にする（受け止めないとアプリ全体が白くなるため。レビューで決めた）
+- 分けて読み込む部品は `components/LazyPage.tsx` にまとめ、`App.tsx` のルートの定義で使う
+- three.js（3D 表示の本体。約 640kB）は、もともと 3D モデルの画面を開いたときだけ読み込む（`18_screen_model3d.md` の「4.」）。three.js そのものの大きさで、これ以上は小さくできないため、`vite.config.ts` の警告の上限（`build.chunkSizeWarningLimit`）を 700kB に上げ、理由をコメントに書く
+- テスト：App 全体を描くテスト（`renderApp`）は、画面を読み込み終えるのを `findBy`・`waitFor` で待つ。まとめて並列で動かすと、画面のファイルを初めて読み込むのに 1 秒（Testing Library の既定の待ち時間）を超えることがあるため、`tests/setup.ts` で待ち時間を 5 秒にする。vitest の 1 件ごとの上限（`testTimeout`）は、それより長い 15 秒にする（失敗したときに、Testing Library の DOM の中身を付けたエラーが出るように）
+- 結果（実装のときに測った）：本体の JS は 553kB（gzip 156.5kB）から 280kB（gzip 87.1kB）になった。画面ごとのファイルは 1〜21kB
 
 ### トップ画面の表示
 

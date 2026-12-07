@@ -1,0 +1,34 @@
+import {
+  GenerationAudioDownload,
+  GenerationAudioPlayer,
+} from '../../components/generations/GenerationAudioView';
+import GenerationListView, {
+  type GenerationListViewProps,
+} from '../../components/generations/GenerationListView';
+import type { SoundGenerationItem } from './soundGenerationList';
+
+export type SoundGenerationListViewProps = GenerationListViewProps<SoundGenerationItem>;
+
+// 効果音の生成の一覧の表示（19_screen_sound.md の「3.」の「生成の一覧」）。
+// 共通の表示（components/generations/GenerationListView.tsx）に、説明・設定の要約・音を渡す
+export default function SoundGenerationListView(props: SoundGenerationListViewProps) {
+  return (
+    <GenerationListView
+      {...props}
+      renderBody={(item) => (
+        <>
+          <p className="generation__text">{item.prompt}</p>
+          <p className="generation__summary">{item.summary}</p>
+          {item.audio && (
+            <GenerationAudioPlayer
+              audio={item.audio}
+              className="generation__audio"
+              label={item.prompt}
+            />
+          )}
+        </>
+      )}
+      renderExtraActions={(item) => item.audio && <GenerationAudioDownload audio={item.audio} />}
+    />
+  );
+}

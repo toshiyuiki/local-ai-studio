@@ -27,11 +27,11 @@ from app.api.deps import (
     feature_project,
 )
 from app.api.errors import IMAGE_LIBRARY_NOT_AVAILABLE_DETAIL, IMAGE_LIBRARY_NOT_FOUND_DETAIL
+from app.api.file_responses import binary_content
 from app.api.image_embedder import call_image_embedder_or_503
 from app.api.library_images import (
     ORIGINAL_CONTENT_TYPES,
     THUMBNAIL_CONTENT_TYPE,
-    binary_content,
     image_data_bad_request,
     library_image_not_found,
     library_image_response,
@@ -97,7 +97,7 @@ async def search_images(
     """1 枚の画像で、ライブラリの似た画像を近い順に探す。
 
     問い合わせの画像と結果は保存しない。結果を返せたときだけ操作ログに記録する。
-    DB は同期版のため、スレッドで実行する（04_backend_base.md の「10.」）。
+    DB は同期版のため、スレッドで実行する（08_backend_additions.md の「2.」）。
     """
     # image-embedder を呼ぶ前にトランザクションを終えると、行の値が期限切れになるため、
     # 使う値を先に取り出しておく

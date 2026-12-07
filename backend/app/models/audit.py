@@ -63,6 +63,9 @@ AuditAction = Literal[
     "admin.member.add",
     "admin.member.remove",
     "admin.project_llm_models.update",
+    # LLM のファイルからの取り込みと削除（21_api_llm_chat.md の「9.」）
+    "admin.llm_model.import",
+    "admin.llm_model.delete",
     "admin.project_image_models.update",
     "admin.project_loras.update",
     "admin.project_knowledge_bases.update",
@@ -90,10 +93,23 @@ AuditAction = Literal[
     "image.generation.delete",
     # 記録するのは feature/7-image-search の検索の API（25_api_image_search.md の「7.」）
     "image_search.search",
+    # 3D モデル（26_api_model3d.md の「6.」）
+    "model3d.item.create",
+    "model3d.item.update",
+    "model3d.item.delete",
+    # 効果音（27_api_sound.md の「7.」）
+    "sound.generation.create",
+    "sound.generation.cancel",
+    "sound.generation.delete",
+    # ボイス（28_api_voice.md の「7.」）
+    "voice.generation.create",
+    "voice.generation.cancel",
+    "voice.generation.delete",
 ]
 
 # 操作の対象の種類（34_data_usage_audit.md の audit_logs の target_type と、
-# 25_api_image_search.md の「7.」）
+# 25_api_image_search.md の「7.」、26_api_model3d.md の「6.」、27_api_sound.md の「7.」、
+# 28_api_voice.md の「7.」）
 AuditTargetType = Literal[
     "user",
     "project",
@@ -103,4 +119,7 @@ AuditTargetType = Literal[
     "image_generation",
     "image_library",
     "library_image",
+    "model3d_item",
+    "sound_generation",
+    "voice_generation",
 ]

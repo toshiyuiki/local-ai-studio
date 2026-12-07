@@ -6,26 +6,28 @@ from typing import Self
 from pydantic import BaseModel
 
 from app.models import ImageLibrary, KnowledgeBase, Project
+from app.models.project import FEATURES, feature_column
 
 
 class ProjectFeatures(BaseModel):
-    """プロジェクトで有効な AI 機能。"""
+    """プロジェクトで有効な AI 機能。項目は FEATURES と同じにする（テストで確かめる）。"""
 
     chat: bool
     image: bool
     rag: bool
     # 画像検索（25_api_image_search.md の「5.」）
     image_search: bool
+    # 3D モデル（26_api_model3d.md の「3.」）
+    model3d: bool
+    # 効果音（27_api_sound.md の「3.」）
+    sound: bool
+    # ボイス（28_api_voice.md の「4.」）
+    voice: bool
 
     @classmethod
     def from_project(cls, project: Project) -> Self:
-        """テーブルの4つの *_enabled の列を、features にまとめる。"""
-        return cls(
-            chat=project.chat_enabled,
-            image=project.image_enabled,
-            rag=project.rag_enabled,
-            image_search=project.image_search_enabled,
-        )
+        """テーブルの {機能}_enabled の列を、features にまとめる。"""
+        return cls(**{feature: getattr(project, feature_column(feature)) for feature in FEATURES})
 
 
 class ProjectKnowledgeBaseSummary(BaseModel):

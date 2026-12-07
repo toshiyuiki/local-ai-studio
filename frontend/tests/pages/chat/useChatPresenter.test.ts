@@ -29,7 +29,15 @@ const PROJECT: ProjectResponse = {
   id: 1,
   name: 'Aプロジェクト',
   description: '',
-  features: { chat: true, image: false, rag: false, image_search: false },
+  features: {
+    chat: true,
+    image: false,
+    rag: false,
+    image_search: false,
+    model3d: false,
+    sound: false,
+    voice: false,
+  },
   llm_models: ['gemma3:270m', 'qwen2.5:0.5b'],
   knowledge_bases: [],
   image_models: [],
@@ -275,6 +283,10 @@ describe('useChatPresenter', () => {
     });
 
     await waitFor(() => expect(signal()?.aborted).toBe(true));
+    // 切った送信の後処理（catch）が終わるまで待つ。停止（stop）と違い、移ったとき（leave）は入力を戻さない
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     // 移った先の入力欄には、前の入力を戻さない
     expect(viewProps(result).composer?.input).toBe('');
   });
@@ -453,7 +465,15 @@ describe('useChatPresenter', () => {
   it('チャットが無効なプロジェクトでは、無効の表示を渡し、会話を取得しない', () => {
     withProject({
       ...PROJECT,
-      features: { chat: false, image: true, rag: false, image_search: false },
+      features: {
+        chat: false,
+        image: true,
+        rag: false,
+        image_search: false,
+        model3d: false,
+        sound: false,
+        voice: false,
+      },
     });
 
     const { result } = renderPresenter('/projects/1/chat/10');

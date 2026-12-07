@@ -7,6 +7,7 @@ import hashlib
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 import anyio
 
@@ -14,6 +15,8 @@ from app.models.knowledge import EMBEDDING_DIMENSIONS
 from app.services.ollama import (
     OllamaChatMessage,
     OllamaChatUsage,
+    OllamaCreateError,
+    OllamaDeleteNotFoundError,
     OllamaEmbedModelNotFoundError,
     OllamaModel,
     OllamaModelNotFoundError,
@@ -83,6 +86,32 @@ class FakeOllamaClient:
         # embed を呼んだときの引数（モデル名と、送った文字列）
         self.embed_calls: list[tuple[str, list[str]]] = []
 
+        # ---- ファイルからの取り込み・削除（21_api_llm_chat.md の「9.」） ----
+        # LLM でないモデル（埋め込み専用など）の名前。
+        # list_model_names には出るが、list_models には出ない
+        self.other_model_names: set[str] = set()
+        # Ollama にある blob の SHA-256（has_blob が True を返すもの）
+        self.blobs: set[str] = set()
+        # push_blob で送った blob（ハッシュと、ファイルの中身）
+        self.pushed_blobs: list[tuple[str, bytes]] = []
+        # create_model を呼んだときの引数（名前・ファイル名・ハッシュ）
+        self.create_calls: list[tuple[str, str, str]] = []
+        # 指定すると、create_model でこのメッセージの OllamaCreateError を投げる
+        self.create_error: str | None = None
+        # True にすると、create_model で作ったモデルを LLM でないもの（other_model_names）にする
+        self.create_not_llm = False
+        # 指定すると、create_model を呼んだときに、このイベントが来るまで待つ
+        # （取り込みの途中を作るため）
+        self.create_wait: anyio.Event | None = None
+        # delete_model を呼んだときの名前
+        self.delete_calls: list[str] = []
+        # True にすると、delete_model で OllamaDeleteNotFoundError を投げる（Ollama の 404）
+        self.delete_not_found = False
+        # True にすると、delete_model で OllamaUnavailableError を投げる（取り込みの取り消しの失敗）
+        self.delete_unavailable = False
+        # True にすると、push_blob で OSError を投げる（送っている途中でファイルを読めない）
+        self.push_read_error = False
+
     async def list_models(self) -> list[OllamaModel]:
         self.list_models_calls += 1
         if self.unavailable:
@@ -130,15 +159,51 @@ class FakeOllamaClient:
             raise self.embed_error
         return [self.embeddings.get(text) or fake_embedding(text) for text in inputs]
 
+    async def list_model_names(self) -> set[str]:
+        if self.unavailable:
+            raise OllamaUnavailableError
+        return {model.name for model in self.models} | self.other_model_names
+
+    async def has_blob(self, digest: str) -> bool:
+        if self.unavailable:
+            raise OllamaUnavailableError
+        return digest in self.blobs
+
+    async def push_blob(self, digest: str, path: Path) -> None:
+        if self.unavailable:
+            raise OllamaUnavailableError
+        if self.push_read_error:
+            raise PermissionError(path)
+        # 本物と同じく、ファイルを読めなければ OSError
+        self.pushed_blobs.append((digest, path.read_bytes()))
+        self.blobs.add(digest)
+
+    async def create_model(self, name: str, file_name: str, digest: str) -> None:
+        self.create_calls.append((name, file_name, digest))
+        if self.create_wait is not None:
+            await self.create_wait.wait()
+        if self.unavailable:
+            raise OllamaUnavailableError
+        if self.create_error is not None:
+            raise OllamaCreateError(self.create_error)
+        if self.create_not_llm:
+            self.other_model_names.add(name)
+        else:
+            self.models.append(ollama_model(name, "630.17M"))
+
+    async def delete_model(self, name: str) -> None:
+        self.delete_calls.append(name)
+        if self.unavailable:
+            raise OllamaUnavailableError
+        if self.delete_not_found:
+            raise OllamaDeleteNotFoundError
+        if self.delete_unavailable:
+            raise OllamaUnavailableError
+        self.models = [model for model in self.models if model.name != name]
+        self.other_model_names.discard(name)
+
 
 def fake_embedding(text: str, dimensions: int = EMBEDDING_DIMENSIONS) -> list[float]:
     """文字列から決まる、偽物の埋め込み（同じ文字列なら同じベクトル）。"""
     digest = hashlib.sha256(text.encode()).digest()
     return [(digest[i % len(digest)] - 128) / 128 + (i % 7) / 100 for i in range(dimensions)]
-
-
-def unit_vector(index: int, dimensions: int = EMBEDDING_DIMENSIONS) -> list[float]:
-    """index の次元だけが 1 のベクトル（検索の順番を確かめるために使う）。"""
-    vector = [0.0] * dimensions
-    vector[index] = 1.0
-    return vector

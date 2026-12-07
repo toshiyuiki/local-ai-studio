@@ -14,6 +14,7 @@ from app.services.comfyui import (
     ComfyUIUnavailableError,
 )
 from app.services.image_workflow import LATENT_NODE_ID, PREVIEW_NODE_ID
+from app.services.sound_workflow import PREVIEW_NODE_ID as SOUND_PREVIEW_NODE_ID
 
 # 偽物が返す PNG の先頭（PNG のシグネチャ）
 FAKE_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -24,8 +25,17 @@ def fake_image_bytes(prompt_id: str, index: int) -> bytes:
     return FAKE_PNG_SIGNATURE + f"{prompt_id}:{index}".encode()
 
 
-# 生成の動き：
-# - success：結果を返し、枚数（batch_size）の画像を返す
+# 偽物が返す FLAC の先頭（FLAC のシグネチャ）
+FAKE_FLAC_SIGNATURE = b"fLaC"
+
+
+def fake_audio_bytes(prompt_id: str) -> bytes:
+    """偽物が、効果音の生成の音として返すバイト列（生成ごとに違う値）。"""
+    return FAKE_FLAC_SIGNATURE + prompt_id.encode()
+
+
+# 生成の動き（画像生成・効果音で共通）：
+# - success：結果を返し、枚数（batch_size）の画像を返す（効果音のワークフローなら音を 1 つ返す）
 # - error：ComfyUI の実行のエラー（status_str が error）の結果を返す
 # - never：いつまでも終わらない（履歴が空のまま）
 GenerationBehavior = Literal["success", "error", "never"]
@@ -41,6 +51,7 @@ class FakeComfyUIClient:
     def __init__(self) -> None:
         self.checkpoints: list[str] = []
         self.loras: list[str] = []
+        self.text_encoders: list[str] = []
         # True にすると、どの呼び出しも ComfyUI に接続できないときと同じく
         # ComfyUIUnavailableError を投げる
         self.unavailable = False
@@ -57,6 +68,7 @@ class FakeComfyUIClient:
         self.queued: dict[str, dict[str, Any]] = {}
         self.history_calls: list[str] = []
         self.image_requests: list[ComfyUIImage] = []
+        self.audio_requests: list[ComfyUIImage] = []
         self.canceled: list[str] = []
         self.deleted_histories: list[str] = []
 
@@ -65,6 +77,9 @@ class FakeComfyUIClient:
 
     async def list_loras(self) -> list[str]:
         return self._list(self.loras)
+
+    async def list_text_encoders(self) -> list[str]:
+        return self._list(self.text_encoders)
 
     def _list(self, names: list[str]) -> list[str]:
         self.list_calls += 1
@@ -92,6 +107,12 @@ class FakeComfyUIClient:
             return None
         if self.generation == "error":
             return ComfyUIPromptResult(succeeded=False, images={})
+        workflow = self.queued[prompt_id]
+        if workflow.get(SOUND_PREVIEW_NODE_ID, {}).get("class_type") == "PreviewAudio":
+            audio = ComfyUIImage(filename=f"{prompt_id}.flac", subfolder="", type="temp")
+            return ComfyUIPromptResult(
+                succeeded=True, images={}, audio={SOUND_PREVIEW_NODE_ID: [audio]}
+            )
         batch_size = self.queued[prompt_id][LATENT_NODE_ID]["inputs"]["batch_size"]
         images = [
             ComfyUIImage(filename=f"{prompt_id}_{index}.png", subfolder="", type="temp")
@@ -104,6 +125,11 @@ class FakeComfyUIClient:
         self._check_available()
         prompt_id, index = image.filename.removesuffix(".png").rsplit("_", 1)
         return fake_image_bytes(prompt_id, int(index))
+
+    async def get_audio(self, audio: ComfyUIImage) -> bytes:
+        self.audio_requests.append(audio)
+        self._check_available()
+        return fake_audio_bytes(audio.filename.removesuffix(".flac"))
 
     async def cancel(self, prompt_id: str) -> None:
         self.canceled.append(prompt_id)

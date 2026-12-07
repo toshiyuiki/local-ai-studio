@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import Project, ProjectMember, User
+from app.models.project import FEATURES, feature_column
+from app.schemas.admin import ProjectFeaturesCreate, ProjectFeaturesUpdate
+from app.schemas.project import ProjectFeatures
 from tests.conftest import (
     FORBIDDEN,
     JSON_HEADERS,
@@ -20,7 +23,15 @@ from tests.conftest import (
 
 NAME_TAKEN = {"detail": "このプロジェクト名はすでに使われています"}
 
-ALL_DISABLED = {"chat": False, "image": False, "rag": False, "image_search": False}
+ALL_DISABLED = {
+    "chat": False,
+    "image": False,
+    "rag": False,
+    "image_search": False,
+    "model3d": False,
+    "sound": False,
+    "voice": False,
+}
 
 
 # ---- 権限 ----
@@ -35,6 +46,14 @@ ADMIN_PROJECT_ENDPOINTS = [
     ("POST", "/api/admin/projects/1/members", {"user_id": 1}),
     ("DELETE", "/api/admin/projects/1/members/1", None),
 ]
+
+
+@pytest.mark.parametrize("schema", [ProjectFeatures, ProjectFeaturesCreate, ProjectFeaturesUpdate])
+def test_feature_schemas_match_features(schema: type) -> None:
+    """features の型の項目と、Project の列が、機能の一覧（FEATURES）とそろっている。"""
+    assert tuple(schema.model_fields) == FEATURES
+    for feature in FEATURES:
+        assert hasattr(Project, feature_column(feature))
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ADMIN_PROJECT_ENDPOINTS)
@@ -94,7 +113,15 @@ def test_list_projects(
         "id": first.id,
         "name": "B",
         "description": "説明 B",
-        "features": {"chat": True, "image": True, "rag": False, "image_search": False},
+        "features": {
+            "chat": True,
+            "image": True,
+            "rag": False,
+            "image_search": False,
+            "model3d": False,
+            "sound": False,
+            "voice": False,
+        },
         "is_archived": False,
         "member_count": 2,
         "created_at": body[0]["created_at"],
@@ -130,7 +157,7 @@ def test_get_project(
     assert body["id"] == project.id
     assert body["name"] == "アーカイブ済み"
     assert body["is_archived"] is True
-    assert body["features"] == {"chat": True, "image": False, "rag": True, "image_search": False}
+    assert body["features"] == {**ALL_DISABLED, "chat": True, "rag": True}
     assert body["member_count"] == 1
 
 
@@ -160,7 +187,7 @@ def test_create_project(client: TestClient, db: Session, admin: User) -> None:
     body = response.json()
     assert body["name"] == "サンプルプロジェクト"
     assert body["description"] == "説明"
-    assert body["features"] == {"chat": True, "image": False, "rag": True, "image_search": False}
+    assert body["features"] == {**ALL_DISABLED, "chat": True, "rag": True}
     assert body["is_archived"] is False
     assert body["member_count"] == 0
     assert body["created_at"] == body["updated_at"]
@@ -239,12 +266,85 @@ def test_create_project_image_search(client: TestClient, db: Session, admin: Use
     assert saved is not None
     assert saved.image_search_enabled is True
     assert omitted.status_code == 201
-    assert omitted.json()["features"] == {
+    assert omitted.json()["features"] == {**ALL_DISABLED, "chat": True}
+
+
+def test_create_project_model3d(client: TestClient, db: Session, admin: User) -> None:
+    """features の model3d を受け付ける。省略したら無効（26_api_model3d.md の「3.」）。"""
+    response = client.post(
+        "/api/admin/projects",
+        json={
+            "name": "3D モデル",
+            "features": {"chat": False, "image": False, "rag": False, "model3d": True},
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["features"] == {**ALL_DISABLED, "model3d": True}
+    saved = db.get(Project, response.json()["id"])
+    assert saved is not None
+    assert saved.model3d_enabled is True
+
+
+def test_update_project_model3d_only(
+    client: TestClient, admin: User, create_project: ProjectFactory
+) -> None:
+    """features の model3d だけを送ると、model3d だけを変える。null は 422。"""
+    project = create_project(chat=True, image_search=True)
+    url = f"/api/admin/projects/{project.id}"
+
+    response = client.patch(url, json={"features": {"model3d": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {
+        **ALL_DISABLED,
         "chat": True,
-        "image": False,
-        "rag": False,
-        "image_search": False,
+        "image_search": True,
+        "model3d": True,
     }
+    assert client.patch(url, json={"features": {"model3d": None}}).status_code == 422
+
+
+def test_create_and_update_project_sound(client: TestClient, db: Session, admin: User) -> None:
+    """features の sound を受け付ける。作成で省略したら無効、変更で送れば sound だけを変える
+    （27_api_sound.md の「3.」）。null は 422。"""
+    created = client.post(
+        "/api/admin/projects",
+        json={"name": "効果音", "features": {"chat": True, "image": False, "rag": False}},
+    )
+    assert created.status_code == 201
+    assert created.json()["features"] == {**ALL_DISABLED, "chat": True}
+    url = f"/api/admin/projects/{created.json()['id']}"
+
+    response = client.patch(url, json={"features": {"sound": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {**ALL_DISABLED, "chat": True, "sound": True}
+    saved = db.get(Project, created.json()["id"])
+    assert saved is not None
+    assert saved.sound_enabled is True
+    assert client.patch(url, json={"features": {"sound": None}}).status_code == 422
+
+
+def test_create_and_update_project_voice(client: TestClient, db: Session, admin: User) -> None:
+    """features の voice を受け付ける。作成で省略したら無効、変更で送れば voice だけを変える
+    （28_api_voice.md の「4.」）。null は 422。"""
+    created = client.post(
+        "/api/admin/projects",
+        json={"name": "ボイス", "features": {"chat": True, "image": False, "rag": False}},
+    )
+    assert created.status_code == 201
+    assert created.json()["features"] == {**ALL_DISABLED, "chat": True}
+    url = f"/api/admin/projects/{created.json()['id']}"
+
+    response = client.patch(url, json={"features": {"voice": True}})
+
+    assert response.status_code == 200
+    assert response.json()["features"] == {**ALL_DISABLED, "chat": True, "voice": True}
+    saved = db.get(Project, created.json()["id"])
+    assert saved is not None
+    assert saved.voice_enabled is True
+    assert client.patch(url, json={"features": {"voice": None}}).status_code == 422
 
 
 def test_update_project_image_search_only(
@@ -259,8 +359,8 @@ def test_update_project_image_search_only(
 
     assert response.status_code == 200
     assert response.json()["features"] == {
+        **ALL_DISABLED,
         "chat": True,
-        "image": False,
         "rag": True,
         "image_search": True,
     }
@@ -291,7 +391,7 @@ def test_update_project_partial(
     body = response.json()
     assert body["name"] == "元の名前"
     assert body["description"] == "元の説明"
-    assert body["features"] == {"chat": True, "image": True, "rag": False, "image_search": False}
+    assert body["features"] == {**ALL_DISABLED, "chat": True, "image": True}
     assert body["is_archived"] is False
     assert body["created_at"] == before["created_at"]
     assert parse_datetime(body["updated_at"]) > parse_datetime(before["updated_at"])
@@ -313,7 +413,15 @@ def test_update_project_all_fields(
         json={
             "name": "新しい名前",
             "description": "",
-            "features": {"chat": False, "image": True, "rag": True, "image_search": True},
+            "features": {
+                "chat": False,
+                "image": True,
+                "rag": True,
+                "image_search": True,
+                "model3d": True,
+                "sound": True,
+                "voice": True,
+            },
             "is_archived": True,
         },
     )
@@ -322,7 +430,15 @@ def test_update_project_all_fields(
     body = response.json()
     assert body["name"] == "新しい名前"
     assert body["description"] == ""
-    assert body["features"] == {"chat": False, "image": True, "rag": True, "image_search": True}
+    assert body["features"] == {
+        "chat": False,
+        "image": True,
+        "rag": True,
+        "image_search": True,
+        "model3d": True,
+        "sound": True,
+        "voice": True,
+    }
     assert body["is_archived"] is True
     assert body["member_count"] == 1
 

@@ -157,6 +157,8 @@
 | `admin.member.add` | メンバーの追加 | 対象 | user | `{}` |
 | `admin.member.remove` | メンバーから外す | 対象 | user | `{}` |
 | `admin.project_llm_models.update` | 利用できる LLM の設定 | 対象 | ー | `{"added": [...], "removed": [...]}` |
+| `admin.llm_model.import` | LLM のファイルからの取り込み（フェーズ24。`21_api_llm_chat.md` の「9.」） | ー | ー | `{"name", "file_name", "size"}` |
+| `admin.llm_model.delete` | LLM の削除（フェーズ24） | ー | ー | `{"name", "project_count"}` |
 | `admin.project_image_models.update` | 利用できる画像生成モデルの設定 | 対象 | ー | 同上 |
 | `admin.project_loras.update` | 利用できる LoRA の設定 | 対象 | ー | 同上 |
 | `admin.project_knowledge_bases.update` | 利用できるナレッジの設定 | 対象 | ー | `{"added": [ID...], "removed": [ID...]}` |
@@ -183,12 +185,25 @@
 | `admin.library_image.delete` | 画像の削除（フェーズ7） | ー | library_image | `{"library_id", "name"}` |
 | `admin.library_image.retry` | 特徴のやり直し（フェーズ7） | ー | library_image | `{"library_id"}` |
 | `image_search.search` | 画像検索（フェーズ7） | 対象 | image_library | `{"mode", "result_count"}` |
+| `model3d.item.create` | 3D モデルの作成（フェーズ9） | 対象 | model3d_item | `{"glb_size"}` |
+| `model3d.item.update` | 3D モデルの名前の変更（フェーズ9） | 対象 | model3d_item | `{}`（名前は入れない） |
+| `model3d.item.delete` | 3D モデルの削除（フェーズ9） | 対象 | model3d_item | `{}` |
+| `sound.generation.create` | 効果音の生成の作成（フェーズ10） | 対象 | sound_generation | `{"seconds", "steps"}` |
+| `sound.generation.cancel` | 効果音の生成の取り消し（フェーズ10） | 対象 | sound_generation | `{}` |
+| `sound.generation.delete` | 効果音の生成の削除（フェーズ10） | 対象 | sound_generation | `{}` |
+| `voice.generation.create` | ボイスの生成の作成（フェーズ11） | 対象 | voice_generation | `{"voice", "style", "text_length"}` |
+| `voice.generation.cancel` | ボイスの生成の取り消し（フェーズ11） | 対象 | voice_generation | `{}` |
+| `voice.generation.delete` | ボイスの生成の削除（フェーズ11） | 対象 | voice_generation | `{}` |
 
 - 「変えた項目」は、送られてきた項目のうち、値が今と違うものだけ。何も変わらなかったら記録しない
 - 許可の設定（`*.update`）で、追加・削除がどちらもないときは記録しない
 - ログインの失敗の `login_id` は入力された値（「`34_data_usage_audit.md`」の「1.」）。ログイン ID に当たるユーザーがいれば `user_id` を入れる
 - フェーズ7の操作（`admin.project_image_libraries.update` から `image_search.search` まで）の決まりは `25_api_image_search.md` の「7.」を参照
-- 作業者（埋め込み・画像生成・画像の特徴）の処理は記録しない（利用者の操作ではないため。結果は `documents`・`image_generations`・`library_images` の状態で分かる）
+- フェーズ9の操作（`model3d.item.*`）の決まりは `26_api_model3d.md` の「6.」を参照（作成は保存できたときだけ記録する。名前と台本は入れない。ファイルの取得と LLM 用の説明の取得は記録しない）
+- フェーズ10の操作（`sound.generation.*`）の決まりは `27_api_sound.md` の「7.」を参照（説明（プロンプト）は入れない。音の取得は記録しない）
+- フェーズ11の操作（`voice.generation.*`）の決まりは `28_api_voice.md` の「7.」を参照（文章は入れず文字数だけ。声の一覧・音の取得は記録しない）
+- `admin.project.create`・`admin.project.update` の `features` には、フェーズ9で `model3d`、フェーズ10で `sound`、フェーズ11で `voice` が加わる（`26_api_model3d.md`・`27_api_sound.md` の「3.」、`28_api_voice.md` の「4.」）
+- 作業者（埋め込み・画像生成・画像の特徴・効果音・ボイス）の処理は記録しない（利用者の操作ではないため。結果は `documents`・`image_generations`・`library_images`・`sound_generations`・`voice_generations` の状態で分かる）
 - 起動時の最初の管理者の作成は記録しない
 
 ### 実装で決めた点（`feature/6-audit-log`、2026-11-21）

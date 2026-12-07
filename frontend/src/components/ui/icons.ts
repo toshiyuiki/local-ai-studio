@@ -16,14 +16,18 @@ import chatIconFill from '@material-symbols/svg-400/rounded/chat-fill.svg';
 import checkIcon from '@material-symbols/svg-400/rounded/check.svg';
 import checkCircleIcon from '@material-symbols/svg-400/rounded/check_circle.svg';
 import comicBubbleIcon from '@material-symbols/svg-400/rounded/comic_bubble.svg';
+import contentCopyIcon from '@material-symbols/svg-400/rounded/content_copy.svg';
 import darkModeIcon from '@material-symbols/svg-400/rounded/dark_mode.svg';
 import deleteIcon from '@material-symbols/svg-400/rounded/delete.svg';
 import descriptionIcon from '@material-symbols/svg-400/rounded/description.svg';
+import downloadIcon from '@material-symbols/svg-400/rounded/download.svg';
 import editIcon from '@material-symbols/svg-400/rounded/edit.svg';
 import errorIcon from '@material-symbols/svg-400/rounded/error.svg';
 import folderIcon from '@material-symbols/svg-400/rounded/folder.svg';
 import folderIconFill from '@material-symbols/svg-400/rounded/folder-fill.svg';
 import folderOpenIcon from '@material-symbols/svg-400/rounded/folder_open.svg';
+import graphicEqIcon from '@material-symbols/svg-400/rounded/graphic_eq.svg';
+import graphicEqIconFill from '@material-symbols/svg-400/rounded/graphic_eq-fill.svg';
 import groupIcon from '@material-symbols/svg-400/rounded/group.svg';
 import groupIconFill from '@material-symbols/svg-400/rounded/group-fill.svg';
 import historyIcon from '@material-symbols/svg-400/rounded/history.svg';
@@ -42,10 +46,16 @@ import paletteIcon from '@material-symbols/svg-400/rounded/palette.svg';
 import paletteIconFill from '@material-symbols/svg-400/rounded/palette-fill.svg';
 import photoLibraryIcon from '@material-symbols/svg-400/rounded/photo_library.svg';
 import photoLibraryIconFill from '@material-symbols/svg-400/rounded/photo_library-fill.svg';
+import recordVoiceOverIcon from '@material-symbols/svg-400/rounded/record_voice_over.svg';
+import recordVoiceOverIconFill from '@material-symbols/svg-400/rounded/record_voice_over-fill.svg';
 import refreshIcon from '@material-symbols/svg-400/rounded/refresh.svg';
+import restartAltIcon from '@material-symbols/svg-400/rounded/restart_alt.svg';
 import smartToyIcon from '@material-symbols/svg-400/rounded/smart_toy.svg';
 import smartToyIconFill from '@material-symbols/svg-400/rounded/smart_toy-fill.svg';
 import stopIcon from '@material-symbols/svg-400/rounded/stop.svg';
+import viewInArIcon from '@material-symbols/svg-400/rounded/view_in_ar.svg';
+import viewInArIconFill from '@material-symbols/svg-400/rounded/view_in_ar-fill.svg';
+import warningIcon from '@material-symbols/svg-400/rounded/warning.svg';
 
 /** アイコンの SVG のアドレス（線と、左のメニューで使うものだけ塗り） */
 type IconSource = {
@@ -64,13 +74,16 @@ export const ICONS = {
   check: { outline: checkIcon },
   check_circle: { outline: checkCircleIcon },
   comic_bubble: { outline: comicBubbleIcon },
+  content_copy: { outline: contentCopyIcon },
   dark_mode: { outline: darkModeIcon },
   delete: { outline: deleteIcon },
   description: { outline: descriptionIcon },
+  download: { outline: downloadIcon },
   edit: { outline: editIcon },
   error: { outline: errorIcon },
   folder: { outline: folderIcon, fill: folderIconFill },
   folder_open: { outline: folderOpenIcon },
+  graphic_eq: { outline: graphicEqIcon, fill: graphicEqIconFill },
   group: { outline: groupIcon, fill: groupIconFill },
   history: { outline: historyIcon, fill: historyIconFill },
   image_search: { outline: imageSearchIcon, fill: imageSearchIconFill },
@@ -82,9 +95,13 @@ export const ICONS = {
   monitor_heart: { outline: monitorHeartIcon, fill: monitorHeartIconFill },
   palette: { outline: paletteIcon, fill: paletteIconFill },
   photo_library: { outline: photoLibraryIcon, fill: photoLibraryIconFill },
+  record_voice_over: { outline: recordVoiceOverIcon, fill: recordVoiceOverIconFill },
   refresh: { outline: refreshIcon },
+  restart_alt: { outline: restartAltIcon },
   smart_toy: { outline: smartToyIcon, fill: smartToyIconFill },
   stop: { outline: stopIcon },
+  view_in_ar: { outline: viewInArIcon, fill: viewInArIconFill },
+  warning: { outline: warningIcon },
 } satisfies Record<string, IconSource>;
 
 /** アイコンの名前（Material Symbols の名前） */

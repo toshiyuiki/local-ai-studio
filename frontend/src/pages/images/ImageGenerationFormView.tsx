@@ -87,7 +87,7 @@ export default function ImageGenerationFormView(props: ImageGenerationFormViewPr
   const change = (field: ImageFormField) => (value: string) => props.onFieldChange(field, value);
 
   return (
-    <section ref={sectionRef} className="image-form" aria-label="入力">
+    <section ref={sectionRef} className="generation-form" aria-label="入力">
       <Form onSubmit={() => !props.submitting && props.onSubmit()}>
         {props.notice && <Message kind="info">{props.notice}</Message>}
         {props.sendError && <Message kind="error">{props.sendError}</Message>}
@@ -115,7 +115,7 @@ export default function ImageGenerationFormView(props: ImageGenerationFormViewPr
           onChange={(e) => change('model')(e.target.value)}
         />
         {props.loras.map((row, index) => (
-          <div key={row.id} className="image-form__row image-form__lora">
+          <div key={row.id} className="generation-form__row image-form__lora">
             <SelectField
               label={`LoRA ${index + 1}`}
               options={toOptions(row.options)}
@@ -148,7 +148,7 @@ export default function ImageGenerationFormView(props: ImageGenerationFormViewPr
             </Button>
           </div>
         )}
-        <div className="image-form__row">
+        <div className="generation-form__row">
           <SelectField
             label="サイズ"
             name="size"
@@ -164,7 +164,7 @@ export default function ImageGenerationFormView(props: ImageGenerationFormViewPr
             onChange={(e) => change('sampler')(e.target.value)}
           />
         </div>
-        <div className="image-form__row">
+        <div className="generation-form__row">
           <TextField
             label="ステップ"
             name="steps"
@@ -207,7 +207,7 @@ export default function ImageGenerationFormView(props: ImageGenerationFormViewPr
           />
         </div>
         <p className="form-note">{props.hint}</p>
-        <div className="image-form__actions">
+        <div className="generation-form__actions">
           <Button type="submit" variant="primary" disabled={props.submitting}>
             生成する
           </Button>

@@ -13,6 +13,12 @@ os.environ["IMAGE_WORKER_ENABLED"] = "false"
 # 画像の特徴を作る作業者も始めない（テストでは process_next_image を直接呼ぶ。
 # 25_api_image_search.md の「4.」）
 os.environ["IMAGE_EMBEDDING_WORKER_ENABLED"] = "false"
+# 効果音の作業者も始めない（テストでは process_next_sound_generation を直接呼ぶ。
+# 27_api_sound.md の「4.」）
+os.environ["SOUND_WORKER_ENABLED"] = "false"
+# ボイスの作業者も始めない（テストでは process_next_voice_generation を直接呼ぶ。
+# 28_api_voice.md の「3.」）
+os.environ["VOICE_WORKER_ENABLED"] = "false"
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -28,7 +34,13 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_comfyui_client, get_image_embedder_client, get_ollama_client
+from app.api.deps import (
+    get_comfyui_client,
+    get_forma_runner_client,
+    get_image_embedder_client,
+    get_ollama_client,
+    get_voice_client,
+)
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal, engine, get_database_url
@@ -49,18 +61,22 @@ from app.models import (
     ProjectLlmModel,
     ProjectLora,
     ProjectMember,
+    SoundGeneration,
     User,
+    VoiceGeneration,
 )
 from tests.fake_comfyui import FakeComfyUIClient
+from tests.fake_forma_runner import FakeFormaRunnerClient
 from tests.fake_image_embedder import (
     CHARACTER_DIMENSIONS,
     FAKE_CHARACTER_MODEL,
     FAKE_SIMILAR_MODEL,
     SIMILAR_DIMENSIONS,
     FakeImageEmbedderClient,
-    unit_vector,
 )
 from tests.fake_ollama import FakeOllamaClient
+from tests.fake_voice import FakeVoiceClient
+from tests.vectors import unit_vector
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -179,6 +195,40 @@ def fake_image_embedder(client: TestClient) -> FakeImageEmbedderClient:
     return fake
 
 
+@pytest.fixture
+def fake_forma_runner(client: TestClient) -> FakeFormaRunnerClient:
+    """forma-runner の呼び出しを偽物に差し替える。
+
+    差し替えは client のフィクスチャが元に戻す。3D モデルの API のテストで使う。
+    """
+    fake = FakeFormaRunnerClient()
+    app.dependency_overrides[get_forma_runner_client] = lambda: fake
+    return fake
+
+
+@pytest.fixture
+def fake_voice(client: TestClient) -> FakeVoiceClient:
+    """voice の呼び出しを偽物に差し替える。
+
+    差し替えは client のフィクスチャが元に戻す。ボイスの API のテストで使う。
+    """
+    fake = FakeVoiceClient()
+    app.dependency_overrides[get_voice_client] = lambda: fake
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def fixed_forma_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """3D モデルの上限（エラーの文に出る秒数・MB）を既定の 10 にそろえる。
+
+    .env の FORMA_TIME_LIMIT_SEC・FORMA_MAX_OUTPUT_MB を変えても、
+    テストの結果が変わらないようにする。
+    """
+    settings = get_settings()
+    monkeypatch.setattr(settings, "forma_time_limit_sec", 10.0)
+    monkeypatch.setattr(settings, "forma_max_output_mb", 10.0)
+
+
 def _truncate_tables() -> None:
     with engine.begin() as conn:
         conn.execute(
@@ -186,7 +236,8 @@ def _truncate_tables() -> None:
                 "TRUNCATE generated_images, image_generations, message_sources, document_chunks,"
                 " documents, project_knowledge_bases, knowledge_bases, messages, conversations,"
                 " project_llm_models, project_image_models, project_loras, project_members,"
-                " project_image_libraries, library_images, image_libraries,"
+                " project_image_libraries, library_images, image_libraries, model3d_items,"
+                " sound_generations, voice_generations,"
                 " projects, sessions, audit_logs, users"
                 " RESTART IDENTITY CASCADE"
             )
@@ -253,6 +304,9 @@ class ProjectFactory(Protocol):
         rag: bool = ...,
         is_archived: bool = ...,
         image_search: bool = ...,
+        model3d: bool = ...,
+        sound: bool = ...,
+        voice: bool = ...,
     ) -> Project: ...
 
 
@@ -268,6 +322,9 @@ def create_project(db: Session) -> ProjectFactory:
         rag: bool = False,
         is_archived: bool = False,
         image_search: bool = False,
+        model3d: bool = False,
+        sound: bool = False,
+        voice: bool = False,
     ) -> Project:
         created_at = datetime.now(UTC)
         project = Project(
@@ -277,6 +334,9 @@ def create_project(db: Session) -> ProjectFactory:
             image_enabled=image,
             rag_enabled=rag,
             image_search_enabled=image_search,
+            model3d_enabled=model3d,
+            sound_enabled=sound,
+            voice_enabled=voice,
             is_archived=is_archived,
             created_at=created_at,
             updated_at=created_at,
@@ -671,3 +731,92 @@ def assign_image_library(
     db.add(row)
     db.commit()
     return row
+
+
+# ---- 効果音（27_api_sound.md） ----
+
+
+def make_sound_generation(
+    db: Session,
+    project: Project,
+    user: User,
+    status: str = "queued",
+    seconds: float = 3.0,
+    steps: int = 25,
+    comfyui_prompt_id: str | None = None,
+    error_message: str | None = None,
+    deleted: bool = False,
+    audio: bytes | None = None,
+    commit: bool = True,
+) -> SoundGeneration:
+    """テスト用の効果音の生成を DB に作る。
+
+    started_at・finished_at は状態に合わせて入れる。audio を指定すると、音と大きさも入れる。
+    commit を False にすると、コミットせずに返す（同時の処理を確かめるため）。
+    """
+    created_at = datetime.now(UTC)
+    generation = SoundGeneration(
+        project_id=project.id,
+        user_id=user.id,
+        status=status,
+        prompt="three knocks on a wooden door",
+        negative_prompt="noise",
+        seconds=seconds,
+        steps=steps,
+        seed=42,
+        comfyui_prompt_id=comfyui_prompt_id,
+        audio=audio,
+        audio_size=len(audio) if audio is not None else None,
+        error_message=error_message,
+        created_at=created_at,
+        started_at=created_at if status != "queued" else None,
+        finished_at=created_at if status in ("completed", "error", "canceled") else None,
+        deleted_at=created_at if deleted else None,
+    )
+    db.add(generation)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return generation
+
+
+def make_voice_generation(
+    db: Session,
+    project: Project,
+    user: User,
+    status: str = "queued",
+    voice: str = "jvnv-F1-jp",
+    style: str = "Neutral",
+    error_message: str | None = None,
+    deleted: bool = False,
+    audio: bytes | None = None,
+    audio_seconds: float | None = None,
+) -> VoiceGeneration:
+    """テスト用のボイスの生成を DB に作る。
+
+    started_at・finished_at は状態に合わせて入れる。audio を指定すると、音と大きさも入れる。
+    """
+    created_at = datetime.now(UTC)
+    generation = VoiceGeneration(
+        project_id=project.id,
+        user_id=user.id,
+        status=status,
+        text="本日の会議は午後三時からです。",
+        voice=voice,
+        style=style,
+        speed=1.0,
+        style_weight=1.0,
+        pitch=1.0,
+        audio=audio,
+        audio_size=len(audio) if audio is not None else None,
+        audio_seconds=audio_seconds if audio_seconds is not None else (4.2 if audio else None),
+        error_message=error_message,
+        created_at=created_at,
+        started_at=created_at if status != "queued" else None,
+        finished_at=created_at if status in ("completed", "error", "canceled") else None,
+        deleted_at=created_at if deleted else None,
+    )
+    db.add(generation)
+    db.commit()
+    return generation

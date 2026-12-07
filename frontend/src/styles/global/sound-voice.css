@@ -1,0 +1,65 @@
+/*
+ * 効果音とボイスの画面だけのクラスのほかに、共通のクラス（generation__audio・feature-page__license）も
+ * ここに置く（09_frontend_shared.md の「5.」）。規則の順を変えないよう、元の場所に残している
+ */
+/* 効果音の画面（19_screen_sound.md の「3.」）：例のボタン、日本語の注意、再生、ライセンスの説明 */
+.sound-form__examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.sound-form__example {
+  font-size: var(--text-sm);
+}
+
+.sound-form__warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--warning);
+}
+
+.generation__audio {
+  display: block;
+  width: min(100%, 360px);
+  margin-top: var(--space-sm);
+}
+
+.feature-page__license {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.feature-page__license p {
+  margin: 0;
+}
+
+/* ボイスの画面（1A_screen_voice.md の「3.」）：文章の説明と文字数、数値の入力欄と説明、声の一覧のエラー */
+.voice-form__text-info {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.voice-form__length {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-form__number {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-width: 16rem;
+}
+
+.voice-form__voices-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}

@@ -17,6 +17,8 @@ export const adminQueryKeys = {
   projectLlmModels: (projectId: number) => ['admin', 'projects', projectId, 'llm-models'] as const,
   /** Ollama にある LLM の一覧 */
   llmModels: ['admin', 'llm-models'] as const,
+  /** 取り込みのフォルダにある GGUF の一覧（21_api_llm_chat.md の「9.」） */
+  llmImports: ['admin', 'llm-imports'] as const,
   /** プロジェクトで許可している画像生成モデル */
   projectImageModels: (projectId: number) =>
     ['admin', 'projects', projectId, 'image-models'] as const,
