@@ -19,6 +19,7 @@ from app.services.voice_client import VoiceClient, VoiceSynthesizeParams
 from app.services.voice_worker import (
     mark_interrupted_voice_generations,
     process_next_voice_generation,
+    round_seconds,
     run_voice_worker,
 )
 from tests.conftest import (
@@ -106,6 +107,37 @@ async def test_completed_and_audio_saved(
             pitch=0.8,
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        (2.25, 2.3),
+        # 2 進数では 2.149… だが、四捨五入で 2.2 にする（round なら 2.1）
+        (2.15, 2.2),
+        (2.24, 2.2),
+        (4.24, 4.2),
+        (0.05, 0.1),
+        (0.0, 0.0),
+        (9999.9, 9999.9),
+    ],
+)
+def test_round_seconds_rounds_half_up(seconds: float, expected: float) -> None:
+    """長さは小数第 1 位に四捨五入する（08_backend_additions.md の「14.」の②）。"""
+    assert round_seconds(seconds) == expected
+
+
+@pytest.mark.anyio
+async def test_audio_seconds_is_rounded_half_up(
+    db: Session, project: Project, user: User, fake: FakeVoiceClient
+) -> None:
+    """ちょうど半分の長さは、偶数への丸めではなく四捨五入で保存する（2.25 → 2.3）。"""
+    generation = make_voice_generation(db, project, user)
+    fake.duration_sec = 2.25
+
+    assert await _process(fake) is True
+
+    assert _reload(db, generation).audio_seconds == 2.3
 
 
 @pytest.mark.anyio

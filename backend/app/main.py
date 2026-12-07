@@ -64,16 +64,31 @@ async def _stop_workers(workers: list[asyncio.Task[None]]) -> None:
 
     キャンセルより前に例外で終わっていた作業者は、ログに出して残りを待つ
     （作業者は止まっているので、終了を失敗にしない。08_backend_additions.md の「11.」）。
+    待っている間に、この処理のタスク自身がキャンセルされたときは、残りの作業者も待ってから
+    CancelledError を出し直す（08_backend_additions.md の「14.」の①）。
     """
     for worker in workers:
         worker.cancel()
+    cancelled = False
     for worker in workers:
         try:
             await worker
         except asyncio.CancelledError:
-            pass
+            # 作業者がキャンセルで終わっただけなら捨てる。自身のキャンセルなら、後で出し直す
+            if _is_cancelling():
+                cancelled = True
         except Exception:
             logger.exception("作業者が、例外で終わっていました")
+    # 作業者がキャンセルを捕まえて正常に終わると、await worker は例外を投げないので、
+    # 最後にもう一度タスク自身の状態を見る
+    if cancelled or _is_cancelling():
+        raise asyncio.CancelledError
+
+
+def _is_cancelling() -> bool:
+    """今のタスク自身にキャンセルが求められているか。"""
+    task = asyncio.current_task()
+    return task is not None and task.cancelling() > 0
 
 
 async def _close_client(client: httpx2.AsyncClient, service: str) -> None:
