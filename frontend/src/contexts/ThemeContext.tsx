@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import {
   PREFERS_LIGHT_QUERY,
+  THEME_STORAGE_KEY,
   loadThemePreference,
   resolveTheme,
   saveThemePreference,
@@ -37,6 +38,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     query.addEventListener('change', apply);
     return () => query.removeEventListener('change', apply);
   }, [preference]);
+
+  // ほかのタブで選び直したら、覚えた選択を読み直す（09_frontend_shared.md の「6.」）。
+  // key が null のときは、ほかのタブが localStorage をすべて消した（既定の「暗い」になる）。
+  // 同じタブの保存では storage イベントは起きないので、ここでは保存しない
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_STORAGE_KEY || event.key === null) {
+        setPreferenceState(loadThemePreference());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const setPreference = useCallback((next: ThemePreference) => {
     saveThemePreference(next);
