@@ -67,13 +67,13 @@ export type ProjectDetailViewProps = {
   basic: ProjectBasicSectionProps | null;
   archive: ProjectArchiveSectionProps | null;
   members: ProjectMembersSectionProps | null;
-  /** 「利用できる LLM」の区画（基本の情報とアーカイブの間に置く。Page が組み立てて渡す） */
+  /** 「利用できる LLM」の区画（メンバーの次に置く。Page が組み立てて渡す） */
   llmModelsSection?: ReactNode;
-  /** 「利用できるナレッジ」の区画（「利用できる LLM」とアーカイブの間に置く。Page が組み立てて渡す） */
+  /** 「利用できるナレッジ」の区画（「利用できる LLM」の次に置く。Page が組み立てて渡す） */
   knowledgeBasesSection?: ReactNode;
-  /** 「利用できる画像生成モデル」の区画（「利用できるナレッジ」とアーカイブの間に置く。Page が組み立てて渡す） */
+  /** 「利用できる画像生成モデル」の区画（「利用できるナレッジ」の次に置く。Page が組み立てて渡す） */
   imageModelsSection?: ReactNode;
-  /** 「利用できる LoRA」の区画（「利用できる画像生成モデル」とアーカイブの間に置く。Page が組み立てて渡す） */
+  /** 「利用できる LoRA」の区画（「利用できる画像生成モデル」の次に置く。Page が組み立てて渡す） */
   lorasSection?: ReactNode;
   /** 「利用できる画像ライブラリ」の区画（「利用できる LoRA」とアーカイブの間に置く。Page が組み立てて渡す） */
   imageLibrariesSection?: ReactNode;
@@ -144,19 +144,22 @@ function MembersSection(props: ProjectMembersSectionProps) {
       {props.status ? (
         <LoadStatusView status={props.status} onReload={props.onReload} />
       ) : (
-        <Table
-          label="メンバー"
-          columns={columns}
-          rows={props.rows}
-          rowKey={(row) => row.userId}
-          emptyMessage="メンバーがいません"
-        />
+        // 表がカードの幅に収まらないときは、表だけを横にスクロールする（11_screen_user_project.md の「12.」）
+        <div className="project-detail__table-scroll">
+          <Table
+            label="メンバー"
+            columns={columns}
+            rows={props.rows}
+            rowKey={(row) => row.userId}
+            emptyMessage="メンバーがいません"
+          />
+        </div>
       )}
     </section>
   );
 }
 
-// プロジェクトの詳細・変更・利用できる LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ・メンバーの表示（/admin/projects/:projectId）
+// プロジェクトの詳細・変更・メンバー・利用できる LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ・アーカイブの表示（/admin/projects/:projectId）
 export default function ProjectDetailView(props: ProjectDetailViewProps) {
   return (
     <section>
@@ -179,16 +182,20 @@ export default function ProjectDetailView(props: ProjectDetailViewProps) {
           {props.archive?.archived && (
             <Message kind="info">このプロジェクトはアーカイブされています</Message>
           )}
-          {props.basic && <BasicSection {...props.basic} />}
-          {props.llmModelsSection}
-          {props.knowledgeBasesSection}
-          {props.imageModelsSection}
-          {props.lorasSection}
-          {props.imageLibrariesSection}
-          {props.archive && (
-            <ArchiveSectionView headingId="project-archive-heading" {...props.archive} />
-          )}
-          {props.members && <MembersSection {...props.members} />}
+          {/* 区画をカードにして 2 列に並べる（11_screen_user_project.md の「12.」）。
+              順番：基本の情報・メンバー・利用できる LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ・アーカイブ */}
+          <div className="project-detail__grid">
+            {props.basic && <BasicSection {...props.basic} />}
+            {props.members && <MembersSection {...props.members} />}
+            {props.llmModelsSection}
+            {props.knowledgeBasesSection}
+            {props.imageModelsSection}
+            {props.lorasSection}
+            {props.imageLibrariesSection}
+            {props.archive && (
+              <ArchiveSectionView headingId="project-archive-heading" {...props.archive} />
+            )}
+          </div>
         </>
       )}
       {props.confirm && <ConfirmDialog {...props.confirm} />}
