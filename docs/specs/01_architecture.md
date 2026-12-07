@@ -142,6 +142,7 @@ local-ai-studio/
 - フェーズ9で、`forma-runner/`（3D モデルを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に足す（`08_backend_additions.md` の「6.」）。Forma のソースはこのリポジトリに入れない（イメージを作るときに GitHub から取る）。`data/` には何も足さない
 - フェーズ10で、`data/comfyui/models/text_encoders/` を足す（効果音の T5）。効果音のモデル本体は `checkpoints/` に置く。新しいコンテナは足さない
 - フェーズ11で、`voice/`（ボイスを作る API のコード・Dockerfile・テスト）をプロジェクトの直下に、`data/voice/`（BERT と声）を足す（`08_backend_additions.md` の「8.」）
+- フェーズ24で、`data/llm-import/`（取り込む LLM の GGUF を管理者が置くフォルダ。backend が読むだけ）を足す（`08_backend_additions.md` の「15.」）
 
 - DB と Ollama のデータは、Docker の名前付きボリューム（`db-data`、`ollama-data`）に保存する
   - Windows のフォルダをマウントすると、ファイルの読み込みが遅く、PostgreSQL では権限の問題も起きやすいため
