@@ -125,8 +125,8 @@ async def test_wait_only_when_nothing_processed() -> None:
         calls.append(anyio.current_time())
         return len(calls) <= 3  # 3 件は続けて処理し、そのあとは処理するものがない
 
-    await _run(lambda: 0, process, lambda: len(calls) >= 5, idle_seconds=0.2)
+    await _run(lambda: 0, process, lambda: len(calls) >= 5, idle_seconds=1.0)
 
     # 続けて処理した間は待たない。処理するものがなかったあとは idle_seconds 待つ
-    assert calls[3] - calls[0] < 0.1
-    assert calls[4] - calls[3] >= 0.19
+    assert calls[3] - calls[0] < 0.5
+    assert calls[4] - calls[3] >= 0.99

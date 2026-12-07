@@ -53,8 +53,6 @@ class ProcessingKind[C]:
     """作業者ごとに違うもの。C は取り出した行から作る値（スレッドの外へ渡す）。"""
 
     table: ProcessingTable
-    # error_message の列の長さ（これより長い理由は切る）
-    error_message_max_length: int
     # 取り出した行から、作業者が使う値を作る
     to_claimed: Callable[[Any], C]
     # 取り出すときに足す読み込みの指定（画像は undefer(LibraryImage.data)）

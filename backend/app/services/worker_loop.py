@@ -27,7 +27,8 @@ async def run_worker_loop(
     最初に reset（途中で止まった行を戻す。戻した数を返す）をスレッドで呼んでから、
     process（1 件を処理する。処理したら True）を繰り返す。reset が失敗したら、次の回にやり直す。
     処理するものがない・エラーのときは、idle_seconds 秒待ってから確かめ直す。
-    reset_message は戻した数（%s）のログ、error_message はエラーのログの文言。
+    reset_message は戻した数（%s）のログ、error_message はエラーのログの文言。どちらも logging の
+    書式として使うので、%s のほかに % を入れない（呼び方などを埋め込むときも同じ）。
     """
     reset_done = False
     while True:

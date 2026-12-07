@@ -175,7 +175,6 @@ async def run_image_embedding_worker(
 # 画像の状態の扱い（processing_jobs.py）に渡すもの。取り出すときに画像のバイト列も読む
 _IMAGE_KIND = processing_jobs.ProcessingKind(
     table=LibraryImage,
-    error_message_max_length=LIBRARY_IMAGE_ERROR_MESSAGE_MAX_LENGTH,
     to_claimed=lambda image: _ClaimedImage(id=image.id, data=image.data),
     claim_options=(undefer(LibraryImage.data),),
 )

@@ -195,6 +195,5 @@ async def run_embedding_worker(
 # 文書の状態の扱い（processing_jobs.py）に渡すもの
 _DOCUMENT_KIND = processing_jobs.ProcessingKind(
     table=Document,
-    error_message_max_length=DOCUMENT_ERROR_MESSAGE_MAX_LENGTH,
     to_claimed=lambda document: _ClaimedDocument(id=document.id, content=document.content),
 )
