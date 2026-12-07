@@ -9,7 +9,7 @@
   margin: 0;
 }
 
-/* 入力のまとまり（画像生成・画像検索）：すりガラスのカード（見た目は上の「すりガラスのカード」） */
+/* 入力のまとまり（画像生成・効果音・ボイス・画像検索）：すりガラスのカード（見た目は上の「すりガラスのカード」） */
 .generation-form form,
 .image-search__form form {
   display: flex;
@@ -36,14 +36,14 @@
   align-self: flex-end;
 }
 
-/* 入力のまとまりの下のボタン（画像生成・画像検索） */
+/* 入力のまとまりの下のボタン（画像生成・効果音・ボイス・画像検索） */
 .generation-form__actions,
 .image-search__actions {
   display: flex;
   justify-content: flex-end;
 }
 
-/* 一覧・結果の見出し（画像生成・画像検索） */
+/* 一覧・結果の見出し（画像生成・効果音・ボイスの生成の一覧、画像検索の結果） */
 .generation-list__title,
 .image-search__results-title {
   margin: 0 0 var(--space-sm);

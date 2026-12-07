@@ -18,7 +18,7 @@ export function GenerationAudioPlayer({
   label,
 }: {
   audio: GenerationAudioSource;
-  /** `sound-generation__audio` など */
+  /** `generation__audio` */
   className: string;
   /** 再生の欄の名前（説明・文章。「… を再生」と読み上げる） */
   label: string;
