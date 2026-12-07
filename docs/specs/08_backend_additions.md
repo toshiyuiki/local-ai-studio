@@ -537,6 +537,7 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 - 共通にするもの：processing を pending に戻す（起動したとき）、pending の行を ID の古い順に 1 件取り出して processing にする（`skip_locked`）、processing の行をロックする、error にする（`error_message` は列の長さで切る）、pending に戻す、error にできないときに pending に戻す流れ（`_record_error`）。この流れには、各作業者のモジュールの `_save_error`・`_return_to_pending` を引数で渡す（テストが作業者のモジュールの `_save_error` を差し替えて、pending に戻ることを確かめるため）
 - 受け取るもの：テーブル（`Document`・`LibraryImage`）、`error_message` の長さ、取り出すときに読む列（画像は `undefer(LibraryImage.data)`）と取り出した値の作り方、ログに出す呼び方（「文書」・「画像」）
+- 受け取り方（フェーズ21 の `feature/21-leftover-cleanup` でそろえた）：テーブル・`error_message` の長さ・取り出し方は `ProcessingKind` にまとめ、`reset_processing`・`claim_next`・`lock_processing`・`save_error`・`return_to_pending` はどれも `ProcessingKind` を受け取る。`record_error` が受け取る作業者の関数の引数は `save_row_error`・`return_row_to_pending`（同じモジュールの `save_error`・`return_to_pending` と名前が重ならないように）。2 つの作業者のファイルの関数は同じ順に並べる（戻す・取り出す・ロック・ready・error・pending に戻す・1 件の処理・error の記録・ループ。文書の `_embed_chunks` は 1 件の処理の前）
 - 各作業者に残すもの：外部サービスを呼んで結果を保存する処理（`process_next_document`・`process_next_image`・`_save_ready`）、エラーの文言の決め方
 - テストが差し替えている名前（`reset_processing_documents`・`reset_processing_images`・`process_next_document`・`process_next_image`・`_save_ready`・`_save_error`）は、各作業者のモジュールに残す（中身は共通の処理を呼ぶだけでよい）
 

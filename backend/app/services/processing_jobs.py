@@ -7,6 +7,7 @@ processing を pending に戻す処理（起動したとき）を置く。外部
 画像生成・効果音・ボイスの作業者の generation_jobs.py と同じ考え方。
 
 DB の読み書きは、その時だけ新しい DB のセッションを開く（スレッドで呼ぶ）。
+各関数は、作業者ごとに違うもの（ProcessingKind）を受け取る。
 """
 
 import logging
@@ -53,14 +54,17 @@ class ProcessingKind[C]:
     """作業者ごとに違うもの。C は取り出した行から作る値（スレッドの外へ渡す）。"""
 
     table: ProcessingTable
+    # error_message の長さの上限（列の長さ）
+    error_message_max_length: int
     # 取り出した行から、作業者が使う値を作る
     to_claimed: Callable[[Any], C]
     # 取り出すときに足す読み込みの指定（画像は undefer(LibraryImage.data)）
     claim_options: Sequence[Any] = field(default_factory=tuple)
 
 
-def reset_processing(table: ProcessingTable) -> int:
+def reset_processing(kind: ProcessingKind[Any]) -> int:
     """processing の行を pending に戻す（前回、途中で止まった行をやり直すため）。戻した数を返す。"""
+    table = kind.table
     with SessionLocal() as db:
         result = db.execute(
             update(table)
@@ -94,34 +98,35 @@ def claim_next[C](kind: ProcessingKind[C]) -> C | None:
         return kind.to_claimed(row)
 
 
-def lock_processing(db: Session, table: ProcessingTable, row_id: int) -> Any:
+def lock_processing(db: Session, kind: ProcessingKind[Any], row_id: int) -> Any:
     """行をロックして返す。削除された・processing でないときは None。"""
+    table = kind.table
     row = db.scalars(select(table).where(table.id == row_id).with_for_update()).one_or_none()
     if row is None or row.status != STATUS_PROCESSING:
         return None
     return row
 
 
-def save_error(table: ProcessingTable, row_id: int, message: str, max_length: int) -> bool:
-    """error にし、error_message に理由（max_length 文字まで）を入れる。
+def save_error(kind: ProcessingKind[Any], row_id: int, message: str) -> bool:
+    """error にし、error_message に理由（kind.error_message_max_length 文字まで）を入れる。
 
     行が削除されていた・processing でなかったときは、何もせずに False を返す。
     """
     with SessionLocal() as db:
-        row = lock_processing(db, table, row_id)
+        row = lock_processing(db, kind, row_id)
         if row is None:
             return False
         row.status = STATUS_ERROR
-        row.error_message = message[:max_length]
+        row.error_message = message[: kind.error_message_max_length]
         row.updated_at = now()
         db.commit()
         return True
 
 
-def return_to_pending(table: ProcessingTable, row_id: int) -> None:
+def return_to_pending(kind: ProcessingKind[Any], row_id: int) -> None:
     """processing の行を pending に戻す（削除された・processing でないときは何もしない）。"""
     with SessionLocal() as db:
-        row = lock_processing(db, table, row_id)
+        row = lock_processing(db, kind, row_id)
         if row is None:
             return
         row.status = STATUS_PENDING
@@ -133,8 +138,8 @@ async def record_error(
     row_id: int,
     message: str,
     *,
-    save_error: Callable[[int, str], bool],
-    return_to_pending: Callable[[int], None],
+    save_row_error: Callable[[int, str], bool],
+    return_row_to_pending: Callable[[int], None],
     logger: logging.Logger,
     label: str,
 ) -> None:
@@ -142,12 +147,14 @@ async def record_error(
 
     error にできないとき（DB に一時的に接続できないなど）は、pending に戻して後でやり直す。
     それもできないときは、例外を呼び出し側（ループ）に投げる（行は processing のまま残り、
-    次の起動で pending に戻る）。save_error・return_to_pending は、各作業者のモジュールの関数を
-    渡す（テストが作業者のモジュールの関数を差し替えるため）。
+    次の起動で pending に戻る）。save_row_error・return_row_to_pending は、各作業者のモジュールの
+    関数（_save_error・_return_to_pending）を渡す（テストが作業者のモジュールの関数を
+    差し替えるため。このモジュールの save_error・return_to_pending と名前が重ならないよう、
+    引数の名前を変えている）。
     label はログに出す呼び方（文書・画像）。
     """
     try:
-        await run_in_threadpool(save_error, row_id, message)
+        await run_in_threadpool(save_row_error, row_id, message)
     except Exception:
         logger.exception("%s（ID %s）のエラーの記録で、エラーが発生しました", label, row_id)
-        await run_in_threadpool(return_to_pending, row_id)
+        await run_in_threadpool(return_row_to_pending, row_id)
