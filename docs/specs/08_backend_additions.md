@@ -535,7 +535,7 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 `embedding_worker.py` と `image_embedding_worker.py` は、状態（pending・processing・ready・error）の扱いが同じ。画像生成・効果音・ボイスの作業者の `generation_jobs.py` と同じ考え方で、共通の処理を `app/services/processing_jobs.py` に置く。
 
-- 共通にするもの：processing を pending に戻す（起動したとき）、pending の行を ID の古い順に 1 件取り出して processing にする（`skip_locked`）、processing の行をロックする、error にする（`error_message` は列の長さで切る）、pending に戻す、error にできないときに pending に戻す流れ（`_record_error`）
+- 共通にするもの：processing を pending に戻す（起動したとき）、pending の行を ID の古い順に 1 件取り出して processing にする（`skip_locked`）、processing の行をロックする、error にする（`error_message` は列の長さで切る）、pending に戻す、error にできないときに pending に戻す流れ（`_record_error`）。この流れには、各作業者のモジュールの `_save_error`・`_return_to_pending` を引数で渡す（テストが作業者のモジュールの `_save_error` を差し替えて、pending に戻ることを確かめるため）
 - 受け取るもの：テーブル（`Document`・`LibraryImage`）、`error_message` の長さ、取り出すときに読む列（画像は `undefer(LibraryImage.data)`）と取り出した値の作り方、ログに出す呼び方（「文書」・「画像」）
 - 各作業者に残すもの：外部サービスを呼んで結果を保存する処理（`process_next_document`・`process_next_image`・`_save_ready`）、エラーの文言の決め方
 - テストが差し替えている名前（`reset_processing_documents`・`reset_processing_images`・`process_next_document`・`process_next_image`・`_save_ready`・`_save_error`）は、各作業者のモジュールに残す（中身は共通の処理を呼ぶだけでよい）
@@ -544,7 +544,7 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 5 つの作業者のループ（`run_embedding_worker`・`run_image_embedding_worker`、`generation_jobs.run_worker` を使う画像生成・効果音・ボイス）は、どれも「最初に 1 回だけ戻す処理 → 1 件ずつ処理 → 処理するものがない・エラーのときは待つ」で同じ。ループを `app/services/worker_loop.py` の `run_worker_loop` に置く。
 
-- 受け取るもの：最初に 1 回だけ呼ぶ処理（戻した数を返す）、1 件を処理する処理（処理したら True）、戻した数のログの文言、エラーのログの文言、待つ秒数
+- 受け取るもの：最初に 1 回だけ呼ぶ処理（戻した数を返す）、1 件を処理する処理（処理したら True）、ログを出すロガー（各作業者のモジュールのロガー。ロガーの名前も今と同じにする）、戻した数のログの文言、エラーのログの文言、待つ秒数
 - ログの文言は今と同じにする（文書・画像：「処理中だった文書 %s 件を、埋め込みの待ちに戻しました」など、生成：「生成中だった%s %s 件を、中断として error にしました」など）
 - `generation_jobs.run_worker` と `run_embedding_worker`・`run_image_embedding_worker` は、名前と引数を変えずに残し、`run_worker_loop` を呼ぶだけにする（`app/main.py` とテストが使うため）
 
@@ -552,4 +552,4 @@ float64 の有限の数・Python の整数として正しくても、保存す�
 
 - 今のテスト（`test_project_knowledge_bases.py`・`test_project_image_libraries.py`・`test_embedding_worker.py`・`test_image_embedding_worker.py`・生成の作業者のテスト・`test_lifespan.py`）が、中身を変えずに通る
 - 足すテスト：`tests/test_worker_loop.py`（最初の処理が失敗したら次の回にやり直す、処理するものがないときだけ待つ、例外のあとも続ける）。共通の割り当て・状態の処理は、2 つのサービスのテストで確かめる（同じことを確かめるテストは足さない）
-- 「3.」のディレクトリ構成（`04_backend_base.md` の「3.」）に `project_assignments.py`・`processing_jobs.py`・`worker_loop.py` を書き足す
+- `04_backend_base.md` の「3.」のディレクトリ構成に `project_assignments.py`・`processing_jobs.py`・`worker_loop.py` を書き足す

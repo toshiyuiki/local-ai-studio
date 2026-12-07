@@ -90,9 +90,9 @@
 `components/generations/GenerationListView.tsx` に、3 つの一覧の View の共通の部分を置く。
 
 - 共通の部分：区画（見出し「生成の一覧」）、一覧の上のエラー、読み込み中・エラー（再読み込み）・空の文言、リスト、1 件の見出し（状態・日時）、「取り消す」「同じ設定で入力」「削除」、削除の確認のダイアログ。一覧の取得の状態の型 `GenerationListStatus` も、ここに 1 つだけ置く
-- 画面ごとに渡すもの：クラス名の前置き（`image`・`sound`・`voice`。今のクラス名 `image-generation__status` などをそのまま作る）と、1 件の中身を描く関数（日時の後ろに足すもの（ボイスの音の長さ）、本文（画像の並び・説明・設定の要約・音）、「取り消す」の後ろに足すボタン（音のダウンロード））
+- 画面ごとに渡すもの：クラス名の前置き（`image`・`sound`・`voice`。今のクラス名 `image-generation__status` などをそのまま作る。フェーズ20 で前置きをやめ、共通のクラス名にした（「5.」））と、1 件の中身を描く関数（日時の後ろに足すもの（ボイスの音の長さ）、本文（画像の並び・説明・設定の要約・音）、「取り消す」の後ろに足すボタン（音のダウンロード））
 - 効果音とボイスで同じ音の再生とダウンロードは、`components/generations/GenerationAudioView.tsx` にまとめる
-- 各画面の `*GenerationListView.tsx` は、共通の View に前置きと中身を渡すだけの薄い部品として残す（props の型は変えない。Presenter と各画面の View は変えない）
+- 各画面の `*GenerationListView.tsx` は、共通の View に前置きと中身を渡すだけの薄い部品として残す（フェーズ20 からは中身だけを渡す。props の型は変えない。Presenter と各画面の View は変えない）
 
 ### ③ Presenter の一覧の部分（`feature/18-generation-list-presenter`。①② のあと）
 
@@ -170,8 +170,7 @@
 
 | 部品 | 今 | これから |
 |---|---|---|
-| 画面の外側（画像生成・効果音・ボイス・3D モデル） | `images-page`・`sound-page`・`voice-page`・`model3d-page` | `feature-page` |
-| 画面の外側（画像検索・画像ライブラリ） | `image-search`・`image-libraries` | `feature-page` を足す（画面だけの規則があるので、今のクラスも残す） |
+| 画面の外側（画像生成・効果音・ボイス・3D モデル・画像検索・画像ライブラリ） | `images-page`・`sound-page`・`voice-page`・`model3d-page`・`image-search`・`image-libraries` | `feature-page`（外側のクラスには、どの画面にも画面だけの規則がないので置き換える。中の部品の `image-search__form` などは今のまま） |
 | ライセンスの説明（効果音・ボイス） | `sound-page__license`・`voice-page__license` | `feature-page__license` |
 | 入力のまとまり | `image-form`・`sound-form`・`voice-form` | `generation-form` |
 | 入力の行・下のボタン | `<前置き>-form__row`・`__actions` | `generation-form__row`・`__actions` |
@@ -187,10 +186,12 @@
 
 ### コード
 
-- `components/generations/GenerationListView.tsx`：前置きの props（`classPrefix`）をなくし、上の共通のクラス名を書く。各画面の `*GenerationListView.tsx` は前置きを渡さなくなるだけで、props の型は変えない
-- `GenerationAudioView.tsx` に渡すクラスは `generation__audio`
+- `components/generations/GenerationListView.tsx`：前置きの props（`classPrefix`）をなくし、上の共通のクラス名を書く
+- 各画面の `*GenerationListView.tsx`（`pages/images`・`sound`・`voice`）：前置きを渡すのをやめ、本文・設定の要約のクラスを `generation__text`・`generation__summary` にする。効果音・ボイスが `GenerationAudioPlayer` に渡すクラスは `generation__audio`。props の型は変えない
+- 入力欄の View（`ImageGenerationFormView.tsx`・`SoundFormView.tsx`・`VoiceFormView.tsx`）：`generation-form`・`__row`・`__actions` にする
+- 画面の View（`ImagesView.tsx`・`SoundView.tsx`・`VoiceView.tsx`・`Model3dView.tsx`・`ImageSearchView.tsx`・`ImageLibrariesView.tsx`）：外側を `feature-page`、ライセンスの説明を `feature-page__license` にする
 - CSS（`styles/global/base.css`・`images.css`・`sound-voice.css`）：3 つ並べていたセレクタを共通のクラス名 1 つにする。**規則の順とセレクタの強さは変えない**（同じ場所の規則のセレクタを書き換えるだけで、規則を動かさない）
-- `03_ui_policy.md`・各画面の仕様書にクラス名が書いてあれば合わせて直す
+- `03_ui_policy.md`・各画面の仕様書にクラス名が書いてあれば合わせて直す。`06_frontend_architecture.md` の「3.」のディレクトリ構成の `GenerationListView.tsx` の説明も直す（この作業で直した）
 
 ### テスト
 

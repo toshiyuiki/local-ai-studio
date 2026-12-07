@@ -3,7 +3,7 @@
 > ステータス：決定（2026-11-14）
 
 frontend のコードの分け方の決まり。画面（pages）と、処理を持つ部品（components）は、MVP（Model・View・Presenter）の形で作り、表示（View）をできるだけ処理から切り離す。
-ライブラリとバージョン、Docker、テストの実行方法は `05_frontend_base.md` を参照。backend の構成は今のまま（`04_backend_base.md`）。
+ライブラリとバージョン、Docker、テストの実行方法は `05_frontend_base.md` を参照。フェーズ16 以降の共通化・ファイルの分割は `09_frontend_shared.md`。backend の構成は今のまま（`04_backend_base.md`）。
 
 ## 1. 目的
 
@@ -89,7 +89,7 @@ frontend/src/
 │   ├── generations/
 │   │   ├── generationStatus.ts     # 生成のジョブで共通の、状態の表示・色・経過時間・取り直すかの判定と間隔・説明の先頭 100 文字（画像生成・効果音・ボイスで共通。
 │   │   │                           #   feature/10-sound-screen で pages/images/imageGenerationList.ts から移した。取り直す間隔の generationsRefetchInterval は refactor/10 で足した）
-│   │   └── createError.ts          # 生成の作成のエラーを画面ですることに変える共通の処理（3 画面の toCreateErrorAction が使う。フェーズ18 の「11.」の①）
+│   │   └── createError.ts          # 生成の作成のエラーを画面ですることに変える共通の処理（3 画面の toCreateErrorAction が使う。フェーズ18。`09_frontend_shared.md` の「3.」の①）
 │   ├── clipboard/
 │   │   └── clipboard.ts            # クリップボードへの写し（copyText。writeText、なければ execCommand。写せないときは ClipboardError。3D モデルの説明とエラーのコピーで共通。feature/9-model3d-screen、18 の「8.」で見直し）
 │   ├── conversation/               # チャットと RAG で共通の会話（13_screen_rag.md の「4.」）
@@ -125,7 +125,7 @@ frontend/src/
 │   │   ├── queryKeys.ts
 │   │   ├── validation.ts           # 入力の確認（ログイン ID・表示名・パスワード・名称・説明）
 │   │   ├── format.ts               # ロール・状態・モデルのサイズの表示（日時は text/dateTime.ts、件数は text/countFormat.ts）
-│   │   ├── processingStatus.ts     # ナレッジの文書・画像ライブラリの画像の処理の状態（待機中・処理中の判定・取り直す間隔・表示・色。フェーズ17 の「10.」）
+│   │   ├── processingStatus.ts     # ナレッジの文書・画像ライブラリの画像の処理の状態（待機中・処理中の判定・取り直す間隔・表示・色。フェーズ17。`09_frontend_shared.md` の「2.」）
 │   │   └── errorMessages.ts        # エラーの文言（403・detail・エラー番号、Ollama・ComfyUI に接続できない 503）
 │   ├── errors/
 │   │   ├── loadErrors.ts           # 利用者の画面（チャット・RAG・画像生成、会話の一覧、自分の利用状況、画像ライブラリ）の読み込みのエラーの判定（403・404）と文言
@@ -216,9 +216,9 @@ frontend/src/
 │   ├── generations/                # 画像生成・効果音・ボイスの生成の一覧で共通（refactor/10。フェーズ18 で View とフックを足した）
 │   │   ├── useElapsedNow.ts        # 生成中の経過時間に使う今の時刻（生成中の生成がある間だけ 1 秒ごとに数え直す。Presenter で使う共通のフック）
 │   │   ├── useGenerationList.ts    # 生成の一覧の処理（取得・2 秒ごとの取り直し・経過時間・取り消し・削除と確認・一覧の上のエラー）と、
-│   │   │                           #   一覧の View に渡す値。Presenter で使う共通のフック（フェーズ18 の「11.」の③）
-│   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（クラス名の前置きと 1 件の中身は各画面の View が渡す。フェーズ18 の「11.」の②）
-│   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18 の「11.」の②）
+│   │   │                           #   一覧の View に渡す値。Presenter で使う共通のフック（フェーズ18。`09_frontend_shared.md` の「3.」の③）
+│   │   ├── GenerationListView.tsx  # 生成の一覧の共通の表示（1 件の中身は各画面の View が渡す。クラス名は 3 画面で共通（`09_frontend_shared.md` の「5.」）。フェーズ18。`09_frontend_shared.md` の「3.」の②）
+│   │   └── GenerationAudioView.tsx # 効果音・ボイスの音の再生とダウンロード（フェーズ18。`09_frontend_shared.md` の「3.」の②）
 │   ├── conversation/               # チャットと RAG で共通の会話の画面
 │   │   ├── useConversationScreen.ts  # 会話の画面の共通のフック（もとの useChatPresenter の中身。種類で切り替える。送信の部分は useConversationSend.ts）
 │   │   ├── useConversationSend.ts    # 送信の部分（作成中のやり取り・通信中の送信と通信を切る処理・会話の作成とアドレスの置き換え・
@@ -346,7 +346,7 @@ frontend/src/
 │   │       ├── MemberAddDialog.tsx・useMemberAddDialogPresenter.ts・MemberAddDialogView.tsx
 │   │       ├── ProjectLlmModelsSection.tsx・useProjectLlmModelsPresenter.ts・ProjectLlmModelsSectionView.tsx  # 詳細の「利用できる LLM」の区画（Page が組み立てて View に渡す）
 │   │       ├── projectLlmModels.ts  # この区画だけで使う Model（並べる LLM、注意の文言）
-│   │       ├── ProjectAssignmentSection.tsx・useProjectAssignmentPresenter.ts・ProjectAssignmentSectionView.tsx  # 詳細の「利用できるナレッジ」「利用できる画像ライブラリ」の区画（kind で切り替える。フェーズ16 の「9.」でまとめた）
+│   │       ├── ProjectAssignmentSection.tsx・useProjectAssignmentPresenter.ts・ProjectAssignmentSectionView.tsx  # 詳細の「利用できるナレッジ」「利用できる画像ライブラリ」の区画（kind で切り替える。フェーズ16 でまとめた。`09_frontend_shared.md` の「1.」）
 │   │       ├── projectAssignments.ts  # この区画だけで使う Model（区画ごとの文言、並べるもの、注意の文言）
 │   │       ├── ProjectImageAllowanceSection.tsx・useProjectImageAllowancePresenter.ts・ProjectImageAllowanceSectionView.tsx  # 詳細の「利用できる画像生成モデル」「利用できる LoRA」の区画（kind で切り替える）
 │   │       ├── projectImageAllowances.ts  # この区画だけで使う Model（区画ごとの文言、注意の文言）
