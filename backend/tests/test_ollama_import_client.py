@@ -142,6 +142,24 @@ async def test_push_blob_missing_file(tmp_path: Path) -> None:
 
 
 @pytest.mark.anyio
+async def test_push_blob_does_not_follow_symlink(tmp_path: Path) -> None:
+    """シンボリックリンクはたどらず OSError にし、Ollama には送らない。"""
+    target = tmp_path / "outside.gguf"
+    target.write_bytes(b"GGUF")
+    link = tmp_path / "link.gguf"
+    link.symlink_to(target)
+    calls: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request)
+        return httpx2.Response(201)
+
+    with pytest.raises(OSError):
+        await _client(handler).push_blob(DIGEST, link)
+    assert calls == []
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     "handler",
     [_raise_connect_error, lambda request: httpx2.Response(400, json={"error": "合わない"})],
@@ -189,19 +207,17 @@ async def test_create_model() -> None:
             "unsupported file type [104 101 108 108]",
         ),
         (httpx2.Response(400, json={"error": "invalid model name"}), "invalid model name"),
-        (httpx2.Response(500, text="JSON でない"), "HTTP 500"),
-        (httpx2.Response(400, json={"error": "  "}), "HTTP 400"),
         (
             httpx2.Response(500, json={"error": "あ" * 600}),
             "あ" * OLLAMA_ERROR_MESSAGE_MAX_LENGTH,
         ),
     ],
-    ids=["not-gguf", "bad-name", "not-json", "blank", "long"],
+    ids=["not-gguf", "bad-name", "long"],
 )
 async def test_create_model_error(response: httpx2.Response, message: str) -> None:
     """Ollama のエラーは OllamaCreateError。
 
-    メッセージは 500 文字まで。読めなければ HTTP の状態にする。
+    メッセージは 500 文字まで。
     """
     with pytest.raises(OllamaCreateError) as raised:
         await _client(lambda request: response).create_model("qwen:latest", "q.gguf", DIGEST)
@@ -210,10 +226,22 @@ async def test_create_model_error(response: httpx2.Response, message: str) -> No
 
 
 @pytest.mark.anyio
-async def test_create_model_unavailable() -> None:
-    """接続できないときは OllamaUnavailableError。"""
+@pytest.mark.parametrize(
+    "handler",
+    [
+        _raise_connect_error,
+        lambda request: httpx2.Response(502, text="Bad Gateway"),
+        lambda request: httpx2.Response(400, json={"error": "  "}),
+        lambda request: httpx2.Response(500, json={"message": "違う形"}),
+    ],
+    ids=["connect", "not-json", "blank", "no-error"],
+)
+async def test_create_model_unavailable(
+    handler: Callable[[httpx2.Request], httpx2.Response],
+) -> None:
+    """接続できない・{"error": "..."} でない応答は OllamaUnavailableError。"""
     with pytest.raises(OllamaUnavailableError):
-        await _client(_raise_connect_error).create_model("qwen:latest", "q.gguf", DIGEST)
+        await _client(handler).create_model("qwen:latest", "q.gguf", DIGEST)
 
 
 # ---- delete_model ----

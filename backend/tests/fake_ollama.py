@@ -107,6 +107,10 @@ class FakeOllamaClient:
         self.delete_calls: list[str] = []
         # True にすると、delete_model で OllamaDeleteNotFoundError を投げる（Ollama の 404）
         self.delete_not_found = False
+        # True にすると、delete_model で OllamaUnavailableError を投げる（取り込みの取り消しの失敗）
+        self.delete_unavailable = False
+        # True にすると、push_blob で OSError を投げる（送っている途中でファイルを読めない）
+        self.push_read_error = False
 
     async def list_models(self) -> list[OllamaModel]:
         self.list_models_calls += 1
@@ -168,6 +172,8 @@ class FakeOllamaClient:
     async def push_blob(self, digest: str, path: Path) -> None:
         if self.unavailable:
             raise OllamaUnavailableError
+        if self.push_read_error:
+            raise PermissionError(path)
         # 本物と同じく、ファイルを読めなければ OSError
         self.pushed_blobs.append((digest, path.read_bytes()))
         self.blobs.add(digest)
@@ -191,6 +197,8 @@ class FakeOllamaClient:
             raise OllamaUnavailableError
         if self.delete_not_found:
             raise OllamaDeleteNotFoundError
+        if self.delete_unavailable:
+            raise OllamaUnavailableError
         self.models = [model for model in self.models if model.name != name]
         self.other_model_names.discard(name)
 

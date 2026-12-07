@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.services.ollama import OllamaClient, OllamaModel
+from app.services.ollama import OllamaClient, OllamaModel, open_without_symlink
 
 _logger = logging.getLogger(__name__)
 
@@ -111,7 +111,8 @@ def find_import_file(directory: Path, file_name: str) -> ImportFile | None:
 def sha256_of_file(path: Path) -> str:
     """ファイルの SHA-256 を、16 進数の文字列で返す（少しずつ読む）。読めなければ OSError。"""
     digest = hashlib.sha256()
-    with path.open("rb") as file:
+    # 一覧を作ったあとにリンクへ差し替えられても、フォルダの外を読まない
+    with open_without_symlink(path) as file:
         while chunk := file.read(HASH_CHUNK_SIZE):
             digest.update(chunk)
     return digest.hexdigest()
@@ -133,7 +134,8 @@ async def import_llm_file(
     if _import_lock.locked():
         raise ImportBusyError
     async with _import_lock:
-        file = find_import_file(directory, file_name)
+        # Windows のフォルダのマウントでは一覧が遅いことがあるため、スレッドで作る
+        file = await asyncio.to_thread(find_import_file, directory, file_name)
         if file is None:
             raise ImportFileNotFoundError
         if model_name in await ollama.list_model_names():

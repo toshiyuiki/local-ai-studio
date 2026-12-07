@@ -15,11 +15,14 @@ import anyio
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import AuditLog, ProjectLlmModel, User
 from app.services import llm_imports as llm_imports_service
+from app.services import llm_models as llm_models_service
+from app.services.audit import AuditActor, record_audit
 from tests.conftest import (
     FORBIDDEN,
     JSON_HEADERS,
@@ -368,6 +371,32 @@ def test_import_llm_not_completion(
     assert _audit_rows(db) == []
 
 
+def test_import_llm_not_completion_delete_fails(
+    client: TestClient,
+    admin: User,
+    db: Session,
+    fake_ollama: FakeOllamaClient,
+    import_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LLM でないモデルを Ollama から消せなくても 400（LLM として使えない）にし、ログに出す。"""
+    _write(import_dir, FILE_NAME)
+    fake_ollama.create_not_llm = True
+    fake_ollama.delete_unavailable = True
+
+    response = client.post(
+        IMPORTS_URL, json={"file_name": FILE_NAME, "model_name": "embed"}, headers=JSON_HEADERS
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "LLM として使えないモデルです（埋め込み専用など）。取り込みを取り消しました"
+    }
+    assert fake_ollama.delete_calls == ["embed:latest"]
+    assert "LLM として使えないモデル「embed:latest」を Ollama から消せませんでした" in caplog.text
+    assert _audit_rows(db) == []
+
+
 def test_import_llm_ollama_error(
     client: TestClient, admin: User, fake_ollama: FakeOllamaClient, import_dir: Path
 ) -> None:
@@ -423,6 +452,50 @@ def test_import_llm_file_read_error(
     assert response.status_code == 400
     assert response.json() == {"detail": f"ファイルを読めませんでした：{FILE_NAME}"}
     assert fake_ollama.create_calls == []
+
+
+def test_import_llm_push_read_error(
+    client: TestClient, admin: User, fake_ollama: FakeOllamaClient, import_dir: Path
+) -> None:
+    """blob を送っている途中でファイルを読めなくなったときも 400。モデルは作らない。"""
+    _write(import_dir, FILE_NAME)
+    fake_ollama.push_read_error = True
+
+    response = client.post(
+        IMPORTS_URL, json={"file_name": FILE_NAME, "model_name": "qwen"}, headers=JSON_HEADERS
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": f"ファイルを読めませんでした：{FILE_NAME}"}
+    assert fake_ollama.create_calls == []
+
+
+def test_import_llm_audit_failure(
+    client: TestClient,
+    admin: User,
+    db: Session,
+    fake_ollama: FakeOllamaClient,
+    import_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """取り込んだあとに操作ログを記録できなければ、操作は失敗（500）。Ollama のモデルは残る。"""
+    _write(import_dir, FILE_NAME)
+
+    def broken_record(session: Session, actor: Any, action: Any, **kwargs: Any) -> AuditLog:
+        # login_id が長すぎて、DB に保存できない行
+        too_long = AuditActor(user_id=admin.id, login_id="x" * 100)
+        return record_audit(session, too_long, action, **kwargs)
+
+    monkeypatch.setattr(llm_models_service, "record_audit", broken_record)
+
+    # TestClient は、サーバーの想定しない例外（500）をそのまま投げる
+    with pytest.raises(DataError):
+        client.post(
+            IMPORTS_URL, json={"file_name": FILE_NAME, "model_name": "qwen"}, headers=JSON_HEADERS
+        )
+
+    assert [model.name for model in fake_ollama.models] == ["qwen:latest"]
+    assert _audit_rows(db) == []
 
 
 def test_import_llm_busy(

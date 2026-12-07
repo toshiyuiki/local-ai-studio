@@ -5,12 +5,13 @@ API には get_ollama_client（app/api/deps.py）で渡す。テストでは偽�
 """
 
 import json
+import os
 import re
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import anyio
 import httpx2
@@ -190,7 +191,7 @@ class OllamaClient:
         - ファイルを読めない：OSError（そのまま通す）
         """
         # ファイルは送る前に開く（読めないときに、Ollama へ送り始めないため）
-        file = await anyio.open_file(path, "rb")
+        file = anyio.wrap_file(await anyio.to_thread.run_sync(open_without_symlink, path))
 
         async def chunks() -> AsyncIterator[bytes]:
             while chunk := await file.read(BLOB_CHUNK_SIZE):
@@ -211,7 +212,8 @@ class OllamaClient:
         """送った blob から、モデルを作る（/api/create）。同じ名前があると Ollama は上書きする。
 
         - 接続できない・タイムアウト：OllamaUnavailableError
-        - Ollama がエラーを返した：OllamaCreateError（Ollama のメッセージ）
+        - Ollama がエラー（{"error": "..."}）を返した：OllamaCreateError（Ollama のメッセージ）
+        - そのほかの想定しない応答：OllamaUnavailableError
         """
         body = {"model": name, "files": {file_name: f"sha256:{digest}"}, "stream": False}
         with map_send_errors(OllamaUnavailableError, OllamaUnavailableError):
@@ -220,7 +222,11 @@ class OllamaClient:
             )
         if response.status_code == 200:
             return
-        raise OllamaCreateError(_error_message(response))
+        message = _error_message(response)
+        if message is None:
+            # {"error": "..."} でない応答（ゲートウェイのエラーなど）は、想定しない応答として扱う
+            raise OllamaUnavailableError
+        raise OllamaCreateError(message)
 
     async def delete_model(self, name: str) -> None:
         """モデルを Ollama から削除する（/api/delete）。
@@ -313,14 +319,24 @@ class OllamaClient:
         return [_to_vector(item) for item in embeddings]
 
 
-def _error_message(response: httpx2.Response) -> str:
-    """Ollama のエラーの応答（{"error": "..."}）のメッセージ。読めなければ HTTP の状態。"""
+def open_without_symlink(path: Path) -> BinaryIO:
+    """ファイルを読むために開く。シンボリックリンクはたどらない（OSError）。
+
+    取り込みのファイルの一覧を作ったあとに、リンクへ差し替えられても、
+    フォルダの外のファイルを読まないようにする（21_api_llm_chat.md の「9.」）。
+    """
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    return os.fdopen(fd, "rb")
+
+
+def _error_message(response: httpx2.Response) -> str | None:
+    """Ollama のエラーの応答（{"error": "..."}）のメッセージ（500 文字まで）。読めなければ None。"""
     try:
         message = response.json()["error"]
     except (ValueError, KeyError, TypeError):
-        message = None
+        return None
     if not isinstance(message, str) or not message.strip():
-        message = f"HTTP {response.status_code}"
+        return None
     return message[:OLLAMA_ERROR_MESSAGE_MAX_LENGTH]
 
 
