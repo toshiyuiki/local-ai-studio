@@ -1,7 +1,8 @@
 """プロジェクトで使えるもの（LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ）の管理の API。
 
 パスは /api/admin/projects/{project_id}/...。管理者だけが使える。
-プロジェクトとメンバーの API（admin_projects.py）から分けた（08_backend_additions.md の「12.」の①）。
+プロジェクトとメンバーの API（admin_projects.py）から分けた
+（08_backend_additions.md の「12.」の①）。
 """
 
 from collections.abc import Awaitable, Callable, Sequence

@@ -111,7 +111,8 @@ def _parse_vector(value: Any, dimensions: int) -> list[float]:
     """特徴の配列を読む。有限の数の配列で、長さが dimensions でなければ ImageEmbedderError。
 
     すべて 0 の特徴も ImageEmbedderError にする（コサイン距離が NaN になり、並べられないため）。
-    0 かどうかは、DB（pgvector の float32）に入れたときの値で見る（08_backend_additions.md の「10.」）。
+    0 かどうかは、DB（pgvector の float32）に入れたときの値で見る
+    （08_backend_additions.md の「10.」）。
     """
     if not isinstance(value, list) or len(value) != dimensions:
         raise ImageEmbedderError

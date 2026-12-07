@@ -1,4 +1,6 @@
-"""接続の失敗でない httpx2 の例外を起こす、MockTransport の応答（08_backend_additions.md の「9.」）。
+"""接続の失敗でない httpx2 の例外を起こす、MockTransport の応答。
+
+08_backend_additions.md の「9.」。
 
 外部サービスのクライアントのテストで使う。
 """
