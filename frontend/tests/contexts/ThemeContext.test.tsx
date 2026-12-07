@@ -175,6 +175,9 @@ describe('ThemeContext', () => {
       const removed = removeSpy.mock.calls.filter(([type]) => type === 'storage');
       expect(removed).toHaveLength(1);
       expect(removed[0][1]).toBe(added[0][1]);
+
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
     });
   });
 

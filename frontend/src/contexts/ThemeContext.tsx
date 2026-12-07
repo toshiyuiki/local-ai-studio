@@ -41,14 +41,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // ほかのタブで選び直したら、覚えた選択を読み直す（09_frontend_shared.md の「6.」）。
   // key が null のときは、ほかのタブが localStorage をすべて消した（既定の「暗い」になる）。
-  // 同じタブの保存では storage イベントは起きないので、ここでは保存しない
+  // 同じタブの保存では storage イベントは起きないので、ここでは保存しない。
+  // storageArea は見ない（sessionStorage の変化でも読み直すが、読むのは localStorage なので害はない）
   useEffect(() => {
+    const reload = () => setPreferenceState(loadThemePreference());
     const onStorage = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY || event.key === null) {
-        setPreferenceState(loadThemePreference());
+        reload();
       }
     };
     window.addEventListener('storage', onStorage);
+    // 最初に読んでから聞き始めるまでの間に選び直されていても取りこぼさないよう、1 回読み直す
+    // （値が同じなら描き直さない）
+    reload();
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
