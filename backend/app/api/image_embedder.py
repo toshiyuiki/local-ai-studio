@@ -33,7 +33,7 @@ async def call_image_embedder_or_503[T](call: Callable[[], Awaitable[T]], db: Se
     - 画像として読めないときは 400（「画像として読み込めませんでした」）、
       画素数が多すぎるときは 400（「画像の画素数が多すぎます（4,000 万画素まで）」）
 
-    呼ぶ前にトランザクションを終える（call_service_or_503。04_backend_base.md の「10.」）。
+    呼ぶ前にトランザクションを終える（call_service_or_503。08_backend_additions.md の「2.」）。
     """
     try:
         # 想定しない応答（5xx・形の違い・次元の違い）も、利用者には接続できないときと同じに見せる

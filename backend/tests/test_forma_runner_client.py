@@ -131,7 +131,7 @@ async def test_unavailable(error: Exception) -> None:
     ids=["decoding", "redirects"],
 )
 async def test_other_http_error(handler: Callable[[httpx2.Request], httpx2.Response]) -> None:
-    """接続の失敗でない httpx2 の例外は、想定しない応答（FormaRunnerError。04 の「17.」）。"""
+    """接続の失敗でない httpx2 の例外は、想定しない応答（FormaRunnerError。08 の「9.」）。"""
     client = _client(handler)
     with pytest.raises(FormaRunnerError):
         await client.evaluate("a")
@@ -176,9 +176,9 @@ async def test_evaluate_script_error(code: str) -> None:
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2]))),
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2, "3"]))),
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2, -1]))),
-        # float に入らないほど大きい整数（04 の「18.」）
+        # float に入らないほど大きい整数（08 の「10.」）
         httpx2.Response(200, json=_eval_body(stats=_stats(size=[1, 2, 10**400]))),
-        # integer の列に入らない値（04 の「18.」）
+        # integer の列に入らない値（08 の「10.」）
         httpx2.Response(200, json=_eval_body(stats=_stats(vertex_count=2**31))),
         httpx2.Response(200, json=_eval_body(stats=_stats(face_count=2**31))),
         httpx2.Response(200, json=_eval_body(stats=_stats(components=2**31))),

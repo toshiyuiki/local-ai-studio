@@ -18,7 +18,7 @@ from app.services.comfyui import (
 )
 from tests.http_errors import broken_gzip_response, raise_too_many_redirects
 
-# 接続の失敗でない httpx2 の例外を起こす応答（04_backend_base.md の「17.」）
+# 接続の失敗でない httpx2 の例外を起こす応答（08_backend_additions.md の「9.」）
 OTHER_HTTP_ERRORS = pytest.mark.parametrize(
     "handler",
     [broken_gzip_response, raise_too_many_redirects],
@@ -127,7 +127,7 @@ async def test_list_transport_error(
 async def test_list_other_http_error(
     method: str, path: str, handler: Callable[[httpx2.Request], httpx2.Response]
 ) -> None:
-    """一覧では、接続の失敗でない httpx2 の例外も ComfyUIUnavailableError（04 の「17.」）。"""
+    """一覧では、接続の失敗でない httpx2 の例外も ComfyUIUnavailableError（08 の「9.」）。"""
     with pytest.raises(ComfyUIUnavailableError):
         await _list(_client(handler), method)
 
@@ -427,7 +427,7 @@ async def test_other_http_error(
     call: Callable[[ComfyUIClient], Awaitable[object]],
     handler: Callable[[httpx2.Request], httpx2.Response],
 ) -> None:
-    """一覧以外では、接続の失敗でない httpx2 の例外は ComfyUIError（04 の「17.」）。"""
+    """一覧以外では、接続の失敗でない httpx2 の例外は ComfyUIError（08 の「9.」）。"""
     with pytest.raises(ComfyUIError):
         await call(_client(handler))
 

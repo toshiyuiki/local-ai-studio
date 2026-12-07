@@ -92,7 +92,7 @@ class ComfyUIClient:
     async def _list_models(self, folder: str) -> list[str]:
         """ComfyUI の GET /models/{folder}（ファイル名の配列）を読む。"""
         # 一覧は何でも ComfyUIUnavailableError（API では 503。23_api_image.md の「3.」）にするため、
-        # 送信の例外を分ける map_send_errors（04 の「18.」）は使わない
+        # 送信の例外を分ける map_send_errors（08 の「10.」）は使わない
         try:
             response = await self._http.get(f"/models/{folder}")
             response.raise_for_status()
@@ -175,7 +175,7 @@ class ComfyUIClient:
         """ComfyUI を呼ぶ。
 
         接続できない・タイムアウトは ComfyUIUnavailableError、エラーの応答と、ほかの httpx2 の例外
-        （応答の圧縮が壊れているなど。04_backend_base.md の「17.」）は ComfyUIError。
+        （応答の圧縮が壊れているなど。08_backend_additions.md の「9.」）は ComfyUIError。
         """
         # エラーの応答（raise_for_status の HTTPStatusError）も、中に入れて ComfyUIError にする
         with map_send_errors(ComfyUIUnavailableError, ComfyUIError):

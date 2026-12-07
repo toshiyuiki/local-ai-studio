@@ -46,7 +46,7 @@ async def call_forma_runner_or_503[T](call: Callable[[], Awaitable[T]], db: Sess
       （「3D モデルを作るサービスに接続できません」）。想定しない応答はログに出す
     - 台本から作れないとき（FormaScriptError）は 400（code ごとの文）
 
-    呼ぶ前にトランザクションを終える（call_service_or_503。04_backend_base.md の「10.」）。
+    呼ぶ前にトランザクションを終える（call_service_or_503。08_backend_additions.md の「2.」）。
     """
     try:
         # 想定しない応答（5xx・形の違い・base64 の誤り）も、利用者には接続できないときと同じに見せる

@@ -1,7 +1,7 @@
 """ナレッジの文書の管理（管理者向け。22_api_rag.md の「3.」）。
 
 埋め込みは裏で行う（app/services/embedding_worker.py）。ここでは文書を pending で保存するだけ。
-ナレッジ・プロジェクトへの割り当ては knowledge_bases.py（04_backend_base.md の「20.」の③）。
+ナレッジ・プロジェクトへの割り当ては knowledge_bases.py（08_backend_additions.md の「12.」の③）。
 """
 
 from collections.abc import Sequence

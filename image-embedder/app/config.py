@@ -1,4 +1,4 @@
-"""設定値（環境変数）。04_backend_base.md の「13.」。"""
+"""設定値（環境変数）。08_backend_additions.md の「5.」。"""
 
 import os
 from dataclasses import dataclass

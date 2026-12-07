@@ -1,4 +1,4 @@
-"""API から外部サービスを呼ぶときの共通の処理（04_backend_base.md の「10.」「17.」）。
+"""API から外部サービスを呼ぶときの共通の処理（08_backend_additions.md の「2.」「9.」）。
 
 サービスごとの関数（app/api/ollama.py・comfyui.py・image_embedder.py・forma_runner.py・voice.py）
 から使う。サービスごとの 400 への変換は、それぞれの関数で行う。
@@ -31,7 +31,7 @@ async def call_service_or_503[T](
       logger に「{service_name} から想定しない応答が返りました」を出す
 
     外部サービスを待つ間に DB の接続をトランザクションの途中のまま持ち続けないよう、
-    呼ぶ前にトランザクションを終える（04_backend_base.md の「10.」）。
+    呼ぶ前にトランザクションを終える（08_backend_additions.md の「2.」）。
     そのため、それまでに読んだ行は、次に使うときに読み直される。
     """
     await run_in_threadpool(db.rollback)

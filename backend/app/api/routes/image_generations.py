@@ -253,7 +253,7 @@ async def cancel_image_generation(
     project_id, generation_id = project.id, generation.id
     actor = AuditActor.of(user)
     # ComfyUI を待つ間に DB の接続を持ち続けないよう、リクエストのセッションのトランザクションを
-    # 終え、取り消しは新しいセッションで行う（04_backend_base.md の「10.」）
+    # 終え、取り消しは新しいセッションで行う（08_backend_additions.md の「2.」）
     await run_in_threadpool(db.rollback)
     try:
         response, prompt_id = await run_in_threadpool(_cancel, project_id, actor, generation_id)

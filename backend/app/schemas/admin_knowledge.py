@@ -1,7 +1,7 @@
 """管理者の API のうち、ナレッジ・文書・プロジェクトへの割り当てのリクエスト・レスポンスの型。
 
 型の名前は、frontend の型（types.gen.ts）の名前になる。schemas/admin.py から分けた
-（04_backend_base.md の「20.」の②）。
+（08_backend_additions.md の「12.」の②）。
 """
 
 from datetime import datetime

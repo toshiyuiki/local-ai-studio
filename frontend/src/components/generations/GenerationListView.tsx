@@ -7,7 +7,7 @@ import ReloadableError from '../ui/ReloadableError';
 import StatusText from '../ui/StatusText';
 import type { StatusTone } from '../../services/text/statusTone';
 
-// 画像生成・効果音・ボイスの「生成の一覧」で共通の表示（06_frontend_architecture.md の「11.」の②。
+// 画像生成・効果音・ボイスの「生成の一覧」で共通の表示（09_frontend_shared.md の「3.」の②。
 // 14_screen_image.md・19_screen_sound.md・1A_screen_voice.md の「3.」の「生成の一覧」）。
 // 1 件の中身（画像・音）とクラス名の前置きは、各画面の View が渡す
 

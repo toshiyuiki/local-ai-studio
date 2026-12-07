@@ -134,10 +134,10 @@ class VoiceClient:
 
         接続できないは VoiceUnavailableError、応答の待ちの時間切れは VoiceTimeoutError、
         ほかの httpx2 の例外（応答の圧縮が壊れているなど）は VoiceServiceError
-        （04_backend_base.md の「17.」）。
+        （08_backend_additions.md の「9.」）。
         """
         # 時間切れを接続できないときと分ける（28_api_voice.md の「9.」）ため、
-        # 送信の例外を 2 つに分ける map_send_errors（04 の「18.」）は使わない
+        # 送信の例外を 2 つに分ける map_send_errors（08 の「10.」）は使わない
         try:
             return await self._http.request(method, path, **kwargs)
         except httpx2.ConnectTimeout as error:
@@ -179,7 +179,7 @@ def _parse_synthesize_result(data: Any) -> VoiceSynthesizeResult:
         data.get("duration_sec"), VoiceServiceError, non_negative=True
     )
     if duration_sec > VOICE_AUDIO_SECONDS_MAX:
-        # audio_seconds（numeric(5,1)）に入らない（04_backend_base.md の「18.」）
+        # audio_seconds（numeric(5,1)）に入らない（08_backend_additions.md の「10.」）
         raise VoiceServiceError
     return VoiceSynthesizeResult(
         audio=decode_base64(data.get("audio"), VoiceServiceError), duration_sec=duration_sec

@@ -2,7 +2,7 @@
 name = "local-ai-studio-voice"
 version = "0.1.0"
 description = "ローカルAIスタジオの声を作る API（Style-Bert-VITS2）"
-# Style-Bert-VITS2 2.5.0 が試しで動いた版（ほかのコンテナの 3.12 とは違う。04_backend_base.md の「16.」）
+# Style-Bert-VITS2 2.5.0 が試しで動いた版（ほかのコンテナの 3.12 とは違う。08_backend_additions.md の「8.」）
 requires-python = ">=3.11,<3.12"
 dependencies = [
     # AGPL-3.0。ライブラリ版（TTSModel）を使う

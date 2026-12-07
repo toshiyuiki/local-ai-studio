@@ -116,7 +116,7 @@ async def test_embed_unavailable(error: Exception) -> None:
 async def test_embed_other_http_error(
     handler: Callable[[httpx2.Request], httpx2.Response],
 ) -> None:
-    """接続の失敗でない httpx2 の例外は、想定しない応答（ImageEmbedderError。04 の「17.」）。"""
+    """接続の失敗でない httpx2 の例外は、想定しない応答（ImageEmbedderError。08 の「9.」）。"""
     with pytest.raises(ImageEmbedderError):
         await _client(handler).embed(TEST_PNG)
 
@@ -158,9 +158,9 @@ async def test_embed_bad_request(detail: str, error: type[Exception]) -> None:
         httpx2.Response(200, json=_embed_body(character=["a"] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(character=[0.0] * CHARACTER_DIMENSIONS)),
         httpx2.Response(200, json=_embed_body(similar=[0] * SIMILAR_DIMENSIONS)),
-        # float に入らないほど大きい整数（04 の「18.」）
+        # float に入らないほど大きい整数（08 の「10.」）
         httpx2.Response(200, json=_embed_body(character=[10**400] * CHARACTER_DIMENSIONS)),
-        # DB の列に入らない値（float32 の vector・integer。04 の「18.」）
+        # DB の列に入らない値（float32 の vector・integer。08 の「10.」）
         httpx2.Response(200, json=_embed_body(similar=[1e300] * SIMILAR_DIMENSIONS)),
         # float32（DB）ではすべて 0 になる特徴
         httpx2.Response(200, json=_embed_body(character=[1e-50] * CHARACTER_DIMENSIONS)),

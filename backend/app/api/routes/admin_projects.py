@@ -1,7 +1,7 @@
 """プロジェクトとメンバーの管理の API（/api/admin/projects...）。管理者だけが使える。
 
 プロジェクトで使えるもの（LLM・ナレッジ・画像生成モデル・LoRA・画像ライブラリ）の API は
-admin_project_allowances.py（04_backend_base.md の「20.」の①）。
+admin_project_allowances.py（08_backend_additions.md の「12.」の①）。
 """
 
 from fastapi import HTTPException, Response, status

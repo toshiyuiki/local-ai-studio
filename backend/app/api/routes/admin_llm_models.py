@@ -19,7 +19,7 @@ router = admin_router("/admin/llm-models")
 async def list_llm_models(db: DbSession, ollama: Ollama) -> list[AdminLlmModel]:
     """Ollama にある LLM の一覧（埋め込み専用のモデルを除く。名前の順）。"""
     models = await call_ollama_or_503(ollama.list_models, db)
-    # DB は同期版のため、スレッドで実行する（04_backend_base.md の「10.」）
+    # DB は同期版のため、スレッドで実行する（08_backend_additions.md の「2.」）
     counts = await run_in_threadpool(llm_models_service.count_projects_by_model, db)
     return [
         AdminLlmModel(

@@ -1,6 +1,6 @@
 // プロジェクトの詳細の「利用できるナレッジ」「利用できる画像ライブラリ」の区画で使う Model
 // （13_screen_rag.md の「2.」、16_screen_image_search.md の「3.」）。
-// 2つの区画は作りが同じため、kind で切り替える（06_frontend_architecture.md の「9.」）
+// 2つの区画は作りが同じため、kind で切り替える（09_frontend_shared.md の「1.」）
 
 /** どちらの区画か（ナレッジか画像ライブラリか） */
 export type AssignmentKind = 'knowledgeBases' | 'imageLibraries';

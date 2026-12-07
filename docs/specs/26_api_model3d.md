@@ -45,7 +45,7 @@
 
 ## 2. `forma-runner`
 
-このプロジェクトで作る小さな API（FastAPI）。コンテナは `01_architecture.md`、ライブラリと設定値は `04_backend_base.md` の「14.」を参照。backend だけが呼ぶ（利用者のブラウザからは呼ばない）。
+このプロジェクトで作る小さな API（FastAPI）。コンテナは `01_architecture.md`、ライブラリと設定値は `08_backend_additions.md` の「6.」を参照。backend だけが呼ぶ（利用者のブラウザからは呼ばない）。
 
 | 項目 | 内容 |
 |---|---|
@@ -216,7 +216,7 @@ forma-runner の起動時に `forma spec` の出力を読み、下の注意（fo
 | `too_large` | できた 3D モデルが大きすぎます（10MB まで）。分割数（segs）や細分化（subsurf）を減らしてください |
 | `crashed` | 3D モデルを作れませんでした（計算が異常終了しました。メモリの上限を超えた可能性があります） |
 
-- 秒数・大きさの数字は、設定値から作る（`FORMA_TIME_LIMIT_SEC` などを backend にも渡す。「04_backend_base.md」の「14.」）
+- 秒数・大きさの数字は、設定値から作る（`FORMA_TIME_LIMIT_SEC` などを backend にも渡す。`08_backend_additions.md` の「6.」）
 - forma-runner に接続できない・タイムアウト・想定しない応答（5xx、形の違う応答、base64 として読めない）は 503（「3D モデルを作るサービスに接続できません」）。backend のログに出す（image-embedder と同じ扱い）
 - 確認の順番：共通の確認 → 422 → forma-runner（400・503）
 - 作るのにかかった時間（`elapsed_ms`）は forma-runner の値（Forma の計算の時間）を保存する
